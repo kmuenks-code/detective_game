@@ -51,7 +51,7 @@ export interface RawCaseFiles {
 
 /**
  * A setting package. `files` paths are relative to the setting root; errors and origins show them
- * under `root` (e.g. `settings/bellwether/world/places.json`).
+ * under `root` (e.g. `settings/toy_town/world/places.json`).
  */
 export interface RawSettingFiles {
   root: string;

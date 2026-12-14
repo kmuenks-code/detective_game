@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findCopresence, formatCopresence } from "../compiler/validate/copresence";
-import { bakeRaw, fileData, toyRaw } from "./helpers";
+import { buildCase } from "../engine/load/case-package";
+import { bakeRaw, fileData, loadStandardActions, loadWorldRules, toyRaw } from "./helpers";
 
 const NS = "case-000";
 const O = `${NS}:char.owner`;
@@ -38,5 +39,23 @@ describe("co-presence report", () => {
       { id: `${NS}:evt.they_chat`, t: -1930, tEnd: -1925, type: "conversation", actors: [O, N], location: RIVER, tags: ["background"] },
     );
     expect(findCopresence(b)).toEqual([]);
+  });
+
+  it("an event's unseen list marks the pair as reviewed", () => {
+    const b = withEvents(
+      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "walk", actors: [O], location: RIVER, tags: ["background"], unseen: [N] },
+      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "fishing", actors: [N], location: RIVER, tags: ["background"] },
+    );
+    expect(findCopresence(b)).toEqual([]);
+  });
+
+  it("unseen names characters, not the event's own actors", () => {
+    const raw = toyRaw();
+    fileData(raw, "truth/events.json").events.push(
+      { id: `${NS}:evt.owner_walks`, t: -2000, type: "walk", actors: [O], location: RIVER, tags: ["background"], unseen: [O] },
+    );
+    const r = buildCase(raw, loadWorldRules(), undefined, loadStandardActions());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.map((e) => `${e.path}: ${e.message}`)).toContain("events[8].unseen[0]: case-000:char.owner is an actor of this event, so it can't also be unseen");
   });
 });

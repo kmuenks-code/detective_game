@@ -59,7 +59,7 @@
     },
     {
       "id": "case-001:outcome.rescued_ring_intact",
-      "label": "Rescued, ring intact",
+      "label": "Rescued (who faces charges depends on the evidence)",
       "priority": 30,
       "terminal": true,
       "trigger": {

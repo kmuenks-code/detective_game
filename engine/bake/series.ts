@@ -70,6 +70,7 @@ export function expandSeries(list: readonly SeriesDef[], anchor: CalendarAnchor,
         };
         if (tpl.duration !== undefined) e.tEnd = t + tpl.duration;
         if (body.location !== undefined) e.location = body.location as WorldEvent["location"];
+        if (tpl.unseen !== undefined) e.unseen = [...tpl.unseen];
         events.push(e);
         templateOf.set(id, tpl.id);
       }

@@ -336,6 +336,7 @@ export class Sim {
               tags: [...t.tags],
               facts: [...t.facts],
               conveys: [...t.conveys],
+              ...(t.unseen !== undefined ? { unseen: [...t.unseen] } : {}),
             };
             world.appendedEvents.push(ev);
             this.indexAppended(ev);

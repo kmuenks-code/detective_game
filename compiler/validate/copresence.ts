@@ -9,7 +9,8 @@ import { parseId } from "../../engine/model/ids";
  *
  * Not an error. Knowledge only comes from events (CASE_AUTHORING §6.3), so two people at the same
  * place at once learn nothing about each other unless an event says so. The report is a prompt
- * to confirm that they really didn't see each other, or to log the encounter.
+ * to confirm that they really didn't see each other (then list one in the other's event `unseen`),
+ * or to log the encounter.
  */
 
 export interface CopresenceNote {
@@ -48,6 +49,10 @@ export function findCopresence(b: BakedCase): CopresenceNote[] {
     }
   }
 
+  const unseen = new Map<string, readonly string[]>();
+  for (const e of b.events) if (e.unseen?.length) unseen.set(e.id, e.unseen);
+  const reviewed = (p: Placement, q: Placement) => (unseen.get(p.eventId)?.includes(q.entity) ?? false) || (unseen.get(q.eventId)?.includes(p.entity) ?? false);
+
   const notes = new Map<string, CopresenceNote>();
   for (const [location, list] of [...byLocation].sort(([x], [y]) => (x < y ? -1 : 1))) {
     list.sort((p, q) => p.t - q.t || p.tEnd - q.tEnd || (p.eventId < q.eventId ? -1 : 1));
@@ -56,7 +61,7 @@ export function findCopresence(b: BakedCase): CopresenceNote[] {
       for (let j = i + 1; j < list.length; j++) {
         const q = list[j]!;
         if (q.t > p.tEnd) break;
-        if (p.entity === q.entity) continue;
+        if (p.entity === q.entity || reviewed(p, q)) continue;
         const [a, c] = p.entity < q.entity ? [p, q] : [q, p];
         const from = Math.max(p.t, q.t);
         const to = Math.min(p.tEnd, q.tEnd);

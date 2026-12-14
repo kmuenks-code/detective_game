@@ -16,6 +16,7 @@
     { "id": "case-001:phone.gary", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.gary" }] },
     { "id": "case-001:phone.maya", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.maya" }] },
     { "id": "case-001:phone.lyle", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.lyle" }] },
+    { "id": "case-001:phone.travis", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.travis" }] },
     { "id": "case-001:phone.driver_b", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.driver_b" }] },
 
     { "id": "case-001:acct.daniel_card", "kind": "account", "attrs": { "type": "debit card" }, "links": [{ "rel": "held_by", "to": "case-001:char.daniel" }] },

@@ -31,13 +31,25 @@ export const Disclosure = z.strictObject({
 });
 export type Disclosure = z.infer<typeof Disclosure>;
 
-export const KnowledgeEntry = z.strictObject({
-  factId: FactId,
-  belief: Belief,
-  /** How a distorted memory differs, e.g. `{ "timeOffsetMinutes": 20 }`. */
-  distortion: z.record(z.string(), z.json()).optional(),
-  disclosure: Disclosure,
-});
+export const KnowledgeEntry = z
+  .strictObject({
+    factId: FactId,
+    belief: Belief,
+    /** How a distorted memory differs, e.g. `{ "timeOffsetMinutes": 20 }`. */
+    distortion: z.record(z.string(), z.json()).optional(),
+    /**
+     * An in-world lie: the character made up this false fact and tells it to other characters as
+     * true (a cover story for an accomplice). Needs `belief: "false"`; needs no source event; lets
+     * the character `conveys` it. Not counted in `noise.deliberateLies`, which counts lies told to
+     * the player (`lieWith`).
+     */
+    asserts: z.boolean().optional(),
+    disclosure: Disclosure,
+  })
+  .refine((k) => !k.asserts || k.belief === "false", {
+    message: 'asserts means the character knows the fact is false: use belief "false"',
+    path: ["belief"],
+  });
 export type KnowledgeEntry = z.infer<typeof KnowledgeEntry>;
 
 export const Secret = z.strictObject({

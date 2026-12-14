@@ -11,6 +11,7 @@
     { "between": ["campaign:loc.depot_approach", "campaign:loc.depot_side_street"], "minutes": 1 },
     { "between": ["campaign:loc.bus_depot_lot", "campaign:loc.bus_depot"], "minutes": 1 },
     { "between": ["campaign:loc.bus_depot_lot", "campaign:loc.depot_side_street"], "minutes": 2 },
+    { "between": ["campaign:loc.depot_side_street", "campaign:loc.main_st"], "minutes": 7 },
     { "between": ["campaign:loc.main_st", "campaign:loc.route9"], "minutes": 5 },
     { "between": ["campaign:loc.route9", "campaign:loc.pruitt_towing"], "minutes": 4 },
     { "between": ["campaign:loc.route9", "campaign:loc.linden_court"], "minutes": 7 },

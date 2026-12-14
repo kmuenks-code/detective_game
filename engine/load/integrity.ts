@@ -166,6 +166,10 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     e.actors.forEach((a, i) => ref(a, file, [...path, "actors", i]));
     if (e.location) ref(e.location, file, [...path, "location"], "loc");
     e.conveys.forEach((f, i) => ref(f, file, [...path, "conveys", i], "fact"));
+    e.unseen?.forEach((ch, i) => {
+      ref(ch, file, [...path, "unseen", i]);
+      if (e.actors.includes(ch)) err(file, [...path, "unseen", i], `${ch} is an actor of this event, so it can't also be unseen`);
+    });
     eventType(e, file, path);
     e.facts.forEach((f, i) => {
       ref(f, file, [...path, "facts", i]);
@@ -250,8 +254,16 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   }
 
   const knowledgeSeen = new Map<string, Set<string>>();
-  const knowledgeEntry = (charId: string, k: { factId: string; disclosure: { lieWith?: string | undefined; unlockedBy?: Condition[] | undefined } }, file: string, path: DataPath) => {
+  const knowledgeEntry = (
+    charId: string,
+    k: { factId: string; asserts?: boolean | undefined; disclosure: { lieWith?: string | undefined; unlockedBy?: Condition[] | undefined } },
+    file: string,
+    path: DataPath,
+  ) => {
     ref(k.factId, file, [...path, "factId"]);
+    if (k.asserts && facts.get(k.factId)?.truth === true) {
+      err(file, [...path, "asserts"], `An in-world lie must be a false fact; "${k.factId}" is true`);
+    }
     const seen = knowledgeSeen.get(charId) ?? new Set<string>();
     if (seen.has(k.factId)) err(file, [...path, "factId"], `${charId} already has a knowledge entry for "${k.factId}"`);
     seen.add(k.factId);

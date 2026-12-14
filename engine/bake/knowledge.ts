@@ -38,7 +38,10 @@ export function traceKnowledge(events: readonly WorldEvent[], characters: Readon
 
   const lies = new Set<string>();
   for (const ch of characters.values()) {
-    for (const k of ch.knowledge) if (k.disclosure.lieWith) lies.add(knowledgeKey(ch.id, k.disclosure.lieWith));
+    for (const k of ch.knowledge) {
+      if (k.disclosure.lieWith) lies.add(knowledgeKey(ch.id, k.disclosure.lieWith));
+      if (k.asserts) lies.add(knowledgeKey(ch.id, k.factId));
+    }
   }
 
   const problems: KnowledgeProblem[] = [];
@@ -58,6 +61,7 @@ export function traceKnowledge(events: readonly WorldEvent[], characters: Readon
   const knownFrom = new Map<string, GameTime>();
   for (const ch of characters.values()) {
     for (const k of ch.knowledge) {
+      if (k.asserts) continue; // made up by the character: no source needed
       const key = knowledgeKey(ch.id, k.factId);
       const t = known.get(key);
       if (t === undefined) problems.push({ kind: "no_source", character: ch.id, fact: k.factId });

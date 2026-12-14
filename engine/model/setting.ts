@@ -8,7 +8,7 @@ import { Slug } from "./ids";
  */
 export const SettingManifest = z.strictObject({
   schemaVersion: z.literal(1),
-  /** The folder name under settings/, e.g. `bellwether`. Cases name it in manifest `setting`. */
+  /** The folder name under settings/, e.g. `toy_town`. Cases name it in manifest `setting`. */
   id: Slug,
   name: z.string().min(1),
   description: z.string().optional(),

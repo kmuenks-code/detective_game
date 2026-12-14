@@ -15,6 +15,7 @@ This loads every file, validates it against the schemas and runs the cross-refer
 ```
 npm run case:check -- cases/case-000 --seeds 20     # also bake and validate 20 other seeds
 npm run case:check -- cases/case-000 --out build/   # write build/case-000/baked.json to read the baked log
+npm run case:check -- cases/case-001 --copresence   # also list characters placed together with no event between them (§12.4)
 ```
 
 The summary shows how many events each generator made (and the average per hour, for tuning volume), how many generated vehicles recur, the bake hash, and any event types the engine doesn't know (§6.2), so typos stand out.
@@ -27,7 +28,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 3): schemas, the Condition language, ids, time, the case loader and its integrity checks, the travel table, the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). Evidence projection starts at milestone 4: until then, records requests come back empty.
+> Status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -37,7 +38,7 @@ It prints each command with the clock, what the player learned and what arrived 
 cases/<case-id>/
   manifest.json          id, title, briefing, time limit, subsystems, counters, noise, outcomes, campaign links
   world/                 { "entities": [...], "characters": [...], "travel": [...] }
-  truth/                 { "events": [...], "facts": [...] }
+  truth/                 { "events": [...], "series": [...], "facts": [...] }
   knowledge/             { "knowledge": [ { "character": ..., "entries": [...] } ] }
   behaviors/             { "rules": [...], "schedule": [...] }
   actions/               { "actions": [...] }   only actions unique to this case (§7.4)
@@ -50,6 +51,7 @@ cases/<case-id>/
 - Any other key, or any file outside these folders, is an error.
 - Every object is **strict**: an unknown or misspelled field is an error, not something silently ignored.
 - Campaign-level defaults live in `rules/world-rules.json` (see §9). Standard actions shared by every case live in `rules/actions.json` (§7.4).
+- Places, organizations, sources and roads shared by several cases live in a **setting package** under `settings/` (§5.4).
 
 ---
 
@@ -76,12 +78,13 @@ Every id is namespaced: `<namespace>:<kind>.<slug>`.
 | `prop` | property | `flag` | campaign flag |
 | `src` | record source (camera, plate reader, records system) | `topic` | interview topic (milestone 7) |
 | | | `gen` | background generator (§11) |
+| | | `series` | event series (§6.4) |
 
 Rules the loader enforces:
 
 - Everything a case **defines** uses the case's own namespace (`case-000:...`).
 - A case may **reference** its own ids and campaign ids, never another case's ids.
-- The campaign ids a case can reference today are flags it declares in `manifest.campaign.imports` and standard actions (`campaign:act.*`, §7.4) of subsystems it lists. Other campaign data arrives with the campaign layer (milestone 13).
+- The campaign ids a case can reference today are flags it declares in `manifest.campaign.imports`, standard actions (`campaign:act.*`, §7.4) of subsystems it lists, and entities defined by the setting it loads (§5.4). Other campaign data arrives with the campaign layer (milestone 13).
 - Ids are unique across the whole case, whatever their kind.
 - An entity's id kind must match its `kind` (a `vehicle` needs a `veh.` id).
 - Slugs starting with `gen.` are reserved for generated data (`case-000:evt.gen.…`, `case-000:veh.gen.…`). Authored ids can't use them, so generated ids never collide with yours.
@@ -98,9 +101,21 @@ Subsystem ids (`cctv`, `interviews`...), event types and resolver keys are plain
 
 In case-000, T0 is 07:00, so the van is taken at `-415` (00:05 that morning) and the case runs for `timeLimit: 2880` (48 hours).
 
-Debug output writes times as offsets from T0: `T-0d 06:55` is 6 h 55 min before T0, not a clock time.
+Debug output writes times as offsets from T0: `T-0d 06:55` is 6 h 55 min before T0, not a clock time. With `t0DayNumber` set, it adds the day form: `D-1 23:30 (T-1d 08:30)`.
 
-A readable calendar notation for authoring (e.g. `"D-1 23:30"`) is planned for milestone 3b, when the Case 001 timeline is translated. Until then, use minutes.
+**Readable notation (milestone 3b).** Anywhere a time or duration goes, a string works too. The loader converts it to minutes before anything else reads it:
+
+| Form | Meaning | Example |
+|---|---|---|
+| `"D<day> HH:MM"` | a clock time on a numbered day. Needs `t0Calendar` (for T0's time of day) and `t0DayNumber` (T0's day number) | `"D-1 23:30"` with T0 = `D1 08:00` is `-1950` |
+| `"T±<n>d HH:MM"` | an offset from T0, the same form debug output prints | `"T+2d 09:30"` is `3450` |
+| `"<n>d <n>h <n>m"` | a duration; any parts, in that order; may be negative where a value can (`shiftScheduled.by`) | `"1h 50m"`, `"30d"`, `"-2h"` |
+
+- Time keys: `t`, `tEnd`, `at`, `timeBefore`, `timeAfter`, `before`, `after`, and `from` / `to` in windows. Duration keys: `offset`, `duration`, `delay`, `withinLast`, `timeLimit`, `by`, `minutes`, `jitter`, `every`.
+- Nothing inside `payload`, `attrs`, `distortion` or `routine` is converted.
+- A malformed string, or a day form without the manifest fields, is an error at its path. Numbers keep working.
+
+Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the report is `D1 08:00`, the abduction `D-1 23:30`.
 
 ---
 
@@ -113,6 +128,8 @@ A readable calendar notation for authoring (e.g. `"D-1 23:30"`) is planned for m
 | `title`, `briefing` | string | |
 | `timeLimit` | Duration > 0 | minutes from T0 until the clock runs out |
 | `t0Calendar` | ISO local datetime | when T0 is on the calendar, e.g. `"2026-03-10T07:00"`. **Required if the case has generators**: they follow the time of day and the day of the week. Otherwise optional, display only |
+| `t0DayNumber` | int, optional | the day number of T0's calendar day, for the `"D<day> HH:MM"` notation (§3). Case 001: `1` (the report is filed on Day 1) |
+| `setting` | slug, optional | the setting package to load from `settings/<setting>/` (§5.4) |
 | `seed` | string, optional | the bake seed (§11). Defaults to the case id. Fixed per case: every player gets the same world |
 | `subsystems` | slug[] (≥ 1) | evidence subsystems this case uses. Every action, consent authority and `hasEvidenceMatching.category` must name one of these. The case gets the standard actions of these subsystems |
 | `startLocation` | `loc` id, optional | where the player is at T0 (the station, say). Without it, the first trip takes world rules `travel.defaultMinutes` |
@@ -179,8 +196,28 @@ Behavior rules are not part of the character. They live in `behaviors/` and name
 
 - Symmetric: one entry covers both directions. Each pair at most once.
 - `minutes` is the **fastest** way between the two places (usually driving). It's a lower bound: a slower trip (walking) is fine, a faster one is physically impossible and fails the physical-consistency check (§12).
-- Pairs not listed take world rules `travel.defaultMinutes`. A place to itself is 0.
-- Milestone 3 uses the same table for the player's travel.
+- **It's a road graph** (milestone 3b): each entry is an edge, and the time between any two places is the shortest path over the edges. A town needs only its real road links, not every pair. Places with no path between them take world rules `travel.defaultMinutes`. A place to itself is 0.
+- An edge longer than a path through other places is a warning: it can never be used, so it's probably a typo.
+- The setting's roads and the case's travel entries form one graph.
+- The player's travel (milestone 3) uses the same graph.
+
+### 5.4 Setting packages (milestone 3b)
+
+Places and things that outlive one case (the town's streets, its drug store, the bus depot and their cameras) go in a setting package, so later cases in the same town reuse them unchanged:
+
+```
+settings/<setting-id>/
+  setting.json           { "schemaVersion": 1, "id": "bellwether", "name": "Bellwether, Ohio", "description"? }
+  world/                 { "entities": [...], "travel": [...] }
+  overrides/             { "overrides": [...] }    world-rule overrides with in-world reasons (§9)
+```
+
+- A case loads one with `manifest.setting`. `case:check` reads it from `settings/` next to `rules/`.
+- Setting data defines only `campaign:` ids and references nothing case-scoped. Characters, events and facts belong to cases.
+- A case references the setting's entities by their `campaign:` ids, e.g. `campaign:loc.hollis_drug`.
+- Setting overrides apply before the case's; a case may override a setting value again, with its own reason.
+- Errors name the setting's files, e.g. `settings/bellwether/world/roads.json: travel[3]: …`.
+- Rule of thumb: put it in the setting if it would still exist, unchanged, in a later case in this town.
 
 ---
 
@@ -213,7 +250,8 @@ Everything the player can ever find derives from these. There are no standalone 
 | `payload` | JSON object, default `{}` | type-specific details |
 | `tags` | ≥ 1 of `core` `conspiracy` `coincidental` `background` `red_herring` | |
 | `facts` | `fact` ids, default `[]` | facts this event **establishes**. Must all be `truth: true`; false facts enter the world only through what characters say. Every character among the `actors` learns them (§6.3) |
-| `conveys` | `fact` ids, default `[]` | facts **passed on** in this event (a call, a text, a conversation). At least one character actor must already know each fact, or be lying with it (`lieWith`); the other character actors learn it. Conveyed facts may be false: this is how a lie or a rumor spreads |
+| `conveys` | `fact` ids, default `[]` | facts **passed on** in this event (a call, a text, a conversation). At least one character actor must already know each fact, or be lying with it (`lieWith` or `asserts`, §6.3); the other character actors learn it. Conveyed facts may be false: this is how a lie or a rumor spreads |
+| `unseen` | `char` ids, optional | characters who were at this location during the event but whom the actors didn't meet (someone inside while a delivery is made outside). Marks a reviewed co-presence (§12.4); teaches nothing. Can't list the event's own actors |
 
 The loader sorts events by `t`, then by `id`.
 
@@ -258,7 +296,8 @@ Knowledge can sit inline on a character or in `knowledge/` files (one entry per 
 | `distortion` | JSON object, optional | how the memory is off, e.g. `{ "timeOffsetMinutes": 20 }` (an honest mistake) |
 | `disclosure.default` | `volunteer` `if_asked` `if_pressed` `if_confronted` `never` | |
 | `disclosure.unlockedBy` | Condition[], optional | any one of these unlocks the truth |
-| `disclosure.lieWith` | `fact` id, optional | a **false** fact asserted instead until unlocked (a deliberate lie) |
+| `disclosure.lieWith` | `fact` id, optional | a **false** fact asserted instead until unlocked (a deliberate lie to the player; counts against `noise.deliberateLies`) |
+| `asserts` | boolean, optional | an **in-world lie**: the character made up this false fact and tells it to other characters as true (a cover story told to an accomplice). Needs `belief: "false"` and a false fact. Needs no source; lets the character `conveys` it. Not counted against `noise.deliberateLies` |
 | `disclosure.topics` | `topic` ids, optional | only disclosed when asked about one of these topics. Interview semantics: milestone 7 |
 
 **Every knowledge entry needs a source in the event log** (knowledge consistency, §12). A character has a fact from the earliest of:
@@ -266,9 +305,43 @@ Knowledge can sit inline on a character or in `knowledge/` files (one entry per 
 - an event that establishes it (`facts`) with the character among its `actors` (they took part or saw it), or
 - an event that `conveys` it with the character among its actors, where another actor already had it or is lying with it.
 
-A false fact can only arrive through `conveys`. A `lieWith` fact needs no source: the liar asserts it without believing it. The bake records each entry's earliest time (`knownFrom`); interviews (milestone 7) use it so a character never discloses something before it happened.
+A false fact can only arrive through `conveys`. A `lieWith` or `asserts` fact needs no source: the liar asserts it without believing it. In Case 001, Ruth `asserts` the payoff story and conveys it to Wade on a call; Wade then believes it (`belief: "true"`), sourced by that call. The bake records each entry's earliest time (`knownFrom`); interviews (milestone 7) use it so a character never discloses something before it happened.
 
 In case-000, the owner's secret `owner_behind_on_rent` is sourced by a `letter_received` event a week before T0.
+
+### 6.4 Event series (milestone 3b)
+
+Truth that repeats (a forged prescription filled twice a week for 14 months, a monthly report) is written once as a series in `truth/`. Each occurrence fires a group of event templates together, so correlated events stay together:
+
+```json
+{
+  "id": "case-001:series.forged_fills",
+  "recurrence": {
+    "from": "D-424 00:00", "to": "D-1 00:00",
+    "weekly": [{ "weekday": 6, "time": "14:00" }, { "weekday": 2, "time": "16:20" }],
+    "jitter": "25m",
+    "except": [{ "from": "D-8 00:00", "to": "D-7 00:00" }]
+  },
+  "slots": { "pickup": { "order": "cycle", "values": [{ "driver": "case-001:char.travis", "truck": "case-001:veh.travis_truck" }] } },
+  "events": [
+    { "id": "case-001:evt.forged_fill", "type": "dispense", "actors": ["case-001:char.ruth"], "location": "campaign:loc.hollis_drug", "tags": ["conspiracy"], "facts": ["case-001:fact.scheme"] },
+    { "id": "case-001:evt.forged_pickup", "offset": "20m", "type": "pickup", "actors": ["$pickup.driver", "$pickup.truck"], "location": "campaign:loc.hollis_drug_drive_thru", "tags": ["conspiracy"] }
+  ]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `recurrence.from`, `to` | occurrences fall in `[from, to)` |
+| `recurrence.weekly` | `{ weekday, time }[]`, 0 = Sunday. Needs `t0Calendar` |
+| `recurrence.every` | or a fixed interval from `from` (give exactly one of `weekly` or `every`) |
+| `recurrence.jitter` | each occurrence moves by a seeded whole number of minutes in `[-jitter, +jitter]` |
+| `recurrence.except` | windows with no occurrences (nominal times, before jitter): use them where the same thing is authored as single events |
+| `slots` | named values that change per occurrence: `cycle` (in turn) or `random` (seeded). Templates refer to them as `"$slot.field"` in `actors`, `location` and `payload` |
+| `events` | event templates: like world events with `offset` (from the occurrence) and `duration` instead of `t` / `tEnd` |
+
+- Instance ids are `<template id>.s<k>` (k = 1, 2, … in time order). `eventOccurred` on the template id matches every instance.
+- Series expand at bake time, before generators, and are validated like any baked event. The load check tries each template with every slot value.
 
 ---
 
@@ -575,6 +648,11 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - No authored id looks like a repeatable rule's generated ids (`<template>.n<k>`).
   - `startLocation` and `knownAtStart` resolve.
 - `rules/actions.json` itself: `campaign` ids, unique; times are `{ "rule": key }`; no counter effects; conditions name no case data.
+- Milestone 3b:
+  - Time notation strings parse (§3), and the day form has its manifest fields.
+  - The setting named in the manifest exists, its `setting.json` matches, it defines only `campaign:` ids and references no case data. Campaign entity references resolve against it.
+  - Series: ids and template ids are defined, slot references name existing slots and fields, every template is valid with every slot value, `weekly` has `t0Calendar`, and no authored id looks like a series instance.
+  - `knowledge.asserts` is on a false fact with `belief: "false"`; `unseen` names existing characters that aren't the event's actors.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -583,6 +661,7 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 | physical | an entity is placed in two places at once, or moves between two places faster than the travel table allows; or its `initialLocation` can't be true at T0 | `case-000:char.employee can't be at case-000:loc.river_lot at T-0d 06:35 (…): it was at case-000:loc.bakery at T-0d 06:40 (…), and getting there takes at least 10 min (only 5 min between)` |
 | physical (warning) | a vehicle or object's `initialLocation` differs from where the log last put it (people move around unlogged; things shouldn't) | `…'s initialLocation is …, but the log last puts it at … and nothing logged moves it` |
 | knowledge | a knowledge entry has no source (§6.3), or a `conveys` event has nobody who knew the fact yet | `case-000:char.owner knows "…" but has no source: …` |
+| travel (warning) | a road edge is longer than a path through other places (§5.3) | `… ↔ … is listed as 30 min, but the road graph has a 12-min path through other places, so this entry is never used` |
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs) or red herrings (characters with caseRole `red_herring`) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
 | generated | a plate is used twice; generated data outside its generator's window | `Plate "TOY-001" is already used by case-000:veh.van` |
 
@@ -592,7 +671,13 @@ Still to come: provenance (evidence, milestone 4), evidence-level contradictions
 
 ### 12.3 Runs (milestone 3, `case:run`)
 
+**Baseline run (milestone 3b).** `case:check` also plays the case with no player actions until it ends (the time limit or a terminal outcome), and runs the physical and knowledge validators on that run's log: the baked log plus what the world appends by itself (scheduled changes, time-triggered rules). So knowledge that a scheduled event brings after T0 (Lyle learns of the propane order on Ruth's Day 1 supply run) has its source, and the appended events are checked for physics too.
+
 Events that rules and scheduled changes append during a game are checked like baked ones: `case:run` reruns the physical and knowledge validators on the baked log plus everything the run appended. A repeat instance (`….n2`) is reported where its template was authored. `case:check` can't do this alone, because what gets appended depends on what the player does: cover each reactive path with a script. The toy case's scripts are in `tests/fixtures/scripts/`, and `tests/runtime-runs.test.ts` validates them on every test run.
+
+### 12.4 Co-presence report (milestone 3b, `--copresence`)
+
+Lists pairs of characters that the baseline run's log places at the same location at overlapping times, with no event that has both of them as actors around then. Not an error: knowledge comes only from events (§6.3), so two people in one place learn nothing about each other unless an event says so. For each pair, either log the encounter (an event with both, carrying what they learned) or confirm they didn't meet by listing one in the other's event `unseen` (§6.2). The report is printed with the errors and warnings, even when the case fails.
 
 ---
 

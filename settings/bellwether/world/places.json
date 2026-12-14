@@ -6,7 +6,7 @@
     { "id": "campaign:loc.linden_court", "kind": "location", "attrs": { "name": "Linden Court", "kind": "apartment complex" } },
     { "id": "campaign:loc.bus_depot", "kind": "location", "attrs": { "name": "Bellwether bus depot" } },
     { "id": "campaign:loc.bus_depot_lot", "kind": "location", "attrs": { "name": "Bus depot parking lot" } },
-    { "id": "campaign:loc.depot_side_street", "kind": "location", "attrs": { "name": "Side street two blocks from the bus depot" } },
+    { "id": "campaign:loc.depot_side_street", "kind": "location", "attrs": { "name": "Side street two blocks from the bus depot", "access": "a back street to Main St that passes no camera or plate reader" } },
     { "id": "campaign:loc.depot_approach", "kind": "location", "attrs": { "name": "Road into the bus depot area" } },
     { "id": "campaign:loc.pruitt_towing", "kind": "location", "attrs": { "name": "Pruitt Towing and Recovery", "kind": "tow lot" } },
     { "id": "campaign:loc.route9", "kind": "location", "attrs": { "name": "Route 9 plate-reader site" } },

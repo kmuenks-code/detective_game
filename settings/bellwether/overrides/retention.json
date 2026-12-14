@@ -8,12 +8,12 @@
     {
       "rule": "retention.cctv_depot",
       "value": 20160,
-      "reason": "OPEN (3b report): the bible gives the depot CCTV 14-day retention but no in-world reason."
+      "reason": "The bus line's depot camera recorder overwrites after 14 days."
     },
     {
       "rule": "retention.plate_reader_depot",
       "value": 20160,
-      "reason": "OPEN (3b report): the bible gives the depot lot plate reader 14-day retention but no in-world reason."
+      "reason": "The depot lot plate reader records to the bus line's depot recorder, which overwrites after 14 days."
     }
   ]
 }

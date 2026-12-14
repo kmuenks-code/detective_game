@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EntityId, EvtId, FactId, LocId, SeriesId, Slug } from "./ids";
+import { CharId, EntityId, EvtId, FactId, LocId, SeriesId, Slug } from "./ids";
 import { EventTag } from "./event";
 import { Duration, GameTime } from "./time";
 
@@ -66,6 +66,7 @@ export const SeriesEventTemplate = z.strictObject({
   tags: z.array(EventTag).min(1, "Tag every event (core, conspiracy, coincidental, background or red_herring)"),
   facts: z.array(FactId).default([]),
   conveys: z.array(FactId).default([]),
+  unseen: z.array(CharId).optional(),
 });
 export type SeriesEventTemplate = z.infer<typeof SeriesEventTemplate>;
 

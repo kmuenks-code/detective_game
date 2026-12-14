@@ -24,15 +24,17 @@
     {
       "id": "case-001:rule.malicious_tip",
       "owner": "case-001:char.wade",
-      "description": "Once Stage 1 fires, a Pruitt tow driver phones the tip line with a false Columbus sighting. The 3-hour delay is chosen (3b report). The claim sits in the payload until tips are evidence (engine gap, 3b report).",
+      "description": "Once Stage 1 fires, Wade calls a tow driver, who phones the tip line 20 minutes later with a false Columbus sighting (3 hours after Stage 1; chosen). The claim sits in the payload until tips are evidence (engine gap G2, 3b report).",
       "trigger": { "ruleFired": "case-001:rule.threat_stage1" },
-      "delay": "3h",
+      "delay": "2h 40m",
       "effects": [
         {
           "type": "appendEvents",
           "events": [
+            { "id": "case-001:evt.wade_orders_tip", "duration": "3m", "type": "call", "actors": ["case-001:char.wade", "case-001:phone.wade", "case-001:char.driver_b", "case-001:phone.driver_b"], "payload": { "instruction": "phone in a Columbus sighting" }, "tags": ["red_herring"] },
             {
               "id": "case-001:evt.malicious_tip",
+              "offset": "20m",
               "duration": "4m",
               "type": "tip_call",
               "actors": ["case-001:char.driver_b", "case-001:phone.driver_b"],
@@ -58,8 +60,8 @@
           "type": "appendEvents",
           "events": [
             { "id": "case-001:evt.tail_d2.cr14", "offset": "4m", "type": "vehicle_pass", "actors": ["case-001:veh.travis_truck", "case-001:char.travis"], "location": "campaign:loc.cr14_junction", "payload": { "vehicle": "case-001:veh.travis_truck" }, "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
-            { "id": "case-001:evt.tail_d2.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
-            { "id": "case-001:evt.tail_d2.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
+            { "id": "case-001:evt.tail_d2.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "unseen": ["case-001:char.ruth", "case-001:char.daniel"], "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
+            { "id": "case-001:evt.tail_d2.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "unseen": ["case-001:char.ruth", "case-001:char.daniel"], "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
           ]
         }
       ]
@@ -80,8 +82,8 @@
           "type": "appendEvents",
           "events": [
             { "id": "case-001:evt.tail_d3.cr14", "offset": "4m", "type": "vehicle_pass", "actors": ["case-001:veh.travis_truck", "case-001:char.travis"], "location": "campaign:loc.cr14_junction", "payload": { "vehicle": "case-001:veh.travis_truck" }, "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
-            { "id": "case-001:evt.tail_d3.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
-            { "id": "case-001:evt.tail_d3.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
+            { "id": "case-001:evt.tail_d3.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "unseen": ["case-001:char.ruth", "case-001:char.daniel"], "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
+            { "id": "case-001:evt.tail_d3.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "unseen": ["case-001:char.ruth", "case-001:char.daniel"], "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
           ]
         }
       ]
@@ -98,7 +100,7 @@
         {
           "type": "appendEvents",
           "events": [
-            { "id": "case-001:evt.strike_drive", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "from": "campaign:loc.pruitt_towing", "mode": "car" }, "tags": ["core"] },
+            { "id": "case-001:evt.strike_drive", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "unseen": ["case-001:char.daniel"], "payload": { "from": "campaign:loc.pruitt_towing", "mode": "car" }, "tags": ["core"] },
             { "id": "case-001:evt.strike", "offset": "75m", "type": "strike", "actors": ["case-001:char.travis", "case-001:char.daniel"], "location": "case-001:loc.kessler_cabin", "tags": ["core"], "facts": ["case-001:fact.wade_threat"] }
           ]
         }

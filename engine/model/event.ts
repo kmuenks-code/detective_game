@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EntityId, EvtId, FactId, LocId, Slug } from "./ids";
+import { CharId, EntityId, EvtId, FactId, LocId, Slug } from "./ids";
 import { Duration, GameTime } from "./time";
 
 export const EventTag = z.enum(["core", "conspiracy", "coincidental", "background", "red_herring"]);
@@ -22,6 +22,12 @@ const eventBodyShape = {
    * actors learn it. Conveyed facts may be false: this is how a lie or a rumor spreads.
    */
   conveys: z.array(FactId).default([]),
+  /**
+   * Characters who were at this event's location during it but whom the actors didn't meet
+   * (Daniel inside the cabin while the propane is delivered outside). Records a reviewed
+   * co-presence (`case:check --copresence`): the pair is no longer listed. Teaches nothing.
+   */
+  unseen: z.array(CharId).optional(),
 };
 
 /** A timestamped entry in the world event log: the single source of truth for all evidence. */

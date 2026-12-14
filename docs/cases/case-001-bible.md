@@ -85,19 +85,23 @@ Daniel disappeared at about 23:30 on Saturday (Day -1); Erin reports him missing
 | Day -2, 19:45 | Ruth texts Daniel: "Sat after close. Back door. I'll have it." | Ruth, Daniel | Phone records (text metadata); content needs warrant |
 | Day -2, 21:00 | Ruth tells Cody everything. They decide to get Daniel out first and hide him. | Ruth, Cody | Call record (Ruth to Cody, 34 min) |
 | Day -1, 22:14 | Daniel closes up and arms the alarm. | Daniel | Alarm log; front CCTV |
-| Day -1, 22:50 | Cody parks his own car on a side street two blocks from the bus depot, then Ruth drives him back toward the store. | Cody, Ruth | Cody's plate on depot-area reader; Ruth's car on Main St CCTV |
+| Day -1, 22:50 | Cody parks his own car on a side street two blocks from the bus depot, then Ruth drives him back toward the store. She comes and goes by the back street to Main St, which passes no reader. | Cody, Ruth | Cody's plate on depot-area reader; Ruth's car on Main St CCTV |
 | Day -1, 23:21 | Ruth disarms the store alarm with her code. The rear dock camera has been broken for four months. | Ruth | Alarm log (Ruth's code); maintenance ticket Gary never closed |
 | Day -1, 23:30 | Daniel drives back and parks in the rear lot. Ruth and Cody tell him Wade's men are coming. Daniel panics, struggles, and falls down the loading-dock stairs, breaking his ankle and striking his head. | Daniel, Ruth, Cody | Blood traces and a broken phone case piece on the dock stairs (physical) |
 | Day -1, 23:45 | They put Daniel in Ruth's car. Cody takes Daniel's keys and phone. | Ruth, Cody | Daniel's phone's last tower ping near the store |
 | Day -1, 23:58 | Ruth rearms the alarm. | Ruth | Alarm log |
 | Day 0, 00:20 | Cody drives Daniel's car to the bus depot lot, powers off Daniel's phone and leaves it in the glovebox, then walks to his own car. | Cody | Depot lot plate reader (Daniel's plate); depot CCTV (hooded driver, wrong build); Daniel's phone's last ping at the depot; Cody's plate leaving the depot area 00:41 |
 | Day 0, 00:15 to 01:40 | Ruth drives Daniel to the Harlan County cabin. She left her own phone at home before the evening began. | Ruth, Daniel | Ruth's plate at the CR-14 junction reader 00:58; Ruth's phone stationary at home all night |
+| Day 0, 07:30 | Ruth calls Cody: Daniel is settled at the cabin. | Ruth, Cody | Call record (Ruth to Cody) |
 | Day 0, 09:30 | Ruth calls Wade: she paid Daniel $10,000 and he left on the early bus. | Ruth, Wade | Phone records |
+| Day 0, 10:15 | Wade calls Travis and sends him to find Daniel's copies. | Wade, Travis | Call record (Wade to Travis) |
 | Day 0, 11:00 | Daniel misses his shift. Gary calls twice and texts. | Gary | Phone records |
 | Day 0, 14:05 | Travis searches Daniel's apartment for the copies. Leaves the TV and laptop; takes papers and a backup drive. | Travis | Apartment scene; neighbor saw a man in a tow-company jacket; building camera catches a tow truck on Linden Court 13:58 |
+| Day 0, 14:50 | Travis calls Wade to report the search. | Travis, Wade | Call record (Travis to Wade) |
 | Day 0, 18:00 | Daniel misses Sunday dinner at Erin's; she calls and texts repeatedly. | Erin | Phone records |
 | Day 1, 08:00 | **T0.** Erin files the missing-person report. | Erin | Case briefing |
 | Day 1, 17:30 | Ruth's first supply run: space heater, blankets, groceries, first-aid supplies at Harlan Farm and Feed; she arranges an emergency propane fill for the cabin. | Ruth, Lyle | Card transaction; store CCTV; propane company order; CR-14 reader |
+| Day 2, 10:00 | Lyle fills the cabin's outside propane tank. The cabin is shut and he sees no one. | Lyle | Propane company delivery record |
 | Day 2 and Day 3 | Ruth makes one supply run each evening (see Clocks). | Ruth | Same trail each run |
 
 ## Clocks and world reactions
@@ -124,7 +128,7 @@ If the clock runs out with no strike, Ruth panics and leaves Daniel at the Harla
 | 2. Tailing | Ruth's Day 3 run, T+57.5 | Travis follows Ruth to the cabin | Travis's plate at the CR-14 reader minutes after Ruth's |
 | 3. Strike | About T+64 | Travis returns to the cabin at night | Fail state if the player hasn't reached Daniel |
 
-**Accelerators.** Each adds suspicion. At 2 points, Stage 1 fires immediately. If Stage 1 fires before T+30, the tail happens on Ruth's Day 2 run (T+33.5) and the strike lands at about T+40.
+**Accelerators.** Each adds suspicion. At 2 points, Stage 1 fires immediately. If Stage 1 fires early (before its default T+24), the tail happens on Ruth's Day 2 run (T+33.5) and the strike lands at about T+40.
 
 | Player action | Suspicion |
 | --- | --- |
@@ -151,7 +155,7 @@ If the clock runs out with no strike, Ruth panics and leaves Daniel at the Harla
 | Day 1, 17:30; Day 2, 17:30; Day 3, 17:30 | Ruth's supply runs (T+9.5, T+33.5, T+57.5) |
 | T+30 | Linden Court building camera overwrites the Day 0 tow-truck footage. In-world reason: the landlord's cheap DVR keeps only 48 hours. This is the case's one "pull it early" lesson |
 | Store CCTV | 30-day retention |
-| Depot CCTV and lot plate reader | 14-day retention |
+| Depot CCTV and lot plate reader | 14-day retention. In-world reason: both record to the bus line's depot recorder, which overwrites after 14 days |
 
 **Car tow.** On Day 2 at 08:00 (T+24), the city's contract tower, Pruitt Towing, removes Daniel's ticketed car from the depot lot. After that, examining the car means visiting Wade's tow lot (+1 suspicion). Searching it early is the quiet path.
 
@@ -187,8 +191,8 @@ Every critical fact has at least two independent paths, and the cabin location h
 | fact.blackmail | **Physical:** Erin's envelope (photos plus pickup dates and truck numbers) | **Interview + phone:** Jonah's "come into some money" and "one of the bosses is dirty"; Ruth's text to Daniel Day -2, "Sat after close. Back door. I'll have it." | **Access log:** Daniel and Ruth both inside the store late on Day -3 | Consent from Erin for the envelope; warrant for text content |
 | fact.abduction | **Access log + CCTV:** Ruth's alarm code disarms at 23:21 and rearms at 23:58; Main St CCTV shows her car turning into the rear lot | **Physical:** blood on the dock stairs (lab matches Daniel against Erin's reference sample) and a phone-case fragment that fits Daniel's phone | **Location:** Daniel's phone pings near the store at 23:45 before going to the depot. **Interview:** Cody | Consent from Gary (store manager) for the alarm log and dock search |
 | fact.location | **Public records + plate readers:** a deed to a Harlan County parcel in Ruth's late husband's estate; Ruth's car at the CR-14 junction reader Day 0 00:58 and on each supply run | **Financial:** Ruth's card at Harlan Farm and Feed (Day 1, 17:31) and an emergency propane order delivered to the cabin address | **Tip or interview:** Lyle Hatcher. **Interview:** Cody or Ruth. **Search operations:** confirm the parcel | Subpoena for financial; exigent entry once Daniel is placed at the cabin |
-| fact.apartment\_search | **CCTV:** building camera shows a Pruitt tow truck on Linden Court at 13:58 Day 0 (lost at T+30) | **Canvass:** neighbor saw a man in a tow-company jacket; scene shows electronics left behind, papers taken | **Plate readers:** Travis's truck on Route 9 heading toward Linden Court at 13:50 | None |
-| fact.wade\_threat | **Phone records:** Ruth's call to Wade right after the confrontation; Stage 1 call spike | **Apartment search** (above) | **Interview:** Ruth. **Plate readers:** Travis behind Ruth at CR-14, if tailing has begun | Subpoena |
+| fact.apartment\_search | **CCTV:** building camera shows a Pruitt tow truck on Linden Court at 13:58 Day 0 (lost at T+30) | **Canvass:** neighbor saw a man in a tow-company jacket; scene shows electronics left behind, papers taken | **Plate readers:** Travis's truck on Route 9 heading toward Linden Court at 13:50. **Phone records:** Wade's calls with Travis before and after the search | None for CCTV, canvass and plate readers; subpoena for phone records |
+| fact.wade\_threat | **Phone records + plate readers:** Ruth's call to Wade right after the confrontation, then her visit to the tow lot next day (Route 9 reader); Wade's call to Travis on Day 0; Stage 1 call spike | **Apartment search** (above) | **Interview:** Ruth. **Plate readers:** Travis behind Ruth at CR-14, if tailing has begun | Subpoena |
 | fact.coercion | **Police records:** Cody's old field contact with Travis | **Interview:** Ruth or Cody | n/a (supporting only) | None |
 | fact.voss\_innocent | **Public records:** inactive license; Florida property purchase 3 years ago | **Interview:** Voss by phone | n/a | None |
 | fact.gary\_unrelated | **Business records:** Gary's shrink adjustments are all in cosmetics and general merchandise, none in controlled drugs | **Interview:** Gary admits it when shown A | n/a | Consent from corporate |
@@ -225,9 +229,11 @@ The case has four deliberate lies, one malicious tip, five honest mistakes and t
 | Wade | "I barely know Ruth. Towed her car once." | Hides the ring | Phone records; registrations of the pickup drivers |
 | Travis | Claims he was at the tow lot all Sunday afternoon (via Wade, since Travis won't talk) | Hides the apartment search | Building camera; Route 9 plate reader |
 
+**In-world lie (not told to the player):** Ruth tells Wade on Day 0 that she paid Daniel $10,000 and he took the early bus. It isn't one of the four: the player only hears it if Wade repeats it.
+
 ### Malicious tip
 
-Once Wade's threat clock reaches Stage 1, a tow driver calls the tip line claiming he saw Daniel at the Columbus bus station on Monday morning. Wade wants police looking elsewhere while Travis hunts. The tip's phone number is registered to a Pruitt Towing employee, which the player can find with a records lookup.
+Once Wade's threat clock reaches Stage 1, Wade phones one of his tow drivers, who calls the tip line claiming he saw Daniel at the Columbus bus station on Monday morning. Wade wants police looking elsewhere while Travis hunts. The tip's phone number is registered to a Pruitt Towing employee, which the player can find with a records lookup; phone records also show Wade's call to that driver 20 minutes before the tip.
 
 ### Honest mistakes
 
@@ -235,7 +241,7 @@ Once Wade's threat clock reaches Stage 1, a tow driver calls the tip line claimi
 | --- | --- | --- |
 | Jonah | Daniel came in "around 10" | 21:15 (bar card transaction) |
 | Maya | Last talked to Daniel "Thursday" | Wednesday (phone records) |
-| Kendra | Daniel stayed late "three or four times" | Twice (store CCTV, alarm log) |
+| Kendra | Saw Daniel stay late "three or four times" | She closed with him only twice (employee schedule, pharmacy-area CCTV). The alarm log shows four late closes, two without her, so it doesn't settle it |
 | Linden Court neighbor | The tow truck was "red" | Dark maroon, Pruitt's fleet color |
 | Depot traveler (tip) | Saw "a young guy with a duffel" board the 05:40 bus | A different passenger; ticket records show who |
 
@@ -286,7 +292,7 @@ The best ending needs Daniel found before T+48 and admissible support for charge
 | Ending | Trigger | Daniel's state | Who faces charges |
 | --- | --- | --- | --- |
 | Full resolution | Daniel reached before T+48; Wade's role supported with admissible evidence | Stable or worsening; full recovery | Ruth, Cody, Wade, Travis |
-| Rescued, ring intact | Daniel reached before the strike; Wade's role unsupported or supported only by improper evidence | Any tier short of critical | Ruth and Cody; Wade walks ("right but can't prove it") |
+| Rescued | Daniel reached before the strike and short of critical, without Full resolution | Any tier short of critical | Ruth and Cody; Wade and Travis only as far as admissible evidence supports (Wade walks if it doesn't: "right but can't prove it") |
 | Late rescue | Daniel reached in the critical tier | Survives with lasting injury | Depends on evidence |
 | Strike (fail) | Threat clock reaches Stage 3 before the player reaches the cabin | Killed | Travis and Wade, only if already supported |
 | Ran out of time (fail) | T+72 passes with no rescue and no strike | Left at the Harlan County ER at T+75; Ruth and Cody flee | None at case end |

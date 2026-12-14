@@ -155,6 +155,43 @@ describe("knowledge consistency", () => {
   });
 });
 
+describe("in-world lies (knowledge.asserts)", () => {
+  const coverStory = (raw: RawCaseFiles) => {
+    // The owner makes up the employee's alibi and tells it to the neighbor.
+    fileData(raw, CHARS).characters[0].knowledge.push({
+      factId: "case-000:fact.employee_home_all_night",
+      belief: "false",
+      asserts: true,
+      disclosure: { default: "never" },
+    });
+    addEvent(raw, { id: "case-000:evt.cover_story", t: 30, type: "call", actors: [O, N], conveys: ["case-000:fact.employee_home_all_night"] });
+    fileData(raw, "knowledge/neighbor.json").knowledge[0].entries.push({
+      factId: "case-000:fact.employee_home_all_night",
+      belief: "true",
+      disclosure: { default: "if_asked" },
+    });
+  };
+
+  it("needs no source, lets the character convey it, and isn't a lie to the player", () => {
+    const f = findingsOf((raw) => {
+      coverStory(raw);
+      fileData(raw, "manifest.json").noise.deliberateLies = 1; // only the employee's lieWith counts
+    });
+    expect(f).toEqual([]);
+  });
+
+  it("must be a false fact the character knows is false", () => {
+    const errs = loadErrorsOf((raw) => {
+      fileData(raw, CHARS).characters[0].knowledge.push({ factId: "case-000:fact.van_at_river_lot", belief: "false", asserts: true, disclosure: { default: "never" } });
+    });
+    expectAt(errs, CHARS, "characters[0].knowledge[1].asserts", /in-world lie must be a false fact; "case-000:fact\.van_at_river_lot" is true/);
+    const schema = loadErrorsOf((raw) => {
+      fileData(raw, CHARS).characters[0].knowledge.push({ factId: "case-000:fact.employee_home_all_night", belief: "true", asserts: true, disclosure: { default: "never" } });
+    });
+    expectAt(schema, CHARS, "characters[0].knowledge[1].belief", /asserts means the character knows the fact is false/);
+  });
+});
+
 describe("noise budget", () => {
   it("counts lies, witness inaccuracies and red herrings against the budget", () => {
     const f = findingsOf((raw) => {

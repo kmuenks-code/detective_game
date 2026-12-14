@@ -2,16 +2,16 @@
 
 As of 2026-12-14. The Case 001 bible's ground truth has been translated into `settings/bellwether/` and `cases/case-001/`, then checked with `npm run case:check -- cases/case-001 --seeds 5 --copresence` and the three `case:run` scripts. This report lists what the validators found, every value I had to choose, and the engine gaps the translation exposed.
 
-**Status: checkpoint.** The case loads, bakes and passes the physical check on its own seed and five others. It fails on 3 findings (2 knowledge, 1 noise budget); a fourth (F3) is already fixed. These are plot holes for you to decide; nothing has been patched to make them go away.
+**Status: checks clean.** After the checkpoint you approved every recommended fix (2026-12-14). They are applied to the bible and the data, and the case loads, bakes and validates with no errors or warnings on its own seed and five others, with no unreviewed co-presence. `tests/case-001.test.ts` keeps it that way.
 
 ## What exists now
 
 | | Count |
 | --- | --- |
-| Setting `bellwether` | 16 places, 8 organizations, 15 sources, 18 road edges, 3 retention overrides |
-| Case entities | 18 characters (12 named + 6 unnamed placeholders), 4 places, 1 source, 6 vehicles, 10 phones, 4 accounts, 3 social accounts, 7 objects, 2 properties |
+| Setting `bellwether` | 16 places, 8 organizations, 15 sources, 19 road edges, 3 retention overrides |
+| Case entities | 18 characters (12 named + 6 unnamed placeholders), 4 places, 1 source, 6 vehicles, 11 phones, 4 accounts, 3 social accounts, 7 objects, 2 properties |
 | Facts | 40: the bible's 12, 22 minor (texture, secrets, mistakes), 6 false (lies, payoff story, tip) |
-| Events | 572 baked: 88 authored + 484 from 2 series (118 forged fills, each with its pickup, Route 9 pass and next-day deposit; 6 monthly shrink reports) |
+| Events | 575 baked: 91 authored + 484 from 2 series (118 forged fills, each with its pickup, Route 9 pass and next-day deposit; 6 monthly shrink reports) |
 | Behaviors | 17 rules (threat clock 5, suspicion 4, reactions 8), 5 scheduled changes (parking ticket, tow, 3 supply runs) |
 | Outcomes | 5, as in the bible |
 
@@ -20,14 +20,32 @@ As of 2026-12-14. The Case 001 bible's ground truth has been translated into `se
 | Script | What it does | Result |
 | --- | --- | --- |
 | idle | No actions | Stage 1 at T+24, tail on Day 3, strike D4 00:02 (T+64.0) |
-| loud | Media appeal at T0 | Stage 1 at T+1, Lyle's tip D2 09:00, tail on Day 2, strike D3 00:02 (T+40.0) |
+| loud | Media appeal at T0 | Stage 1 at T+1, Wade's call to a driver and the false tip by T+4, Lyle's tip D2 09:00, tail on Day 2, strike D3 00:02 (T+40.0) |
 | quiet | Interview Erin; visit the apartment, Linden Court, the store | Same as idle: nothing alarms Wade, and the cabin can't be reached before milestone 8 |
 
-Each run's log fails validation only on the knowledge findings F1 and F2.
+Each run's log validates (physical and knowledge, appended events included).
 
-## Findings for you to decide
+## Findings and decisions
 
-Each finding has a recommended fix. I apply approved fixes to the bible *and* the data.
+All recommended fixes were approved and are applied to the bible *and* the data:
+
+| Finding | What changed |
+| --- | --- |
+| F1 | Wade calls Travis on Day 0 at 10:15 (conveys the copies exist); Travis reports back at 14:50 (conveys the search). New `case-001:phone.travis`. Bible timeline and evidence map (phone-records path for the search) |
+| F2 | Ruth calls Cody on Day 0 at 07:30 and tells him Daniel is settled at the cabin (conveys `fact.location`). Bible timeline |
+| F3 | Daniel and Maya break up on Day -7; he tells Erin at the Day -4 envelope visit (see below) |
+| F4 | New generic `knowledge.asserts` (in-world lie, G1). Ruth asserts the payoff story instead of a fifth `lieWith`. Bible lies section notes it |
+| F5 | Lyle fills the outside tank on Day 2, 10:00 and sees no one: the delivery lists Daniel as `unseen` (new generic field, G7). Bible timeline |
+| F6 | Travis's tail sighting, trip back and strike drive list Ruth and/or Daniel as `unseen` |
+| F7 | Bible: Kendra's mistake is about what she saw; exposed by the schedule and pharmacy-area CCTV, not the alarm log |
+| F8 | Bible: the tail moves to Day 2 if Stage 1 fires early (before its default T+24) |
+| F9 | The ending is now "Rescued"; who faces charges depends on the evidence. Manifest label and bible endings table |
+| F10 | Setting: a back street links the depot side street to Main St (7 min) past no reader; Ruth uses it. Bible timeline |
+| F11 | Setting override reasons: both depot systems record to the bus line's depot recorder, which overwrites after 14 days. Bible scheduled-changes table |
+| F12 | Ruth's Route 9 pass leaving the tow lot on Day -2 now supports `fact.wade_threat`. Bible evidence-map cell reworded |
+| F13 | The tip rule first logs Wade's call to the driver (Stage 1 + 2 h 40), then the tip 20 min later. Bible malicious-tip text |
+
+The original findings follow, as reported at the checkpoint.
 
 ### Found by the validators
 
@@ -110,13 +128,13 @@ The bible doesn't state these. All are in the data with a note, and any of them 
 
 | Gap | Seen in | Proposal | When |
 | --- | --- | --- | --- |
-| G1. Lies between characters count as player-facing lies | F4 | A knowledge entry that lets a character convey a false fact to another character (`{ factId, belief: "false", asserts: true }`). It is counted separately from `deliberateLies`. | Before the fixes, if you choose F4 (a) |
+| G1. Lies between characters count as player-facing lies | F4 | **Built:** `knowledge.asserts` (CASE_AUTHORING §6.3) | Done in 3b |
 | G2. Tips aren't evidence | F13, malicious tip, Lyle | Register a `tip_call` event type with `payload.claims: FactId[]`; the tip line projects it at M4 | M4 |
 | G3. Consent authority held by an organization | Corporate consent for the dispensing log and for `gary_unrelated` | `consentAuthority` on organizations, plus an action to contact one | M4 / M8 |
 | G4. Red herrings that are theories | Voluntary departure | Manifest `redHerrings: [{ id, ruledOutBy: FactId[] }]`, counted with character red herrings | M10 |
 | G5. Facts established by a pattern | "Two Voss fills a week for 14 months"; deposits tracking pickups | Support that needs N instances of a series | M10 |
 | G6. A source that is down for a window | Dock camera broken since Day -121 | `outages: [{ from, to, reason }]` on sources (or `source_down` events), so CCTV projection returns nothing | M4 |
-| G7. No way to mark a co-presence pair as reviewed | F5, F6 | An `unseen: CharId[]` list on events, or a reviewed-pairs file; the report hides reviewed pairs | Small; with the fixes |
+| G7. No way to mark a co-presence pair as reviewed | F5, F6 | **Built:** `unseen` on events and templates (CASE_AUTHORING §6.2, §12.4) | Done in 3b |
 | G8. A belief that is the character's own inference | F3 | Interview layer (theories are text, sourced from true facts) | M7 |
 | G9. Run validation and knowledge that arrives later | A run that ends before the Day 1 propane call reports "Lyle has no source" | The run check should ignore entries whose source comes after the run ends (the character doesn't know yet); this goes with runtime `knownFrom` | M7 |
 | G10. Public-record events | The cabin deed in Ruth's late husband's estate has no dated event | A dated probate/deed event once public records exist; *needs a date from you* | M8 |
@@ -143,6 +161,7 @@ Milestone 3b's generic part, tested on case-000 and fixtures:
 - **Event series:** truth that repeats is written once. Instance ids are `<template>.s<k>`.
 - **`case:check` runs a baseline run:** the case is played with no actions until it ends, and the physical and knowledge checks run on that run's log. This is how events appended after T0 (the supply runs) get checked.
 - **Co-presence report (`--copresence`):** it uses the baseline run's log, so it sees the propane delivery. It is printed even when the case has errors, together with the warnings.
+- **In-world lies (`knowledge.asserts`) and reviewed co-presence (`unseen`)**, added after the checkpoint for F4, F5 and F6.
 
 ## Bible id → data id
 
