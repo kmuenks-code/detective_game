@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "case-000",
+  "title": "The Borrowed Van (toy case)",
+  "briefing": "Toy case for engine tests. A small bakery's delivery van is missing from its lot in the morning.",
+  "timeLimit": 2880,
+  "subsystems": ["interviews", "cctv", "media", "field"],
+  "counters": [
+    {
+      "id": "case-000:ctr.alert",
+      "description": "How worried the employee is that the van will be traced back to them.",
+      "initial": 0,
+      "min": 0,
+      "max": 3
+    }
+  ],
+  "noise": {
+    "witnessInaccuracies": 1,
+    "deliberateLies": 1,
+    "redHerrings": 0,
+    "maliciousTips": 0
+  },
+  "outcomes": [
+    {
+      "id": "case-000:outcome.van_sold",
+      "label": "The van was sold before it was found",
+      "priority": 30,
+      "terminal": true,
+      "trigger": { "eventOccurred": { "id": "case-000:evt.van_sold", "before": 2880 } }
+    },
+    {
+      "id": "case-000:outcome.van_recovered",
+      "label": "Van recovered, taker identified",
+      "priority": 20,
+      "terminal": true,
+      "trigger": {
+        "all": [
+          {
+            "hasEvidenceMatching": {
+              "establishesFact": "case-000:fact.employee_took_van",
+              "legalBasisIn": ["none", "consent"]
+            }
+          },
+          {
+            "any": [
+              { "all": [{ "visited": "case-000:loc.river_lot" }, { "entityAt": ["case-000:veh.van", "case-000:loc.river_lot"] }] },
+              { "all": [{ "visited": "case-000:loc.impound_lot" }, { "entityAt": ["case-000:veh.van", "case-000:loc.impound_lot"] }] },
+              { "all": [{ "visited": "case-000:loc.employee_home" }, { "entityAt": ["case-000:veh.van", "case-000:loc.employee_home"] }] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "case-000:outcome.time_up",
+      "label": "Ran out of time",
+      "priority": 10,
+      "terminal": true,
+      "trigger": { "timeAfter": 2880 }
+    }
+  ],
+  "campaign": {
+    "imports": ["campaign:flag.toy_employee_warned_before"],
+    "exports": []
+  }
+}

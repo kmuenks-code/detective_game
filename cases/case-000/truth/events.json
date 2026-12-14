@@ -1,0 +1,76 @@
+{
+  "events": [
+    {
+      "id": "case-000:evt.van_parked_bakery",
+      "t": -660,
+      "type": "vehicle_parked",
+      "actors": ["case-000:char.owner", "case-000:veh.van"],
+      "location": "case-000:loc.bakery",
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.bg_car_pass_1",
+      "t": -500,
+      "type": "vehicle_pass",
+      "location": "case-000:loc.main_street",
+      "payload": { "plate": "TOY-123", "color": "blue", "direction": "west" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.employee_takes_van",
+      "t": -415,
+      "type": "vehicle_taken",
+      "actors": ["case-000:char.employee", "case-000:veh.van"],
+      "location": "case-000:loc.bakery",
+      "payload": { "vehicle": "case-000:veh.van" },
+      "tags": ["core"],
+      "facts": ["case-000:fact.employee_took_van"]
+    },
+    {
+      "id": "case-000:evt.van_pass_main_st",
+      "t": -409,
+      "type": "vehicle_pass",
+      "actors": ["case-000:veh.van", "case-000:char.employee"],
+      "location": "case-000:loc.main_street",
+      "payload": { "vehicle": "case-000:veh.van", "direction": "east" },
+      "tags": ["core"],
+      "facts": ["case-000:fact.employee_took_van", "case-000:fact.van_turned_toward_river"]
+    },
+    {
+      "id": "case-000:evt.neighbor_sees_van",
+      "t": -408,
+      "type": "sighting",
+      "actors": ["case-000:char.neighbor", "case-000:veh.van"],
+      "location": "case-000:loc.main_street",
+      "tags": ["coincidental"],
+      "facts": ["case-000:fact.neighbor_saw_van"]
+    },
+    {
+      "id": "case-000:evt.van_parked_at_lot",
+      "t": -395,
+      "type": "vehicle_parked",
+      "actors": ["case-000:char.employee", "case-000:veh.van"],
+      "location": "case-000:loc.river_lot",
+      "tags": ["core"],
+      "facts": ["case-000:fact.van_at_river_lot"]
+    },
+    {
+      "id": "case-000:evt.employee_walks_home",
+      "t": -394,
+      "tEnd": -370,
+      "type": "pedestrian_trip",
+      "actors": ["case-000:char.employee"],
+      "location": "case-000:loc.employee_home",
+      "payload": { "from": "case-000:loc.river_lot" },
+      "tags": ["core"]
+    },
+    {
+      "id": "case-000:evt.case_reported",
+      "t": 0,
+      "type": "report_filed",
+      "actors": ["case-000:char.owner"],
+      "location": "case-000:loc.bakery",
+      "tags": ["core"]
+    }
+  ]
+}

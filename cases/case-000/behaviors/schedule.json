@@ -1,0 +1,26 @@
+{
+  "schedule": [
+    {
+      "id": "case-000:sched.van_impounded",
+      "description": "A van left in the river lot for a day is towed to the impound lot.",
+      "at": 1440,
+      "when": { "entityAt": ["case-000:veh.van", "case-000:loc.river_lot"] },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-000:evt.van_towed_to_impound",
+              "type": "entity_relocated",
+              "actors": ["case-000:veh.van"],
+              "location": "case-000:loc.river_lot",
+              "payload": { "entity": "case-000:veh.van", "to": "case-000:loc.impound_lot" },
+              "tags": ["background"]
+            }
+          ]
+        },
+        { "type": "relocateEntity", "entity": "case-000:veh.van", "to": "case-000:loc.impound_lot" }
+      ]
+    }
+  ]
+}

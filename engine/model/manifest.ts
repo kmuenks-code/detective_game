@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { CaseNamespace, CtrId, FlagId, SubsystemId } from "./ids";
+import { OutcomeDef } from "./outcome";
+import { Duration } from "./time";
+import { NoiseSettings } from "./world-rules";
+
+/** A named integer owned by the world runtime (e.g. an antagonist's suspicion). Never shown to the player. */
+export const CounterDef = z
+  .strictObject({
+    id: CtrId,
+    description: z.string().optional(),
+    initial: z.number().int(),
+    min: z.number().int().optional(),
+    max: z.number().int().optional(),
+  })
+  .superRefine((c, ctx) => {
+    if (c.min !== undefined && c.initial < c.min)
+      ctx.addIssue({ code: "custom", message: "initial is below min", path: ["initial"], input: c.initial });
+    if (c.max !== undefined && c.initial > c.max)
+      ctx.addIssue({ code: "custom", message: "initial is above max", path: ["initial"], input: c.initial });
+    if (c.min !== undefined && c.max !== undefined && c.min > c.max)
+      ctx.addIssue({ code: "custom", message: "min is above max", path: ["min"], input: c.min });
+  });
+export type CounterDef = z.infer<typeof CounterDef>;
+
+export const CampaignLinks = z.strictObject({
+  /** Campaign flags this case reads (through `campaignFlag` conditions). */
+  imports: z.array(FlagId).default([]),
+  /** Campaign flags this case may set from its assessment (milestone 13). */
+  exports: z.array(FlagId).default([]),
+});
+
+export const CaseManifest = z.strictObject({
+  schemaVersion: z.literal(1),
+  /** The case namespace, e.g. `case-000`. Every id the case defines must use it. */
+  id: CaseNamespace,
+  title: z.string().min(1),
+  briefing: z.string().min(1),
+  /** Minutes from T0 until the case clock runs out. */
+  timeLimit: Duration.refine((d) => d > 0, "timeLimit must be positive"),
+  /** Display only: the calendar date and time of T0, e.g. `2026-12-14T08:00`. */
+  t0Calendar: z.iso.datetime({ local: true }).optional(),
+  subsystems: z.array(SubsystemId).min(1),
+  counters: z.array(CounterDef).default([]),
+  noise: NoiseSettings.default({}),
+  outcomes: z.array(OutcomeDef).min(1),
+  campaign: CampaignLinks.default({ imports: [], exports: [] }),
+});
+export type CaseManifest = z.infer<typeof CaseManifest>;

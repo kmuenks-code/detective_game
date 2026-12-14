@@ -1,0 +1,18 @@
+{
+  "events": [
+    {
+      "id": "case-999:evt.one",
+      "t": 0,
+      "type": "meeting",
+      "actors": ["case-999:char.ghost"],
+      "tags": []
+    },
+    {
+      "id": "case-999:evt.two",
+      "t": 5,
+      "type": "meeting",
+      "actors": ["case-999:char.ghost"],
+      "tags": ["core"]
+    }
+  ]
+}

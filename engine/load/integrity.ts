@@ -1,0 +1,224 @@
+import { collectRefs } from "../conditions/refs";
+import type { Condition } from "../model/condition";
+import type { Effect } from "../model/effect";
+import type { EventTemplate, WorldEvent } from "../model/event";
+import { isEntityIdKind, parseId, type IdKind } from "../model/ids";
+import type { ParsedCase } from "./case-package";
+import { formatPath, type DataPath, type LoadError } from "./errors";
+
+const MANIFEST = "manifest.json";
+
+/**
+ * Cross-reference checks that a single schema can't do:
+ *  - ids are unique and use the case's own namespace
+ *  - every reference resolves (entities, facts, events, rules, schedule, actions, counters, flags)
+ *  - references into another case are rejected; campaign references must be declared imports
+ *  - lies point at false facts; events establish only true facts
+ *  - subsystems used by actions / consent / evidence matches are listed in the manifest
+ *  - outcome priorities are unique; a character's knowledge doesn't repeat a fact
+ */
+export function checkIntegrity(parsed: ParsedCase): LoadError[] {
+  const { manifest, collections: c, campaign } = parsed;
+  const ns = manifest.id;
+  const errors: LoadError[] = [];
+  const err = (file: string, path: DataPath, message: string) => errors.push({ file, path: formatPath(path), message });
+
+  // ---------- Definitions ----------
+
+  const defined = new Map<string, string>(); // id → "file: path"
+  const define = (id: string, file: string, path: DataPath) => {
+    const where = `${file}: ${formatPath(path)}`;
+    const prev = defined.get(id);
+    if (prev) err(file, path, `Duplicate id "${id}" (first defined at ${prev})`);
+    else defined.set(id, where);
+    const p = parseId(id);
+    if (p && p.namespace !== ns) err(file, path, `"${id}" is defined by ${ns} and must use its namespace ("${ns}:...")`);
+  };
+
+  c.entities.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.characters.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.facts.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.events.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.rules.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.schedule.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.actions.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  manifest.counters.forEach((ctr, i) => define(ctr.id, MANIFEST, ["counters", i, "id"]));
+  manifest.outcomes.forEach((o, i) => define(o.id, MANIFEST, ["outcomes", i, "id"]));
+
+  // Events appended by effects are defined too: they have fixed ids so evidence can trace them.
+  const defineTemplates = (effects: readonly Effect[], file: string, base: DataPath) =>
+    effects.forEach((e, i) => {
+      if (e.type === "appendEvents") e.events.forEach((t, j) => define(t.id, file, [...base, i, "events", j, "id"]));
+    });
+  c.rules.forEach((l) => defineTemplates(l.value.effects, l.file, [...l.path, "effects"]));
+  c.schedule.forEach((l) => defineTemplates(l.value.effects, l.file, [...l.path, "effects"]));
+
+  // ---------- Lookups ----------
+
+  const entityKinds = new Map<string, string>();
+  c.entities.forEach((l) => entityKinds.set(l.value.id, l.value.kind));
+  c.characters.forEach((l) => entityKinds.set(l.value.id, "character"));
+  const facts = new Map(c.facts.map((l) => [l.value.id as string, l.value]));
+  const subsystems = new Set<string>(manifest.subsystems);
+  const imports = new Set<string>(manifest.campaign.imports);
+
+  const KIND_DEFINED_BY: Partial<Record<IdKind, string>> = {
+    fact: "a fact in truth/",
+    evt: "an event in truth/ or an appendEvents effect",
+    rule: "a rule in behaviors/",
+    sched: "a scheduled change in behaviors/",
+    act: "an action in actions/",
+    ctr: "a counter in manifest.json",
+    outcome: "an outcome in manifest.json",
+  };
+
+  /** Checks one reference. `expect` narrows the allowed id kinds when the schema allows several. */
+  const ref = (id: string, file: string, path: DataPath, expect?: IdKind) => {
+    const p = parseId(id);
+    if (!p) return; // malformed ids are already reported by the schema
+    if (expect && p.kind !== expect) {
+      err(file, path, `Expected a "${expect}" id here, got "${id}"`);
+      return;
+    }
+    if (p.namespace !== ns) {
+      if (p.namespace !== "campaign") {
+        err(file, path, `"${id}" belongs to another case. Cases may reference only their own ids and campaign ids.`);
+      } else if (p.kind === "flag") {
+        if (!imports.has(id)) err(file, path, `Campaign flag "${id}" is not declared in manifest campaign.imports`);
+      } else {
+        err(file, path, `"${id}" refers to campaign data, which isn't loaded yet (campaign layer: milestone 13)`);
+      }
+      return;
+    }
+    if (p.kind === "ev") return; // evidence ids are created when records are pulled; checked by the compiler (M2+)
+    if (p.kind === "topic") return; // topics are registered with interviews (milestone 7)
+    if (p.kind === "flag") {
+      err(file, path, `Flags are campaign-level: use "campaign:flag.${p.slug}"`);
+      return;
+    }
+    if (isEntityIdKind(p.kind)) {
+      if (!entityKinds.has(id)) err(file, path, `Unknown entity "${id}" (define it in world/)`);
+      return;
+    }
+    if (!defined.has(id)) err(file, path, `Unknown id "${id}"${KIND_DEFINED_BY[p.kind] ? ` (expected ${KIND_DEFINED_BY[p.kind]})` : ""}`);
+  };
+
+  const subsystem = (id: string, file: string, path: DataPath) => {
+    if (!subsystems.has(id)) err(file, path, `Subsystem "${id}" is not listed in manifest.json subsystems`);
+  };
+
+  const cond = (condition: Condition, file: string, path: DataPath) => {
+    for (const r of collectRefs(condition, [...path] as (string | number)[])) {
+      if (r.role === "subsystem") subsystem(r.id, file, r.path);
+      else ref(r.id, file, r.path);
+    }
+  };
+  const conds = (list: readonly Condition[] | undefined, file: string, path: DataPath) =>
+    list?.forEach((x, i) => cond(x, file, [...path, i]));
+
+  const eventBody = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
+    e.actors.forEach((a, i) => ref(a, file, [...path, "actors", i]));
+    if (e.location) ref(e.location, file, [...path, "location"]);
+    e.facts.forEach((f, i) => {
+      ref(f, file, [...path, "facts", i]);
+      if (facts.get(f)?.truth === false) {
+        err(file, [...path, "facts", i], `Events establish only true facts; "${f}" is false (assert it through knowledge.lieWith instead)`);
+      }
+    });
+  };
+
+  const effects = (list: readonly Effect[], file: string, path: DataPath) =>
+    list.forEach((e, i) => {
+      const p = [...path, i];
+      switch (e.type) {
+        case "adjustCounter":
+          return ref(e.counter, file, [...p, "counter"]);
+        case "relocateEntity":
+          ref(e.entity, file, [...p, "entity"]);
+          return ref(e.to, file, [...p, "to"]);
+        case "shiftScheduled":
+          return ref(e.target, file, [...p, "target"]);
+        case "appendEvents":
+          return e.events.forEach((t, j) => eventBody(t, file, [...p, "events", j]));
+      }
+    });
+
+  // ---------- Walk everything ----------
+
+  for (const { value: e, file, path } of c.entities) {
+    e.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
+    if (e.initialLocation) ref(e.initialLocation, file, [...path, "initialLocation"]);
+  }
+
+  const knowledgeSeen = new Map<string, Set<string>>();
+  const knowledgeEntry = (charId: string, k: { factId: string; disclosure: { lieWith?: string | undefined; unlockedBy?: Condition[] | undefined } }, file: string, path: DataPath) => {
+    ref(k.factId, file, [...path, "factId"]);
+    const seen = knowledgeSeen.get(charId) ?? new Set<string>();
+    if (seen.has(k.factId)) err(file, [...path, "factId"], `${charId} already has a knowledge entry for "${k.factId}"`);
+    seen.add(k.factId);
+    knowledgeSeen.set(charId, seen);
+    if (k.disclosure.lieWith) {
+      ref(k.disclosure.lieWith, file, [...path, "disclosure", "lieWith"]);
+      if (facts.get(k.disclosure.lieWith)?.truth === true) {
+        err(file, [...path, "disclosure", "lieWith"], `lieWith must point to a false fact; "${k.disclosure.lieWith}" is true`);
+      }
+    }
+    conds(k.disclosure.unlockedBy, file, [...path, "disclosure", "unlockedBy"]);
+  };
+
+  for (const { value: ch, file, path } of c.characters) {
+    ch.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
+    if (ch.initialLocation) ref(ch.initialLocation, file, [...path, "initialLocation"]);
+    if (ch.profile.job) ref(ch.profile.job, file, [...path, "profile", "job"]);
+    ch.profile.routine.forEach((r, i) => ref(r.location, file, [...path, "profile", "routine", i, "location"]));
+    ch.secrets.forEach((s, i) => ref(s.factId, file, [...path, "secrets", i, "factId"]));
+    ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, file, [...path, "knowledge", i]));
+    ch.consentAuthority.forEach((a, i) => {
+      subsystem(a.subsystem, file, [...path, "consentAuthority", i, "subsystem"]);
+      a.sourceIds.forEach((s, j) => ref(s, file, [...path, "consentAuthority", i, "sourceIds", j]));
+    });
+  }
+
+  for (const { value: ks, file, path } of c.knowledge) {
+    ref(ks.character, file, [...path, "character"]);
+    ks.entries.forEach((k, i) => knowledgeEntry(ks.character, k, file, [...path, "entries", i]));
+  }
+
+  for (const { value: e, file, path } of c.events) eventBody(e, file, path);
+
+  for (const { value: r, file, path } of c.rules) {
+    if (r.owner) ref(r.owner, file, [...path, "owner"]);
+    cond(r.trigger, file, [...path, "trigger"]);
+    effects(r.effects, file, [...path, "effects"]);
+  }
+
+  for (const { value: s, file, path } of c.schedule) {
+    if (s.when) cond(s.when, file, [...path, "when"]);
+    effects(s.effects, file, [...path, "effects"]);
+  }
+
+  for (const { value: a, file, path } of c.actions) {
+    subsystem(a.subsystem, file, [...path, "subsystem"]);
+    conds(a.prerequisites, file, [...path, "prerequisites"]);
+    conds(a.availability, file, [...path, "availability"]);
+    conds(a.authorization?.justification, file, [...path, "authorization", "justification"]);
+    a.effects.forEach((e, i) => ref(e.counter, file, [...path, "effects", i, "counter"]));
+  }
+
+  const priorities = new Map<number, string>();
+  manifest.outcomes.forEach((o, i) => {
+    cond(o.trigger, MANIFEST, ["outcomes", i, "trigger"]);
+    const prev = priorities.get(o.priority);
+    if (prev) err(MANIFEST, ["outcomes", i, "priority"], `Priority ${o.priority} is already used by "${prev}"; priorities must be unique`);
+    else priorities.set(o.priority, o.id);
+  });
+
+  const flagNs = (id: string, file: string, path: DataPath) => {
+    if (parseId(id)?.namespace !== "campaign") err(file, path, `Campaign flags must use the "campaign" namespace`);
+  };
+  manifest.campaign.imports.forEach((f, i) => flagNs(f, MANIFEST, ["campaign", "imports", i]));
+  manifest.campaign.exports.forEach((f, i) => flagNs(f, MANIFEST, ["campaign", "exports", i]));
+  Object.keys(campaign.flags).forEach((f) => flagNs(f, "<campaign context>", ["flags", f]));
+
+  return errors;
+}

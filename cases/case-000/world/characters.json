@@ -1,0 +1,42 @@
+{
+  "characters": [
+    {
+      "id": "case-000:char.owner",
+      "kind": "character",
+      "name": "Toy Owner",
+      "links": [{ "rel": "owns", "to": "case-000:org.bakery" }],
+      "initialLocation": "case-000:loc.bakery",
+      "profile": {
+        "age": 50,
+        "job": "case-000:org.bakery",
+        "personality": ["brisk"],
+        "routine": [{ "from": 300, "to": 840, "location": "case-000:loc.bakery", "activity": "baking" }]
+      },
+      "motivations": ["get the van back before the weekend orders"],
+      "secrets": [{ "factId": "case-000:fact.owner_behind_on_rent", "relatedToCase": false, "protectiveness": 0.6 }],
+      "caseRole": "witness",
+      "knowledge": [
+        { "factId": "case-000:fact.owner_behind_on_rent", "belief": "true", "disclosure": { "default": "if_pressed" } }
+      ],
+      "consentAuthority": [{ "subsystem": "cctv", "sourceIds": ["case-000:src.bakery_camera"] }]
+    },
+    {
+      "id": "case-000:char.employee",
+      "kind": "character",
+      "name": "Toy Employee",
+      "links": [{ "rel": "employed_by", "to": "case-000:org.bakery" }],
+      "initialLocation": "case-000:loc.employee_home",
+      "profile": { "age": 24, "job": "case-000:org.bakery", "personality": ["nervous"] },
+      "motivations": ["keep the job"],
+      "caseRole": "perpetrator"
+    },
+    {
+      "id": "case-000:char.neighbor",
+      "kind": "character",
+      "name": "Toy Neighbor",
+      "initialLocation": "case-000:loc.main_street",
+      "profile": { "age": 67 },
+      "caseRole": "witness"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+import { z } from "zod";
+import { ActId, CtrId, EntityId, EvId, EvtId, FactId, FlagId, LocId, RuleId, SubsystemId } from "./ids";
+import { GameTime } from "./time";
+import { LegalBasis } from "./legal";
+
+/**
+ * The Condition language: a small, data-only predicate language used by action prerequisites,
+ * availability, authorization justification, disclosure unlocks, behavior-rule triggers,
+ * scheduled-change guards and outcome triggers.
+ *
+ * Every condition is an object with exactly ONE operator key, e.g. `{ "timeAfter": 1440 }`.
+ * See docs/CASE_AUTHORING.md for the full reference.
+ */
+
+// ---------- Operand schemas ----------
+
+/** A time window over history: `before` is exclusive, `after` is inclusive. */
+const windowShape = {
+  before: GameTime.optional(),
+  after: GameTime.optional(),
+};
+
+/** Matches held evidence by what it shows, since evidence ids are only created when records are pulled. */
+export const EvidenceMatch = z
+  .strictObject({
+    establishesFact: FactId.optional(),
+    derivedFromEvent: EvtId.optional(),
+    category: SubsystemId.optional(),
+    legalBasisIn: z.array(LegalBasis).min(1).optional(),
+  })
+  .refine((m) => Object.values(m).some((v) => v !== undefined), {
+    message: "hasEvidenceMatching needs at least one of establishesFact, derivedFromEvent, category, legalBasisIn",
+  });
+export type EvidenceMatch = z.infer<typeof EvidenceMatch>;
+
+export const EventWindow = z.strictObject({ id: EvtId, ...windowShape });
+export type EventWindow = z.infer<typeof EventWindow>;
+
+export const RuleWindow = z.strictObject({ id: RuleId, ...windowShape });
+export type RuleWindow = z.infer<typeof RuleWindow>;
+
+export const ActionMatch = z.strictObject({
+  id: ActId,
+  /** Only count the action when taken against this target (a character to interview, a place to visit...). */
+  target: EntityId.optional(),
+  ...windowShape,
+  /** How many matching log entries are required. Default 1. */
+  minCount: z.number().int().min(1).optional(),
+});
+export type ActionMatch = z.infer<typeof ActionMatch>;
+
+const CounterTest = z.tuple([CtrId, z.number().int()]);
+
+/** Operator → operand schema for every non-recursive form. */
+const LEAF_OPERANDS = {
+  hasEvidence: EvId,
+  hasEvidenceMatching: EvidenceMatch,
+  knowsEntity: EntityId,
+  visited: LocId,
+  timeBefore: GameTime,
+  timeAfter: GameTime,
+  counterAtLeast: CounterTest,
+  counterBelow: CounterTest,
+  eventOccurred: z.union([EvtId, EventWindow]),
+  ruleFired: z.union([RuleId, RuleWindow]),
+  actionTaken: z.union([ActId, ActionMatch]),
+  entityAt: z.tuple([EntityId, LocId]),
+  campaignFlag: FlagId,
+} as const;
+
+type LeafOperands = typeof LEAF_OPERANDS;
+export type LeafOperator = keyof LeafOperands;
+
+/** One single-key object type per leaf operator. */
+type LeafCondition = {
+  [K in LeafOperator]: { [P in K]: z.output<LeafOperands[K]> };
+}[LeafOperator];
+
+export type Condition =
+  | LeafCondition
+  | { all: Condition[] }
+  | { any: Condition[] }
+  | { not: Condition };
+
+export type ConditionOperator = LeafOperator | "all" | "any" | "not";
+
+export const CONDITION_OPERATORS: readonly ConditionOperator[] = [
+  ...(Object.keys(LEAF_OPERANDS) as LeafOperator[]),
+  "all",
+  "any",
+  "not",
+];
+
+function operandSchema(op: string): z.ZodType | undefined {
+  switch (op) {
+    case "all":
+    case "any":
+      return z.array(Condition).min(1, `"${op}" needs at least one condition`);
+    case "not":
+      return Condition;
+    default:
+      return Object.hasOwn(LEAF_OPERANDS, op) ? LEAF_OPERANDS[op as LeafOperator] : undefined;
+  }
+}
+
+/**
+ * Parses a condition. Implemented as a dispatch on the single operator key rather than a plain
+ * union, so authoring errors point at the exact operand (`trigger.all[1].counterAtLeast[0]`)
+ * instead of listing every union branch.
+ */
+export const Condition: z.ZodType<Condition> = z.unknown().transform((input, ctx) => {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    ctx.addIssue({ code: "custom", message: "A condition must be an object with exactly one operator key", input });
+    return z.NEVER;
+  }
+  const keys = Object.keys(input);
+  if (keys.length !== 1) {
+    ctx.addIssue({
+      code: "custom",
+      message:
+        keys.length === 0
+          ? "Empty condition: use exactly one operator key"
+          : `A condition has exactly one operator key, found ${keys.length} (${keys.join(", ")}). Combine with "all" / "any".`,
+      input,
+    });
+    return z.NEVER;
+  }
+  const op = keys[0]!;
+  const schema = operandSchema(op);
+  if (!schema) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Unknown condition operator "${op}". Known: ${CONDITION_OPERATORS.join(", ")}`,
+      path: [op],
+      input,
+    });
+    return z.NEVER;
+  }
+  const result = schema.safeParse((input as Record<string, unknown>)[op]);
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      ctx.addIssue({ code: "custom", message: issue.message, path: [op, ...issue.path], input });
+    }
+    return z.NEVER;
+  }
+  return { [op]: result.data } as Condition;
+});
+
+export const Conditions = z.array(Condition);
+
+/** The operator of a parsed condition. */
+export function operatorOf(c: Condition): ConditionOperator {
+  return Object.keys(c)[0] as ConditionOperator;
+}

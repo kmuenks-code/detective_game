@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "notes": "PROVISIONAL. Minimal values so the engine and case-000 have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes.",
+  "retention": {
+    "cctv": 43200
+  },
+  "requestTimes": {
+    "cctv": 120
+  },
+  "legal": {
+    "justification": {
+      "subpoena": { "minCitations": 1 },
+      "warrant": { "minCitations": 2 }
+    }
+  },
+  "travel": {
+    "defaultMinutes": 15
+  },
+  "reliability": {
+    "cctv": 0.95,
+    "witness": 0.7
+  },
+  "noise": {
+    "witnessInaccuracies": 1,
+    "deliberateLies": 1,
+    "redHerrings": 1,
+    "maliciousTips": 0
+  }
+}

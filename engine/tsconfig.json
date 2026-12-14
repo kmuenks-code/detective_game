@@ -1,0 +1,10 @@
+{
+  // Boundary check for the engine: no DOM lib and no Node types.
+  // Anything here that touches `document`, `window`, `fs`, `process`, ... fails to typecheck.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["./**/*.ts"]
+}

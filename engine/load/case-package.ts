@@ -1,0 +1,222 @@
+import type { z } from "zod";
+import { ActionDef } from "../model/action";
+import { BehaviorRule, ScheduledChange } from "../model/behavior";
+import { Character, KnowledgeSet } from "../model/character";
+import { Entity } from "../model/entity";
+import { WorldEvent } from "../model/event";
+import { Fact } from "../model/fact";
+import { CaseManifest } from "../model/manifest";
+import type { OutcomeDef } from "../model/outcome";
+import { CampaignContext, emptyCampaignContext } from "../model/state";
+import { RuleOverride, WorldRules } from "../model/world-rules";
+import { formatPath, type DataPath, type LoadError, type Located } from "./errors";
+import { checkIntegrity } from "./integrity";
+import { applyOverrides } from "./overrides";
+
+/**
+ * Case package contract (DESIGN §11.1). Each data file is a JSON object whose keys are the
+ * collections its folder may hold, each an array:
+ *
+ *   world/       { entities: [...], characters: [...] }
+ *   truth/       { events: [...], facts: [...] }
+ *   knowledge/   { knowledge: [...] }        (one entry per character)
+ *   behaviors/   { rules: [...], schedule: [...] }
+ *   actions/     { actions: [...] }
+ *   overrides/   { overrides: [...] }
+ *
+ * `generators/` and `text/` are part of the package but are loaded from milestones 2 and 7 on.
+ */
+
+/** A raw JSON file. `path` is relative to the case root with forward slashes, e.g. `truth/events.json`. */
+export interface RawFile {
+  path: string;
+  data: unknown;
+}
+
+export interface RawCaseFiles {
+  manifest: RawFile;
+  files: readonly RawFile[];
+}
+
+const COLLECTIONS = {
+  entities: Entity,
+  characters: Character,
+  events: WorldEvent,
+  facts: Fact,
+  knowledge: KnowledgeSet,
+  rules: BehaviorRule,
+  schedule: ScheduledChange,
+  actions: ActionDef,
+  overrides: RuleOverride,
+} as const;
+type CollectionName = keyof typeof COLLECTIONS;
+
+const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
+  world: ["entities", "characters"],
+  truth: ["events", "facts"],
+  knowledge: ["knowledge"],
+  behaviors: ["rules", "schedule"],
+  actions: ["actions"],
+  overrides: ["overrides"],
+};
+
+/** Package folders whose contents later milestones load. Present files are listed as skipped. */
+const DEFERRED_FOLDERS = new Set(["generators", "text"]);
+
+export type ParsedCollections = {
+  [K in CollectionName]: Located<z.output<(typeof COLLECTIONS)[K]>>[];
+};
+
+export interface ParsedCase {
+  manifest: CaseManifest;
+  collections: ParsedCollections;
+  campaign: CampaignContext;
+}
+
+/** A fully loaded, validated case. Hidden data: engine-only, never handed to the UI. */
+export interface LoadedCase {
+  manifest: CaseManifest;
+  /** Effective world rules: campaign defaults with this case's overrides applied. */
+  worldRules: WorldRules;
+  overrides: readonly RuleOverride[];
+  /** All entities by id, characters included (knowledge merged in). */
+  entities: ReadonlyMap<string, Entity | Character>;
+  characters: ReadonlyMap<string, Character>;
+  facts: ReadonlyMap<string, Fact>;
+  /** The authored (baked) event log, sorted by time, then id. */
+  events: readonly WorldEvent[];
+  behaviorRules: readonly BehaviorRule[];
+  schedule: readonly ScheduledChange[];
+  actions: ReadonlyMap<string, ActionDef>;
+  /** Highest priority first. */
+  outcomes: readonly OutcomeDef[];
+  campaign: CampaignContext;
+  /** Files present in folders that this milestone doesn't load yet. */
+  skipped: readonly string[];
+}
+
+export type LoadResult = { ok: true; case: LoadedCase } | { ok: false; errors: LoadError[] };
+
+function issuesToErrors(file: string, base: DataPath, error: z.ZodError): LoadError[] {
+  return error.issues.map((i) => ({ file, path: formatPath([...base, ...i.path]), message: i.message }));
+}
+
+export function parseWorldRules(raw: RawFile): { rules?: WorldRules; errors: LoadError[] } {
+  const r = WorldRules.safeParse(raw.data);
+  return r.success ? { rules: r.data, errors: [] } : { errors: issuesToErrors(raw.path, [], r.error) };
+}
+
+/**
+ * Parses and validates a case package. Pure: takes already-read JSON, does no I/O.
+ * All errors are collected and returned together.
+ */
+export function buildCase(
+  raw: RawCaseFiles,
+  worldRules: WorldRules,
+  campaignInput: unknown = emptyCampaignContext(),
+): LoadResult {
+  const errors: LoadError[] = [];
+
+  const manifestResult = CaseManifest.safeParse(raw.manifest.data);
+  if (!manifestResult.success) errors.push(...issuesToErrors(raw.manifest.path, [], manifestResult.error));
+
+  const campaignResult = CampaignContext.safeParse(campaignInput);
+  if (!campaignResult.success) errors.push(...issuesToErrors("<campaign context>", [], campaignResult.error));
+
+  const collections = Object.fromEntries(Object.keys(COLLECTIONS).map((k) => [k, []])) as unknown as ParsedCollections;
+  const skipped: string[] = [];
+
+  const files = [...raw.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const file of files) {
+    const folder = file.path.split("/")[0]!;
+    if (DEFERRED_FOLDERS.has(folder)) {
+      skipped.push(file.path);
+      continue;
+    }
+    const allowed = FOLDERS[folder];
+    if (!allowed || !file.path.includes("/")) {
+      errors.push({
+        file: file.path,
+        path: "",
+        message: `Not part of the case package. Data files go in: ${[...Object.keys(FOLDERS), ...DEFERRED_FOLDERS].join(", ")}`,
+      });
+      continue;
+    }
+    const data = file.data;
+    if (typeof data !== "object" || data === null || Array.isArray(data)) {
+      errors.push({ file: file.path, path: "", message: `Expected an object with keys: ${allowed.join(", ")}` });
+      continue;
+    }
+    for (const [key, items] of Object.entries(data)) {
+      if (!(allowed as readonly string[]).includes(key)) {
+        errors.push({ file: file.path, path: key, message: `"${folder}/" files may hold only: ${allowed.join(", ")}` });
+        continue;
+      }
+      if (!Array.isArray(items)) {
+        errors.push({ file: file.path, path: key, message: "Expected an array" });
+        continue;
+      }
+      const name = key as CollectionName;
+      const schema = COLLECTIONS[name];
+      items.forEach((item: unknown, i: number) => {
+        const r = schema.safeParse(item);
+        if (r.success) {
+          (collections[name] as Located<unknown>[]).push({ value: r.data, file: file.path, path: [name, i] });
+        } else {
+          errors.push(...issuesToErrors(file.path, [name, i], r.error));
+        }
+      });
+    }
+  }
+
+  if (!manifestResult.success || !campaignResult.success) return { ok: false, errors };
+
+  const parsed: ParsedCase = { manifest: manifestResult.data, collections, campaign: campaignResult.data };
+  errors.push(...checkIntegrity(parsed));
+
+  const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides);
+  errors.push(...overrideErrors);
+
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, case: assemble(parsed, effectiveRules, skipped) };
+}
+
+function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[]): LoadedCase {
+  const c = parsed.collections;
+
+  const knowledgeByChar = new Map<string, Character["knowledge"]>();
+  for (const { value: k } of c.knowledge) {
+    knowledgeByChar.set(k.character, [...(knowledgeByChar.get(k.character) ?? []), ...k.entries]);
+  }
+
+  const characters = new Map<string, Character>();
+  for (const { value: ch } of c.characters) {
+    characters.set(ch.id, { ...ch, knowledge: [...ch.knowledge, ...(knowledgeByChar.get(ch.id) ?? [])] });
+  }
+
+  const entities = new Map<string, Entity | Character>();
+  for (const { value: e } of c.entities) entities.set(e.id, e);
+  for (const ch of characters.values()) entities.set(ch.id, ch);
+
+  const events = c.events
+    .map((l) => l.value)
+    .sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  const outcomes = [...parsed.manifest.outcomes].sort((a, b) => b.priority - a.priority);
+
+  return {
+    manifest: parsed.manifest,
+    worldRules,
+    overrides: c.overrides.map((l) => l.value),
+    entities,
+    characters,
+    facts: new Map(c.facts.map((l) => [l.value.id, l.value])),
+    events,
+    behaviorRules: c.rules.map((l) => l.value),
+    schedule: c.schedule.map((l) => l.value),
+    actions: new Map(c.actions.map((l) => [l.value.id, l.value])),
+    outcomes,
+    campaign: parsed.campaign,
+    skipped,
+  };
+}

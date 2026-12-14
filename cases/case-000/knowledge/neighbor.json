@@ -1,0 +1,28 @@
+{
+  "knowledge": [
+    {
+      "character": "case-000:char.neighbor",
+      "entries": [
+        {
+          "factId": "case-000:fact.neighbor_saw_van",
+          "belief": "distorted",
+          "distortion": { "timeOffsetMinutes": 20 },
+          "disclosure": { "default": "volunteer" }
+        },
+        {
+          "factId": "case-000:fact.van_turned_toward_river",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_asked",
+            "topics": ["case-000:topic.van_direction"],
+            "unlockedBy": [
+              {
+                "any": [{ "hasEvidence": "case-000:ev.main_st_footage" }, { "knowsEntity": "case-000:veh.van" }]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

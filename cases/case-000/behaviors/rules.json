@@ -1,0 +1,79 @@
+{
+  "rules": [
+    {
+      "id": "case-000:rule.employee_alarmed_by_interview",
+      "owner": "case-000:char.employee",
+      "description": "Being interviewed worries the employee.",
+      "trigger": { "actionTaken": { "id": "case-000:act.interview", "target": "case-000:char.employee" } },
+      "effects": [{ "type": "adjustCounter", "counter": "case-000:ctr.alert", "delta": 1 }]
+    },
+    {
+      "id": "case-000:rule.prior_warning",
+      "description": "Campaign import: if the employee was warned in an earlier case, they start out more alert.",
+      "trigger": { "campaignFlag": "campaign:flag.toy_employee_warned_before" },
+      "effects": [{ "type": "adjustCounter", "counter": "case-000:ctr.alert", "delta": 1 }]
+    },
+    {
+      "id": "case-000:rule.employee_moves_van",
+      "owner": "case-000:char.employee",
+      "description": "Once alarmed, the employee moves the van out of the river lot.",
+      "trigger": {
+        "all": [
+          { "counterAtLeast": ["case-000:ctr.alert", 1] },
+          { "entityAt": ["case-000:veh.van", "case-000:loc.river_lot"] },
+          { "not": { "eventOccurred": "case-000:evt.van_sold" } }
+        ]
+      },
+      "delay": 60,
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-000:evt.employee_moves_van",
+              "duration": 25,
+              "type": "entity_relocated",
+              "actors": ["case-000:char.employee", "case-000:veh.van"],
+              "location": "case-000:loc.river_lot",
+              "payload": { "entity": "case-000:veh.van", "to": "case-000:loc.employee_home" },
+              "tags": ["core"]
+            }
+          ]
+        },
+        { "type": "relocateEntity", "entity": "case-000:veh.van", "to": "case-000:loc.employee_home" }
+      ]
+    },
+    {
+      "id": "case-000:rule.van_sold",
+      "owner": "case-000:char.employee",
+      "description": "Escalation: badly alarmed after moving the van early, the employee sells it.",
+      "trigger": {
+        "all": [
+          { "counterAtLeast": ["case-000:ctr.alert", 2] },
+          { "ruleFired": { "id": "case-000:rule.employee_moves_van", "before": 1440 } }
+        ]
+      },
+      "delay": 120,
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-000:evt.van_sold",
+              "type": "sale",
+              "actors": ["case-000:char.employee", "case-000:veh.van"],
+              "location": "case-000:loc.employee_home",
+              "tags": ["core"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-000:rule.appeal_reports_van",
+      "description": "An early public appeal gets the abandoned van reported, so it is impounded sooner.",
+      "trigger": { "actionTaken": { "id": "case-000:act.public_appeal", "before": 720 } },
+      "effects": [{ "type": "shiftScheduled", "target": "case-000:sched.van_impounded", "by": -600 }]
+    }
+  ]
+}

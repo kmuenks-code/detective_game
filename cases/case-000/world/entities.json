@@ -1,0 +1,40 @@
+{
+  "entities": [
+    { "id": "case-000:loc.bakery", "kind": "location", "attrs": { "name": "Bakery" } },
+    { "id": "case-000:loc.main_street", "kind": "location", "attrs": { "name": "Main Street" } },
+    { "id": "case-000:loc.river_lot", "kind": "location", "attrs": { "name": "River parking lot" } },
+    { "id": "case-000:loc.impound_lot", "kind": "location", "attrs": { "name": "Impound lot" } },
+    { "id": "case-000:loc.employee_home", "kind": "location", "attrs": { "name": "Employee's flat" } },
+    {
+      "id": "case-000:org.bakery",
+      "kind": "organization",
+      "attrs": { "name": "The Bakery" },
+      "links": [{ "rel": "located_at", "to": "case-000:loc.bakery" }]
+    },
+    {
+      "id": "case-000:veh.van",
+      "kind": "vehicle",
+      "attrs": { "type": "van", "color": "white", "plate": "TOY-001" },
+      "links": [{ "rel": "registered_to", "to": "case-000:org.bakery" }],
+      "initialLocation": "case-000:loc.river_lot"
+    },
+    {
+      "id": "case-000:src.bakery_camera",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "quality": 0.6 },
+      "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }]
+    },
+    {
+      "id": "case-000:src.main_st_camera",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "quality": 0.8 },
+      "links": [{ "rel": "covers", "to": "case-000:loc.main_street" }]
+    },
+    {
+      "id": "case-000:phone.employee",
+      "kind": "phone",
+      "attrs": { "number": "555-0100" },
+      "links": [{ "rel": "used_by", "to": "case-000:char.employee" }]
+    }
+  ]
+}

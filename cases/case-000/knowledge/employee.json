@@ -1,0 +1,33 @@
+{
+  "knowledge": [
+    {
+      "character": "case-000:char.employee",
+      "entries": [
+        {
+          "factId": "case-000:fact.employee_took_van",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_confronted",
+            "lieWith": "case-000:fact.employee_home_all_night",
+            "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-000:fact.employee_took_van" } }]
+          }
+        },
+        {
+          "factId": "case-000:fact.van_at_river_lot",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              {
+                "all": [
+                  { "hasEvidenceMatching": { "derivedFromEvent": "case-000:evt.van_parked_at_lot" } },
+                  { "counterBelow": ["case-000:ctr.alert", 2] }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

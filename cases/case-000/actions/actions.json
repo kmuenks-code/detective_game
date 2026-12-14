@@ -1,0 +1,46 @@
+{
+  "actions": [
+    {
+      "id": "case-000:act.interview",
+      "label": "Interview",
+      "subsystem": "interviews",
+      "timeCost": 30,
+      "target": { "kinds": ["character"] },
+      "resolve": "interview"
+    },
+    {
+      "id": "case-000:act.visit",
+      "label": "Visit",
+      "subsystem": "field",
+      "timeCost": 20,
+      "target": { "kinds": ["location"] },
+      "resolve": "visit"
+    },
+    {
+      "id": "case-000:act.request_footage",
+      "label": "Request camera footage",
+      "subsystem": "cctv",
+      "timeCost": 15,
+      "processingTime": 120,
+      "target": { "kinds": ["source"] },
+      "prerequisites": [
+        { "any": [{ "knowsEntity": "case-000:src.bakery_camera" }, { "knowsEntity": "case-000:src.main_st_camera" }] }
+      ],
+      "authorization": {
+        "kinds": ["consent", "subpoena"],
+        "justification": [{ "actionTaken": "case-000:act.interview" }]
+      },
+      "availability": [{ "timeBefore": 2880 }],
+      "resolve": "cctv_pull"
+    },
+    {
+      "id": "case-000:act.public_appeal",
+      "label": "Public appeal",
+      "subsystem": "media",
+      "timeCost": 60,
+      "availability": [{ "counterBelow": ["case-000:ctr.alert", 3] }],
+      "effects": [{ "counter": "case-000:ctr.alert", "delta": 2 }],
+      "resolve": "media_appeal"
+    }
+  ]
+}

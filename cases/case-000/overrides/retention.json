@@ -1,0 +1,9 @@
+{
+  "overrides": [
+    {
+      "rule": "retention.cctv_budget_recorder",
+      "value": 2880,
+      "reason": "The bakery's camera records to a cheap unit that keeps only two days of footage."
+    }
+  ]
+}

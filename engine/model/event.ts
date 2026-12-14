@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { EntityId, EvtId, FactId, LocId, Slug } from "./ids";
+import { Duration, GameTime } from "./time";
+
+export const EventTag = z.enum(["core", "conspiracy", "coincidental", "background", "red_herring"]);
+export type EventTag = z.infer<typeof EventTag>;
+
+/** Fields shared by baked events and the event templates that behavior rules append. */
+const eventBodyShape = {
+  id: EvtId,
+  /** Generic event type: `vehicle_pass`, `call`, `transaction`, `access`, `entity_relocated`... */
+  type: Slug,
+  actors: z.array(EntityId).default([]),
+  location: LocId.optional(),
+  payload: z.record(z.string(), z.json()).default({}),
+  tags: z.array(EventTag).min(1, "Tag every event (core, conspiracy, coincidental, background or red_herring)"),
+  /** Facts this event establishes. Evidence projected from it can support these facts. */
+  facts: z.array(FactId).default([]),
+};
+
+/** A timestamped entry in the world event log: the single source of truth for all evidence. */
+export const WorldEvent = z
+  .strictObject({
+    t: GameTime,
+    tEnd: GameTime.optional(),
+    ...eventBodyShape,
+  })
+  .refine((e) => e.tEnd === undefined || e.tEnd >= e.t, { message: "tEnd must not be before t", path: ["tEnd"] });
+export type WorldEvent = z.infer<typeof WorldEvent>;
+
+/**
+ * An event a behavior rule or scheduled change appends at runtime. Its time is relative to when
+ * the effect fires: `t = firedAt + offset`.
+ */
+export const EventTemplate = z.strictObject({
+  offset: Duration.default(0),
+  duration: Duration.optional(),
+  ...eventBodyShape,
+});
+export type EventTemplate = z.infer<typeof EventTemplate>;
