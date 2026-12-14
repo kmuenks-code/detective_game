@@ -1,5 +1,7 @@
 import { readCaseDir, readJsonFile } from "../compiler/read-case";
-import { parseWorldRules, type RawCaseFiles } from "../engine/load/case-package";
+import { bakeCase, type BakedCase } from "../engine/bake/bake";
+import { buildCase, parseWorldRules, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
+import type { LoadError } from "../engine/load/errors";
 import type { WorldRules } from "../engine/model/world-rules";
 
 export const TOY_CASE_DIR = "cases/case-000";
@@ -27,4 +29,27 @@ export function fileData(raw: RawCaseFiles, path: string): any {
   const f = raw.files.find((x) => x.path === path);
   if (!f) throw new Error(`No file ${path}`);
   return f.data;
+}
+
+/** Loads raw case files, throwing on any load error. */
+export function loadRaw(raw: RawCaseFiles, rules: WorldRules = loadWorldRules()): LoadedCase {
+  const r = buildCase(raw, rules);
+  if (!r.ok) throw new Error(formatErrors(r.errors));
+  return r.case;
+}
+
+/** Loads and bakes, throwing on any error. */
+export function bakeRaw(raw: RawCaseFiles = toyRaw(), opts: { seed?: string; rules?: WorldRules } = {}): BakedCase {
+  const r = bakeCase(loadRaw(raw, opts.rules), opts.seed === undefined ? {} : { seed: opts.seed });
+  if (!r.ok) throw new Error(formatErrors(r.errors));
+  return r.baked;
+}
+
+export function formatErrors(errors: readonly LoadError[]): string {
+  return errors.map((e) => `${e.file}: ${e.path}: ${e.message}`).join("\n");
+}
+
+/** A deep copy of world rules, safe to mutate. */
+export function rulesCopy(): WorldRules {
+  return JSON.parse(JSON.stringify(loadWorldRules())) as WorldRules;
 }

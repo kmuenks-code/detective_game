@@ -35,6 +35,7 @@ function snapshot(c: LoadedCase) {
     characters: [...c.characters.entries()],
     facts: [...c.facts.entries()],
     actions: [...c.actions.entries()],
+    origins: [...c.origins.entries()],
   };
 }
 
@@ -123,7 +124,7 @@ describe("integrity errors name the file and path", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, EVENTS).events[0].actors.push("case-001:char.stranger");
     });
-    expectError(errors, EVENTS, "events[0].actors[2]", /belongs to another case/);
+    expectError(errors, EVENTS, "events[0].actors[1]", /belongs to another case/);
   });
 
   it("campaign references other than declared flags", () => {
@@ -131,7 +132,7 @@ describe("integrity errors name the file and path", () => {
       fileData(raw, EVENTS).events[0].actors.push("campaign:char.recurring");
       fileData(raw, RULES).rules[1].trigger = { campaignFlag: "campaign:flag.not_imported" };
     });
-    expectError(errors, EVENTS, "events[0].actors[2]", /campaign data, which isn't loaded yet/);
+    expectError(errors, EVENTS, "events[0].actors[1]", /campaign data, which isn't loaded yet/);
     expectError(errors, RULES, "rules[1].trigger.campaignFlag", /not declared in manifest campaign.imports/);
   });
 

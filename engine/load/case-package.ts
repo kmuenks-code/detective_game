@@ -6,6 +6,8 @@ import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
 import { CaseManifest } from "../model/manifest";
+import { TravelEntry } from "../model/travel";
+import { GeneratorConfig, generatorDef } from "../generators/registry";
 import type { OutcomeDef } from "../model/outcome";
 import { CampaignContext, emptyCampaignContext } from "../model/state";
 import { RuleOverride, WorldRules } from "../model/world-rules";
@@ -17,14 +19,15 @@ import { applyOverrides } from "./overrides";
  * Case package contract (DESIGN §11.1). Each data file is a JSON object whose keys are the
  * collections its folder may hold, each an array:
  *
- *   world/       { entities: [...], characters: [...] }
+ *   world/       { entities: [...], characters: [...], travel: [...] }
  *   truth/       { events: [...], facts: [...] }
  *   knowledge/   { knowledge: [...] }        (one entry per character)
  *   behaviors/   { rules: [...], schedule: [...] }
  *   actions/     { actions: [...] }
  *   overrides/   { overrides: [...] }
+ *   generators/  { generators: [...] }
  *
- * `generators/` and `text/` are part of the package but are loaded from milestones 2 and 7 on.
+ * `text/` is part of the package but is loaded from milestone 7 on.
  */
 
 /** A raw JSON file. `path` is relative to the case root with forward slashes, e.g. `truth/events.json`. */
@@ -48,20 +51,23 @@ const COLLECTIONS = {
   schedule: ScheduledChange,
   actions: ActionDef,
   overrides: RuleOverride,
+  travel: TravelEntry,
+  generators: GeneratorConfig,
 } as const;
 type CollectionName = keyof typeof COLLECTIONS;
 
 const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
-  world: ["entities", "characters"],
+  world: ["entities", "characters", "travel"],
   truth: ["events", "facts"],
   knowledge: ["knowledge"],
   behaviors: ["rules", "schedule"],
   actions: ["actions"],
   overrides: ["overrides"],
+  generators: ["generators"],
 };
 
 /** Package folders whose contents later milestones load. Present files are listed as skipped. */
-const DEFERRED_FOLDERS = new Set(["generators", "text"]);
+const DEFERRED_FOLDERS = new Set(["text"]);
 
 export type ParsedCollections = {
   [K in CollectionName]: Located<z.output<(typeof COLLECTIONS)[K]>>[];
@@ -72,6 +78,15 @@ export interface ParsedCase {
   collections: ParsedCollections;
   campaign: CampaignContext;
 }
+
+/** Where a piece of data was authored, for error messages. */
+export interface Origin {
+  file: string;
+  path: string;
+}
+
+/** Origin key for a knowledge entry (they have no id of their own). */
+export const knowledgeKey = (character: string, fact: string) => `knowledge:${character}#${fact}`;
 
 /** A fully loaded, validated case. Hidden data: engine-only, never handed to the UI. */
 export interface LoadedCase {
@@ -90,6 +105,12 @@ export interface LoadedCase {
   actions: ReadonlyMap<string, ActionDef>;
   /** Highest priority first. */
   outcomes: readonly OutcomeDef[];
+  /** Minimum travel minutes between locations (pairs not listed use world rules travel.defaultMinutes). */
+  travel: readonly TravelEntry[];
+  /** Background generator configs, sorted by id. They run when the case is baked (engine/bake). */
+  generators: readonly GeneratorConfig[];
+  /** Where each id (and each knowledge entry, see `knowledgeKey`) was authored. */
+  origins: ReadonlyMap<string, Origin>;
   campaign: CampaignContext;
   /** Files present in folders that this milestone doesn't load yet. */
   skipped: readonly string[];
@@ -177,6 +198,12 @@ export function buildCase(
   const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides);
   errors.push(...overrideErrors);
 
+  if (overrideErrors.length === 0) {
+    for (const { value: g, file, path } of collections.generators) {
+      generatorDef(g.type).checkRules(g, effectiveRules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, case: assemble(parsed, effectiveRules, skipped) };
 }
@@ -204,6 +231,25 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
 
   const outcomes = [...parsed.manifest.outcomes].sort((a, b) => b.priority - a.priority);
 
+  const origins = new Map<string, Origin>();
+  const at = (file: string, path: DataPath): Origin => ({ file, path: formatPath(path) });
+  for (const name of ["entities", "characters", "events", "facts", "rules", "schedule", "actions", "generators"] as const) {
+    for (const l of c[name]) origins.set(l.value.id, at(l.file, l.path));
+  }
+  for (const l of [...c.rules, ...c.schedule]) {
+    l.value.effects.forEach((e, i) => {
+      if (e.type === "appendEvents") e.events.forEach((t, j) => origins.set(t.id, at(l.file, [...l.path, "effects", i, "events", j])));
+    });
+  }
+  for (const l of c.characters) {
+    l.value.knowledge.forEach((k, i) => origins.set(knowledgeKey(l.value.id, k.factId), at(l.file, [...l.path, "knowledge", i])));
+  }
+  for (const l of c.knowledge) {
+    l.value.entries.forEach((k, i) => origins.set(knowledgeKey(l.value.character, k.factId), at(l.file, [...l.path, "entries", i])));
+  }
+  parsed.manifest.counters.forEach((ctr, i) => origins.set(ctr.id, at("manifest.json", ["counters", i])));
+  parsed.manifest.outcomes.forEach((o, i) => origins.set(o.id, at("manifest.json", ["outcomes", i])));
+
   return {
     manifest: parsed.manifest,
     worldRules,
@@ -216,6 +262,9 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     schedule: c.schedule.map((l) => l.value),
     actions: new Map(c.actions.map((l) => [l.value.id, l.value])),
     outcomes,
+    travel: c.travel.map((l) => l.value),
+    generators: c.generators.map((l) => l.value).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    origins,
     campaign: parsed.campaign,
     skipped,
   };

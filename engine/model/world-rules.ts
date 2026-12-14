@@ -19,6 +19,47 @@ export const JustificationThreshold = z.strictObject({
   minCitations: z.number().int().min(0),
 });
 
+const Weighted = z.strictObject({ value: Slug, weight: z.number().min(0) });
+
+/** 24 hourly rates (events per hour), index 0 = 00:00–00:59. */
+const HourlyRates = z.array(z.number().min(0)).length(24, "Give exactly 24 hourly values (00:00 to 23:00)");
+
+export const TrafficProfile = z.strictObject({
+  /** Vehicles per hour on Monday to Friday. */
+  weekday: HourlyRates,
+  /** Vehicles per hour on Saturday and Sunday. Defaults to `weekday`. */
+  weekend: HourlyRates.optional(),
+});
+export type TrafficProfile = z.infer<typeof TrafficProfile>;
+
+/**
+ * A class of background vehicles in the town's fleet. Each vehicle in the class has `weight`
+ * (relative chance of being the one that passes). A few heavy "regulars" and many light
+ * occasional vehicles give realistic recurrence.
+ */
+export const FleetClass = z.strictObject({
+  count: z.number().int().min(1),
+  weight: z.number().positive(),
+});
+
+export const BackgroundVehicles = z.strictObject({
+  bodyTypes: z.array(Weighted).min(1),
+  colors: z.array(Weighted).min(1),
+  /** `L` = letter A–Z, `D` = digit 0–9, anything else is literal. E.g. `LLL-DDDD`. */
+  platePattern: z.string().regex(/^[A-Z0-9 -]*[LD][A-Z0-9 LD-]*$/, 'Expected a pattern like "LLL-DDDD" (L = letter, D = digit)'),
+  fleet: z.array(FleetClass).min(1),
+  /** A background vehicle doesn't pass the same place twice within this many minutes. */
+  minRepassMinutes: Duration.default(15),
+});
+export type BackgroundVehicles = z.infer<typeof BackgroundVehicles>;
+
+/** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
+export const BackgroundRules = z.strictObject({
+  vehicles: BackgroundVehicles.optional(),
+  trafficProfiles: z.record(Slug, TrafficProfile).default({}),
+});
+export type BackgroundRules = z.infer<typeof BackgroundRules>;
+
 /**
  * Campaign-level rules of the world (DESIGN §11.2): the same action costs and behaves the same
  * from case to case, so players can learn heuristics. Cases override only with an in-world reason.
@@ -42,6 +83,7 @@ export const WorldRules = z.strictObject({
   /** Typical reliability of each source type, 0–1. */
   reliability: z.record(Slug, z.number().min(0).max(1)).default({}),
   noise: NoiseSettings.default({}),
+  background: BackgroundRules.default({ trafficProfiles: {} }),
 });
 export type WorldRules = z.infer<typeof WorldRules>;
 
@@ -55,3 +97,12 @@ export const RuleOverride = z.strictObject({
   reason: z.string().trim().min(1, "Every override needs an in-world reason"),
 });
 export type RuleOverride = z.infer<typeof RuleOverride>;
+
+/** World-rule noise defaults with a case's noise settings on top (per subsystem for backgroundVolume). */
+export function effectiveNoise(base: NoiseSettings, override: NoiseSettings): NoiseSettings {
+  const out: NoiseSettings = { ...base, ...override };
+  if (base.backgroundVolume || override.backgroundVolume) {
+    out.backgroundVolume = { ...base.backgroundVolume, ...override.backgroundVolume };
+  }
+  return out;
+}

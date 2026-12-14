@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. Minimal values so the engine and case-000 have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes.",
+  "notes": "PROVISIONAL. Minimal values so the engine and case-000 have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only).",
   "retention": {
     "cctv": 43200
   },
@@ -25,5 +25,45 @@
     "deliberateLies": 1,
     "redHerrings": 1,
     "maliciousTips": 0
+  },
+  "background": {
+    "vehicles": {
+      "bodyTypes": [
+        { "value": "sedan", "weight": 38 },
+        { "value": "suv", "weight": 28 },
+        { "value": "pickup", "weight": 17 },
+        { "value": "hatchback", "weight": 7 },
+        { "value": "minivan", "weight": 5 },
+        { "value": "van", "weight": 3 },
+        { "value": "coupe", "weight": 2 }
+      ],
+      "colors": [
+        { "value": "white", "weight": 24 },
+        { "value": "black", "weight": 20 },
+        { "value": "gray", "weight": 17 },
+        { "value": "silver", "weight": 12 },
+        { "value": "blue", "weight": 10 },
+        { "value": "red", "weight": 9 },
+        { "value": "green", "weight": 3 },
+        { "value": "brown", "weight": 3 },
+        { "value": "beige", "weight": 2 }
+      ],
+      "platePattern": "LLL-DDDD",
+      "fleet": [
+        { "count": 60, "weight": 20 },
+        { "count": 600, "weight": 2 },
+        { "count": 6000, "weight": 0.2 }
+      ],
+      "minRepassMinutes": 15
+    },
+    "trafficProfiles": {
+      "town_main_road": {
+        "weekday": [3,2,1,1,2,5,14,28,30,22,20,22,26,24,22,24,30,32,26,18,13,10,7,5],
+        "weekend": [5,4,2,1,1,2,4,8,14,20,24,26,26,24,22,22,20,20,18,15,12,10,8,6]
+      },
+      "town_side_street": {
+        "weekday": [0.3,0.2,0.1,0.1,0.2,0.8,2.5,5,5,3.5,3,3,3.5,3,3,3.5,5,5.5,4,3,2,1.5,1,0.5]
+      }
+    }
   }
 }

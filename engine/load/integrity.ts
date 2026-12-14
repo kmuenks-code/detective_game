@@ -2,7 +2,10 @@ import { collectRefs } from "../conditions/refs";
 import type { Condition } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { EventTemplate, WorldEvent } from "../model/event";
-import { isEntityIdKind, parseId, type IdKind } from "../model/ids";
+import { eventTypeDef } from "../model/event-types";
+import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
+import { travelPairKey } from "../model/travel";
+import { generatorDef } from "../generators/registry";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
 
@@ -16,6 +19,9 @@ const MANIFEST = "manifest.json";
  *  - lies point at false facts; events establish only true facts
  *  - subsystems used by actions / consent / evidence matches are listed in the manifest
  *  - outcome priorities are unique; a character's knowledge doesn't repeat a fact
+ *  - authored ids don't use the reserved `gen.` slug prefix
+ *  - registered event types have valid payloads (see model/event-types.ts)
+ *  - travel entries name locations, once per pair; generator configs reference real data
  */
 export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   const { manifest, collections: c, campaign } = parsed;
@@ -33,6 +39,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     else defined.set(id, where);
     const p = parseId(id);
     if (p && p.namespace !== ns) err(file, path, `"${id}" is defined by ${ns} and must use its namespace ("${ns}:...")`);
+    if (isGeneratedId(id)) err(file, path, `"${id}": slugs starting with "gen." are reserved for generated data`);
   };
 
   c.entities.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
@@ -42,6 +49,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   c.rules.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.schedule.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.actions.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.generators.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   manifest.counters.forEach((ctr, i) => define(ctr.id, MANIFEST, ["counters", i, "id"]));
   manifest.outcomes.forEach((o, i) => define(o.id, MANIFEST, ["outcomes", i, "id"]));
 
@@ -69,6 +77,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     sched: "a scheduled change in behaviors/",
     act: "an action in actions/",
     ctr: "a counter in manifest.json",
+    gen: "a generator in generators/",
     outcome: "an outcome in manifest.json",
   };
 
@@ -118,13 +127,36 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
 
   const eventBody = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
     e.actors.forEach((a, i) => ref(a, file, [...path, "actors", i]));
-    if (e.location) ref(e.location, file, [...path, "location"]);
+    if (e.location) ref(e.location, file, [...path, "location"], "loc");
+    e.conveys.forEach((f, i) => ref(f, file, [...path, "conveys", i], "fact"));
+    eventType(e, file, path);
     e.facts.forEach((f, i) => {
       ref(f, file, [...path, "facts", i]);
       if (facts.get(f)?.truth === false) {
         err(file, [...path, "facts", i], `Events establish only true facts; "${f}" is false (assert it through knowledge.lieWith instead)`);
       }
     });
+  };
+
+  const eventType = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
+    const def = eventTypeDef(e.type);
+    if (!def) return; // unregistered types are allowed (treated as colocated) and listed by case:check
+    if (def.requiresLocation && !e.location) err(file, [...path, "location"], `"${e.type}" events need a location`);
+    if (def.payload) {
+      const r = def.payload.safeParse(e.payload);
+      if (!r.success) {
+        for (const issue of r.error.issues) {
+          err(file, [...path, "payload", ...issue.path], `"${e.type}" payload: ${issue.message}`);
+        }
+        return;
+      }
+    }
+    for (const pr of def.refs?.(e.payload) ?? []) {
+      ref(pr.id, file, [...path, "payload", pr.key]);
+      if (pr.mustBeActor && !e.actors.includes(pr.id)) {
+        err(file, [...path, "payload", pr.key], `"${pr.id}" must also be listed in actors`);
+      }
+    }
   };
 
   const effects = (list: readonly Effect[], file: string, path: DataPath) =>
@@ -148,6 +180,25 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   for (const { value: e, file, path } of c.entities) {
     e.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
     if (e.initialLocation) ref(e.initialLocation, file, [...path, "initialLocation"]);
+  }
+
+  const travelSeen = new Map<string, string>();
+  for (const { value: t, file, path } of c.travel) {
+    t.between.forEach((l, i) => ref(l, file, [...path, "between", i], "loc"));
+    const key = travelPairKey(t.between[0], t.between[1]);
+    const prev = travelSeen.get(key);
+    if (prev) err(file, [...path, "between"], `Travel between these locations is already given (${prev})`);
+    else travelSeen.set(key, `${file}: ${formatPath(path)}`);
+  }
+
+  for (const { value: g, file, path } of c.generators) {
+    generatorDef(g.type).check(g, {
+      ref: (id, p, expect) => ref(id, file, [...path, ...p], expect),
+      subsystem: (id, p) => subsystem(id, file, [...path, ...p]),
+    });
+  }
+  if (c.generators.length > 0 && !manifest.t0Calendar) {
+    err(MANIFEST, ["t0Calendar"], "Cases with generators need t0Calendar (generators follow the time of day and the day of the week)");
   }
 
   const knowledgeSeen = new Map<string, Set<string>>();

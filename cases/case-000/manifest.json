@@ -4,6 +4,8 @@
   "title": "The Borrowed Van (toy case)",
   "briefing": "Toy case for engine tests. A small bakery's delivery van is missing from its lot in the morning.",
   "timeLimit": 2880,
+  "t0Calendar": "2026-03-10T07:00",
+  "seed": "case-000",
   "subsystems": ["interviews", "cctv", "media", "field"],
   "counters": [
     {

@@ -16,6 +16,12 @@ const eventBodyShape = {
   tags: z.array(EventTag).min(1, "Tag every event (core, conspiracy, coincidental, background or red_herring)"),
   /** Facts this event establishes. Evidence projected from it can support these facts. */
   facts: z.array(FactId).default([]),
+  /**
+   * Facts passed from one actor to the others (a call, a text, a conversation). At least one
+   * character actor must already know each fact (or be lying with it); the other character
+   * actors learn it. Conveyed facts may be false: this is how a lie or a rumor spreads.
+   */
+  conveys: z.array(FactId).default([]),
 };
 
 /** A timestamped entry in the world event log: the single source of truth for all evidence. */

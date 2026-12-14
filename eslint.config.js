@@ -8,6 +8,19 @@ const noMathRandom = {
   message: "Use the seeded RNG (engine/rng) so runs stay deterministic.",
 };
 
+/**
+ * Bake paths must give bit-identical results on every platform (Node, Tauri's webview, browsers).
+ * ECMAScript doesn't require Math's transcendental functions to be correctly rounded, so they may
+ * differ in the last bit between engines. Stick to + − × ÷, comparisons, floor/ceil/round/abs.
+ */
+const noTranscendental = ["log", "log2", "log10", "log1p", "exp", "expm1", "pow", "sqrt", "cbrt", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "hypot"].map(
+  (property) => ({
+    object: "Math",
+    property,
+    message: "Not allowed in bake paths: results may differ between JS engines. Use + − × ÷ only.",
+  }),
+);
+
 export default tseslint.config(
   { ignores: ["node_modules/**", "dist/**", "coverage/**"] },
   js.configs.recommended,
@@ -35,6 +48,15 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+
+  // Bake paths: no transcendental Math either (cross-platform determinism).
+  {
+    files: ["engine/bake/**/*.ts", "engine/generators/**/*.ts", "engine/model/calendar.ts", "engine/rng/**/*.ts"],
+    rules: {
+      "no-restricted-properties": ["error", noMathRandom, ...noTranscendental],
+      "no-restricted-syntax": ["error", { selector: "BinaryExpression[operator='**']", message: "No ** in bake paths (cross-platform determinism)." }],
     },
   },
 

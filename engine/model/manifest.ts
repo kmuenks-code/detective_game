@@ -40,6 +40,11 @@ export const CaseManifest = z.strictObject({
   timeLimit: Duration.refine((d) => d > 0, "timeLimit must be positive"),
   /** Display only: the calendar date and time of T0, e.g. `2026-12-14T08:00`. */
   t0Calendar: z.iso.datetime({ local: true }).optional(),
+  /**
+   * Seed for baking the world (background generators). Fixed per case, so every player gets the
+   * same world and the validators check exactly the world that ships. Defaults to the case id.
+   */
+  seed: z.string().min(1).optional(),
   subsystems: z.array(SubsystemId).min(1),
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),

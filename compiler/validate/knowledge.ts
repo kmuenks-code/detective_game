@@ -1,0 +1,33 @@
+import type { BakedCase } from "../../engine/bake/bake";
+import { traceKnowledge } from "../../engine/bake/knowledge";
+import { knowledgeKey } from "../../engine/load/case-package";
+import { formatGameTime } from "../../engine/model/time";
+import { findingAt, type Finding } from "./types";
+
+/**
+ * Knowledge consistency (DESIGN §10): every knowledge entry needs a source in the event log, and
+ * every `conveys` needs someone in the event who already knew the fact (or is lying with it).
+ */
+export function checkKnowledge(b: BakedCase): Finding[] {
+  const { problems } = traceKnowledge(b.events, b.characters);
+  const conveys = new Map<string, readonly string[]>(b.events.map((e) => [e.id, e.conveys]));
+  return problems.map((p) => {
+    if (p.kind === "no_source") {
+      const isTrue = b.facts.get(p.fact)?.truth !== false;
+      const how = isTrue
+        ? "no event that establishes it lists them as an actor, and no event conveys it to them"
+        : "it's false, so it can only reach them through an event that conveys it";
+      return findingAt(b, "knowledge", knowledgeKey(p.character, p.fact), `${p.character} knows "${p.fact}" but has no source: ${how}`, {
+        subpath: "factId",
+      });
+    }
+    const i = conveys.get(p.eventId)?.indexOf(p.fact) ?? -1;
+    return findingAt(
+      b,
+      "knowledge",
+      p.eventId,
+      `Nobody in this event knew "${p.fact}" by ${formatGameTime(p.t)}, so nobody could pass it on`,
+      { subpath: i >= 0 ? `conveys[${i}]` : "conveys" },
+    );
+  });
+}

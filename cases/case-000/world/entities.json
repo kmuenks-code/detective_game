@@ -14,7 +14,7 @@
     {
       "id": "case-000:veh.van",
       "kind": "vehicle",
-      "attrs": { "type": "van", "color": "white", "plate": "TOY-001" },
+      "attrs": { "bodyType": "van", "color": "white", "plate": "TOY-001" },
       "links": [{ "rel": "registered_to", "to": "case-000:org.bakery" }],
       "initialLocation": "case-000:loc.river_lot"
     },

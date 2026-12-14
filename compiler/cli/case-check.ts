@@ -1,22 +1,37 @@
 /**
- * Usage: npm run case:check -- <case-dir> [--rules <world-rules.json>]
- * Loads and validates a case package. Exits 1 on any error.
+ * Usage: npm run case:check -- <case-dir> [more case dirs] [--rules <world-rules.json>] [--seeds N] [--out <dir>]
+ * Loads, bakes and validates each case package. Exits 1 on any error.
+ *   --seeds N   also bake and validate N other seeds (any seed should give a valid world)
+ *   --out dir   write <dir>/<case-id>/baked.json
  */
 import { checkCase, DEFAULT_WORLD_RULES } from "../check-case";
 
-const args = process.argv.slice(2);
-const rulesFlag = args.indexOf("--rules");
-const rulesPath = rulesFlag >= 0 ? args[rulesFlag + 1] : DEFAULT_WORLD_RULES;
-const caseDirs = rulesFlag >= 0 ? args.filter((_, i) => i !== rulesFlag && i !== rulesFlag + 1) : args;
+const USAGE = "Usage: npm run case:check -- <case-dir> [more case dirs] [--rules <world-rules.json>] [--seeds N] [--out <dir>]";
 
-if (caseDirs.length === 0 || !rulesPath) {
-  console.error("Usage: npm run case:check -- <case-dir> [more case dirs] [--rules <world-rules.json>]");
+const args = process.argv.slice(2);
+const flags = new Map<string, string>();
+const caseDirs: string[] = [];
+for (let i = 0; i < args.length; i++) {
+  const a = args[i]!;
+  if (a === "--rules" || a === "--seeds" || a === "--out") {
+    const v = args[++i];
+    if (v === undefined) {
+      console.error(`${a} needs a value\n${USAGE}`);
+      process.exit(2);
+    }
+    flags.set(a, v);
+  } else caseDirs.push(a);
+}
+
+const seeds = flags.has("--seeds") ? Number(flags.get("--seeds")) : 0;
+if (caseDirs.length === 0 || !Number.isInteger(seeds) || seeds < 0) {
+  console.error(USAGE);
   process.exit(2);
 }
 
 let failed = false;
 for (const dir of caseDirs) {
-  const report = checkCase(dir, rulesPath);
+  const report = checkCase(dir, flags.get("--rules") ?? DEFAULT_WORLD_RULES, { seeds, outDir: flags.get("--out") });
   console.log(report.text);
   if (!report.ok) failed = true;
 }

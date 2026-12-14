@@ -1,0 +1,24 @@
+{
+  "generators": [
+    {
+      "id": "case-000:gen.main_street_traffic",
+      "type": "vehicle_traffic",
+      "description": "Town traffic past the Main Street camera.",
+      "location": "case-000:loc.main_street",
+      "subsystem": "cctv",
+      "window": { "from": -1440, "to": 2880 },
+      "profile": "town_main_road",
+      "directions": ["east", "west"]
+    },
+    {
+      "id": "case-000:gen.bakery_street_traffic",
+      "type": "vehicle_traffic",
+      "description": "The quieter street in front of the bakery camera.",
+      "location": "case-000:loc.bakery",
+      "subsystem": "cctv",
+      "window": { "from": -1440, "to": 2880 },
+      "profile": "town_side_street",
+      "directions": ["north", "south"]
+    }
+  ]
+}

@@ -33,6 +33,7 @@ export const ID_KINDS = [
   "ctr",
   "flag",
   "topic",
+  "gen",
 ] as const;
 export type IdKind = (typeof ID_KINDS)[number];
 
@@ -109,6 +110,21 @@ export const FlagId = idOfKinds(["flag"]).brand<"FlagId">();
 export type FlagId = z.infer<typeof FlagId>;
 export const TopicId = idOfKinds(["topic"]).brand<"TopicId">();
 export type TopicId = z.infer<typeof TopicId>;
+export const GenId = idOfKinds(["gen"]).brand<"GenId">();
+export type GenId = z.infer<typeof GenId>;
+export const VehId = idOfKinds(["veh"]).brand<"VehId">();
+export type VehId = z.infer<typeof VehId>;
+
+/**
+ * Slugs that start with `gen.` are reserved for data the compiler generates
+ * (`evt.gen.…`, `veh.gen.…`), so generated ids can never collide with authored ones.
+ */
+export const GENERATED_SLUG_PREFIX = "gen.";
+
+export function isGeneratedId(id: string): boolean {
+  const p = parseId(id);
+  return p !== null && p.kind !== "gen" && p.slug.startsWith(GENERATED_SLUG_PREFIX);
+}
 
 // ---------- Entities ----------
 

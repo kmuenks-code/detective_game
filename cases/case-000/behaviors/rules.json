@@ -34,8 +34,8 @@
               "duration": 25,
               "type": "entity_relocated",
               "actors": ["case-000:char.employee", "case-000:veh.van"],
-              "location": "case-000:loc.river_lot",
-              "payload": { "entity": "case-000:veh.van", "to": "case-000:loc.employee_home" },
+              "location": "case-000:loc.employee_home",
+              "payload": { "entity": "case-000:veh.van", "from": "case-000:loc.river_lot" },
               "tags": ["core"]
             }
           ]
