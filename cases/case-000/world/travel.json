@@ -6,6 +6,8 @@
     { "between": ["case-000:loc.main_street", "case-000:loc.river_lot"], "minutes": 6 },
     { "between": ["case-000:loc.main_street", "case-000:loc.employee_home"], "minutes": 8 },
     { "between": ["case-000:loc.river_lot", "case-000:loc.employee_home"], "minutes": 12 },
-    { "between": ["case-000:loc.river_lot", "case-000:loc.impound_lot"], "minutes": 20 }
+    { "between": ["case-000:loc.river_lot", "case-000:loc.impound_lot"], "minutes": 20 },
+    { "between": ["case-000:loc.station", "case-000:loc.bakery"], "minutes": 8 },
+    { "between": ["case-000:loc.station", "case-000:loc.main_street"], "minutes": 6 }
   ]
 }

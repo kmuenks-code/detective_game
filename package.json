@@ -13,7 +13,8 @@
     "pretest": "npm run typecheck && npm run lint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "case:check": "tsx compiler/cli/case-check.ts"
+    "case:check": "tsx compiler/cli/case-check.ts",
+    "case:run": "tsx compiler/cli/case-run.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

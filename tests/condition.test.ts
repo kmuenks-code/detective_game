@@ -243,3 +243,23 @@ describe("collectRefs", () => {
     ]);
   });
 });
+
+describe("withinLast (relative windows, milestone 3)", () => {
+  it("parses on events, rules and actions, but not mixed with before/after", () => {
+    expect(Condition.safeParse({ actionTaken: { id: "campaign:act.interview", withinLast: 0 } }).success).toBe(true);
+    expect(Condition.safeParse({ eventOccurred: { id: "case-000:evt.x", withinLast: 30 } }).success).toBe(true);
+    expect(Condition.safeParse({ ruleFired: { id: "case-000:rule.x", withinLast: 60 } }).success).toBe(true);
+    expect(Condition.safeParse({ ruleFired: { id: "case-000:rule.x", withinLast: 60, after: 0 } }).success).toBe(false);
+    expect(Condition.safeParse({ actionTaken: { id: "campaign:act.interview", withinLast: -1 } }).success).toBe(false);
+  });
+
+  it("means [now − n, now]", () => {
+    const at = (now: number) => fakeContext({ now, actions: [{ id: "campaign:act.interview", at: 100 }] });
+    const c = { actionTaken: { id: "campaign:act.interview", withinLast: 30 } };
+    expect(ev(c, at(100))).toBe(true);
+    expect(ev(c, at(130))).toBe(true);
+    expect(ev(c, at(131))).toBe(false);
+    expect(ev({ actionTaken: { id: "campaign:act.interview", withinLast: 0 } }, at(100))).toBe(true);
+    expect(ev({ actionTaken: { id: "campaign:act.interview", withinLast: 0 } }, at(101))).toBe(false);
+  });
+});

@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { bakeCase, type BakedCase } from "../engine/bake/bake";
-import { buildCase, parseWorldRules, type LoadedCase } from "../engine/load/case-package";
+import { buildCase, parseStandardActions, parseWorldRules, type LoadedCase } from "../engine/load/case-package";
+import type { ActionDef } from "../engine/model/action";
+import type { WorldRules } from "../engine/model/world-rules";
 import { formatError, type LoadError } from "../engine/load/errors";
 import { EVENT_TYPES } from "../engine/model/event-types";
 import { readCaseDir, readJsonFile } from "./read-case";
@@ -29,17 +31,49 @@ export interface CheckReport {
   text: string;
 }
 
-/** Loads, bakes and validates a case folder against the campaign world rules. */
-export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES, opts: CheckOptions = {}): CheckReport {
+export interface SharedRules {
+  worldRules: WorldRules;
+  /** Standard actions from `actions.json` next to the world rules file. */
+  standardActions: ActionDef[];
+}
+
+/** Reads the campaign rules folder: `world-rules.json` (the given path) and `actions.json` beside it. */
+export function loadSharedRules(worldRulesPath = DEFAULT_WORLD_RULES): { rules?: SharedRules; errors: LoadError[] } {
   const rulesFile = readJsonFile(worldRulesPath, worldRulesPath);
-  if (rulesFile.error) return fail([rulesFile.error], caseDir);
+  if (rulesFile.error) return { errors: [rulesFile.error] };
   const rules = parseWorldRules(rulesFile.file!);
-  if (!rules.rules) return fail(rules.errors, caseDir);
+  if (!rules.rules) return { errors: rules.errors };
+  const actionsPath = join(dirname(worldRulesPath), "actions.json").split("\\").join("/");
+  const actionsFile = readJsonFile(actionsPath, actionsPath);
+  if (actionsFile.error) return { errors: [actionsFile.error] };
+  const actions = parseStandardActions(actionsFile.file!);
+  if (!actions.actions) return { errors: actions.errors };
+  return { rules: { worldRules: rules.rules, standardActions: actions.actions }, errors: [] };
+}
+
+/** Loads and bakes a case folder, throwing on any error. For tools and tests that need a ready case. */
+export function loadAndBake(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES): BakedCase {
+  const fmt = (errs: readonly LoadError[]) => errs.map(formatError).join("\n");
+  const shared = loadSharedRules(worldRulesPath);
+  if (!shared.rules) throw new Error(fmt(shared.errors));
+  const { raw, errors } = readCaseDir(caseDir);
+  if (!raw || errors.length) throw new Error(fmt(errors));
+  const r = buildCase(raw, shared.rules.worldRules, undefined, shared.rules.standardActions);
+  if (!r.ok) throw new Error(fmt(r.errors));
+  const b = bakeCase(r.case);
+  if (!b.ok) throw new Error(fmt(b.errors));
+  return b.baked;
+}
+
+/** Loads, bakes and validates a case folder against the campaign world rules and standard actions. */
+export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES, opts: CheckOptions = {}): CheckReport {
+  const shared = loadSharedRules(worldRulesPath);
+  if (!shared.rules) return fail(shared.errors, caseDir);
 
   const { raw, errors: readErrors } = readCaseDir(caseDir);
   if (!raw) return fail(readErrors, caseDir);
 
-  const result = buildCase(raw, rules.rules);
+  const result = buildCase(raw, shared.rules.worldRules, undefined, shared.rules.standardActions);
   const loadErrors = [...readErrors, ...(result.ok ? [] : result.errors)];
   if (!result.ok || loadErrors.length > 0) return fail(loadErrors, caseDir);
   const loaded = result.case;

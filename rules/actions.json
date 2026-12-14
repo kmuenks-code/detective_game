@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "notes": "Standard actions shared by every case. Times come from world-rules.json (actionTimes, requestTimes); a case changes them only through overrides/ with an in-world reason. Resolvers that produce evidence arrive with their subsystems (CCTV at milestone 4).",
+  "actions": [
+    {
+      "id": "campaign:act.visit",
+      "label": "Visit",
+      "subsystem": "field",
+      "timeCost": { "rule": "visit" },
+      "target": { "kinds": ["location"] },
+      "onSite": true,
+      "resolve": "visit"
+    },
+    {
+      "id": "campaign:act.interview",
+      "label": "Interview",
+      "subsystem": "interviews",
+      "timeCost": { "rule": "interview" },
+      "target": { "kinds": ["character"] },
+      "resolve": "interview"
+    },
+    {
+      "id": "campaign:act.request_footage",
+      "label": "Request camera footage",
+      "subsystem": "cctv",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "cctv" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "cctv" } },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "subpoena"] },
+      "resolve": "cctv_pull"
+    },
+    {
+      "id": "campaign:act.media_appeal",
+      "label": "Public appeal",
+      "subsystem": "media",
+      "timeCost": { "rule": "media_appeal" },
+      "resolve": "media_appeal"
+    }
+  ]
+}

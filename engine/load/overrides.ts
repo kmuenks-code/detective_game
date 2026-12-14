@@ -2,7 +2,7 @@ import { WorldRules, type RuleOverride } from "../model/world-rules";
 import { formatPath, type LoadError, type Located } from "./errors";
 
 /** Sections of world rules a case may override. */
-const OVERRIDABLE = new Set(["retention", "requestTimes", "legal", "travel", "reliability", "noise", "background"]);
+const OVERRIDABLE = new Set(["retention", "requestTimes", "actionTimes", "legal", "travel", "reliability", "noise", "background"]);
 
 /**
  * Applies a case's overrides to the campaign world rules and re-validates the result.

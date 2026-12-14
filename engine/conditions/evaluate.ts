@@ -24,18 +24,20 @@ export interface ConditionContext {
   campaignFlag(id: FlagId): boolean;
 }
 
-interface Window {
+export interface HistoryWindow {
   before?: GameTime | undefined;
   after?: GameTime | undefined;
+  withinLast?: number | undefined;
   minCount?: number | undefined;
 }
 
-/** `before` is exclusive, `after` inclusive, `minCount` defaults to 1. */
-export function countInWindow(times: readonly GameTime[], w: Window): boolean {
+/** `before` is exclusive, `after` inclusive, `withinLast` means [now − n, now], `minCount` defaults to 1. */
+export function countInWindow(times: readonly GameTime[], w: HistoryWindow, now: GameTime): boolean {
   let n = 0;
   for (const t of times) {
     if (w.before !== undefined && !(t < w.before)) continue;
     if (w.after !== undefined && !(t >= w.after)) continue;
+    if (w.withinLast !== undefined && t < now - w.withinLast) continue;
     n++;
   }
   return n >= (w.minCount ?? 1);
@@ -63,16 +65,16 @@ export function evaluate(cond: Condition, ctx: ConditionContext): boolean {
   }
   if ("eventOccurred" in cond) {
     const v = cond.eventOccurred;
-    return typeof v === "string" ? ctx.eventTimes(v).length > 0 : countInWindow(ctx.eventTimes(v.id), v);
+    return typeof v === "string" ? ctx.eventTimes(v).length > 0 : countInWindow(ctx.eventTimes(v.id), v, ctx.now());
   }
   if ("ruleFired" in cond) {
     const v = cond.ruleFired;
-    return typeof v === "string" ? ctx.ruleFiredTimes(v).length > 0 : countInWindow(ctx.ruleFiredTimes(v.id), v);
+    return typeof v === "string" ? ctx.ruleFiredTimes(v).length > 0 : countInWindow(ctx.ruleFiredTimes(v.id), v, ctx.now());
   }
   if ("actionTaken" in cond) {
     const v: ActId | ActionMatch = cond.actionTaken;
     if (typeof v === "string") return ctx.actionTimes(v).length > 0;
-    return countInWindow(ctx.actionTimes(v.id, v.target), v);
+    return countInWindow(ctx.actionTimes(v.id, v.target), v, ctx.now());
   }
   if ("entityAt" in cond) {
     const [entity, loc] = cond.entityAt;

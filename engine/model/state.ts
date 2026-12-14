@@ -1,25 +1,49 @@
 import { z } from "zod";
-import { ActId, CaseNamespace, CtrId, EntityId, EvId, EvtId, FlagId, LocId, RuleId, SchedId } from "./ids";
+import { ActId, CaseNamespace, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId } from "./ids";
 import { EvidenceHidden, EvidenceView } from "./evidence";
+import { WorldEvent } from "./event";
+import { AuthorizationKind } from "./legal";
 import { GameTime } from "./time";
 
 /**
  * Two stores, never mixed (DESIGN §2.5):
  *   WorldRuntime: engine-owned, hidden from the UI.
  *   PlayerState:  what the player has and has done. Safe for the UI.
- * Milestone 1 defines their shape for conditions and saves; milestone 3 drives them.
+ * engine/runtime drives both (milestone 3).
  */
 
 // ---------- World runtime (hidden) ----------
 
 export const FiredRule = z.strictObject({ id: RuleId, at: GameTime });
 
+/** Effects of a rule with a `delay`, waiting to land. */
+export const PendingEffects = z.strictObject({
+  rule: RuleId,
+  /** The rule's firing count at the time it fired (1 = first firing). Used for repeatable event ids. */
+  firing: z.number().int().min(1),
+  firedAt: GameTime,
+  dueAt: GameTime,
+});
+export type PendingEffects = z.infer<typeof PendingEffects>;
+
+/** Edge-trigger bookkeeping per rule. */
+export const RuleState = z.strictObject({
+  count: z.number().int().min(0),
+  /** False while the trigger stays true after a firing; a repeatable rule fires again only once re-armed. */
+  armed: z.boolean(),
+});
+export type RuleState = z.infer<typeof RuleState>;
+
 export const WorldRuntime = z.strictObject({
   counters: z.record(CtrId, z.number().int()),
   firedRules: z.array(FiredRule),
-  /** Ids of reactive events appended to the log so far. */
-  appendedEvents: z.array(EvtId),
-  /** Current location of every movable entity, after relocations. */
+  ruleState: z.record(RuleId, RuleState),
+  pendingEffects: z.array(PendingEffects),
+  /** Scheduled changes already handled: fired, or skipped because `when` was false. */
+  scheduleDone: z.record(SchedId, z.enum(["fired", "skipped"])),
+  /** Reactive events appended to the log so far, in the order they were appended. */
+  appendedEvents: z.array(WorldEvent),
+  /** Current location of every entity that has one, after relocations. */
   entityLocations: z.record(EntityId, LocId),
   /** Net minutes each scheduled change has been moved by `shiftScheduled`. */
   scheduleShifts: z.record(SchedId, z.number().int()),
@@ -30,13 +54,33 @@ export type WorldRuntime = z.infer<typeof WorldRuntime>;
 
 // ---------- Player state (UI-safe) ----------
 
+/** A span of game time the player asks about (e.g. hours of footage). `from` and `to` inclusive. */
+export const TimeWindow = z
+  .strictObject({ from: GameTime, to: GameTime })
+  .refine((w) => w.to >= w.from, { message: "to must not be before from", path: ["to"] });
+export type TimeWindow = z.infer<typeof TimeWindow>;
+
+/** How an action turned out, as far as the player can tell. */
+export const ActionResultCode = z.enum([
+  /** Done (or, for records requests, filed: results arrive in the inbox). */
+  "ok",
+  /** On-site action: the target was no longer there when the player arrived. */
+  "not_there",
+]);
+export type ActionResultCode = z.infer<typeof ActionResultCode>;
+
 export const ActionLogEntry = z.strictObject({
   seq: z.number().int().min(0),
   actionId: ActId,
   target: EntityId.optional(),
+  startedAt: GameTime,
+  /** When the action completed. Conditions (`actionTaken`) count actions from this time. */
   at: GameTime,
+  window: TimeWindow.optional(),
+  authorization: AuthorizationKind.optional(),
   /** Evidence cited to justify the action (subpoenas, warrants). */
   citations: z.array(EvId).default([]),
+  result: ActionResultCode,
 });
 export type ActionLogEntry = z.infer<typeof ActionLogEntry>;
 
@@ -51,20 +95,48 @@ export const PlayerEvidenceEntry = z.strictObject({
 export type PlayerEvidenceEntry = z.infer<typeof PlayerEvidenceEntry>;
 
 export const PendingRequest = z.strictObject({
+  /** The `seq` of the action log entry that filed it. */
+  seq: z.number().int().min(0),
   actionId: ActId,
   target: EntityId.optional(),
+  window: TimeWindow.optional(),
   requestedAt: GameTime,
   readyAt: GameTime,
 });
 export type PendingRequest = z.infer<typeof PendingRequest>;
+
+/** Something that arrived for the player: for now, the results of an async records request. */
+export const InboxItem = z.strictObject({
+  /** The `seq` of the action that produced it. */
+  seq: z.number().int().min(0),
+  actionId: ActId,
+  target: EntityId.optional(),
+  at: GameTime,
+  evidence: z.array(EvId),
+});
+export type InboxItem = z.infer<typeof InboxItem>;
+
+/** Set once the case is over. `outcome` is absent if the clock ran out and no outcome matched. */
+export const CaseEnd = z.strictObject({
+  at: GameTime,
+  outcome: OutcomeId.optional(),
+  label: z.string(),
+});
+export type CaseEnd = z.infer<typeof CaseEnd>;
 
 export const PlayerState = z.strictObject({
   clock: GameTime,
   evidence: z.record(EvId, PlayerEvidenceEntry),
   /** Entities the player has learned exist (from the briefing, evidence or interviews). */
   knownEntities: z.array(EntityId),
+  /** Where the player last saw each movable thing. On-site actions at a thing go there. */
+  knownLocations: z.record(EntityId, LocId),
+  /** Where the player is. Absent before their first trip if the case has no startLocation. */
+  location: LocId.optional(),
   visited: z.array(LocId),
   pendingRequests: z.array(PendingRequest),
+  inbox: z.array(InboxItem),
+  ended: CaseEnd.optional(),
   /** Full history of actions, used by conditions and assessment. */
   log: z.array(ActionLogEntry),
   // timeline (milestone 6), board and notebook (milestone 9), hypotheses: added later.

@@ -19,7 +19,15 @@ npm run case:check -- cases/case-000 --out build/   # write build/case-000/baked
 
 The summary shows how many events each generator made (and the average per hour, for tuning volume), how many generated vehicles recur, the bake hash, and any event types the engine doesn't know (§6.2), so typos stand out.
 
-> Status (milestone 2): schemas, the Condition language, ids, time, the case loader and its integrity checks, the travel table, the vehicle traffic generator, baking, and the physical, knowledge and noise-budget validators. Runtime behavior (clock, actions, rule firing) starts at milestone 3, and evidence projection at milestone 4.
+Play a case from a script of player commands, to see its rules and schedule at work:
+
+```
+npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud.json --god
+```
+
+It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
+
+> Status (milestone 3): schemas, the Condition language, ids, time, the case loader and its integrity checks, the travel table, the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). Evidence projection starts at milestone 4: until then, records requests come back empty.
 
 ---
 
@@ -32,7 +40,7 @@ cases/<case-id>/
   truth/                 { "events": [...], "facts": [...] }
   knowledge/             { "knowledge": [ { "character": ..., "entries": [...] } ] }
   behaviors/             { "rules": [...], "schedule": [...] }
-  actions/               { "actions": [...] }
+  actions/               { "actions": [...] }   only actions unique to this case (§7.4)
   overrides/             { "overrides": [...] }
   generators/            { "generators": [...] }
   text/                  (loaded from milestone 7; files here are listed as "not loaded yet")
@@ -41,7 +49,7 @@ cases/<case-id>/
 - Every data file is a JSON object. Its keys are the collections its folder may hold, and each value is an array. Split collections across as many files as you like: all `.json` files in a folder, subfolders included, are merged in path order.
 - Any other key, or any file outside these folders, is an error.
 - Every object is **strict**: an unknown or misspelled field is an error, not something silently ignored.
-- Campaign-level defaults live in `rules/world-rules.json` (see §9).
+- Campaign-level defaults live in `rules/world-rules.json` (see §9). Standard actions shared by every case live in `rules/actions.json` (§7.4).
 
 ---
 
@@ -73,7 +81,7 @@ Rules the loader enforces:
 
 - Everything a case **defines** uses the case's own namespace (`case-000:...`).
 - A case may **reference** its own ids and campaign ids, never another case's ids.
-- The only campaign ids a case can reference today are flags it declares in `manifest.campaign.imports`. Other campaign data arrives with the campaign layer (milestone 13).
+- The campaign ids a case can reference today are flags it declares in `manifest.campaign.imports` and standard actions (`campaign:act.*`, §7.4) of subsystems it lists. Other campaign data arrives with the campaign layer (milestone 13).
 - Ids are unique across the whole case, whatever their kind.
 - An entity's id kind must match its `kind` (a `vehicle` needs a `veh.` id).
 - Slugs starting with `gen.` are reserved for generated data (`case-000:evt.gen.…`, `case-000:veh.gen.…`). Authored ids can't use them, so generated ids never collide with yours.
@@ -106,10 +114,12 @@ A readable calendar notation for authoring (e.g. `"D-1 23:30"`) is planned for m
 | `timeLimit` | Duration > 0 | minutes from T0 until the clock runs out |
 | `t0Calendar` | ISO local datetime | when T0 is on the calendar, e.g. `"2026-03-10T07:00"`. **Required if the case has generators**: they follow the time of day and the day of the week. Otherwise optional, display only |
 | `seed` | string, optional | the bake seed (§11). Defaults to the case id. Fixed per case: every player gets the same world |
-| `subsystems` | slug[] (≥ 1) | evidence subsystems this case uses. Every action, consent authority and `hasEvidenceMatching.category` must name one of these |
+| `subsystems` | slug[] (≥ 1) | evidence subsystems this case uses. Every action, consent authority and `hasEvidenceMatching.category` must name one of these. The case gets the standard actions of these subsystems |
+| `startLocation` | `loc` id, optional | where the player is at T0 (the station, say). Without it, the first trip takes world rules `travel.defaultMinutes` |
+| `knownAtStart` | entity id[], default `[]` | what the briefing tells the player about: the only targets available at T0. Everything else must be discovered |
 | `counters` | CounterDef[] | see §8 |
 | `noise` | NoiseSettings | overrides world-rules noise defaults (§9) |
-| `outcomes` | OutcomeDef[] (≥ 1) | see §7.4 |
+| `outcomes` | OutcomeDef[] (≥ 1) | see §7.5 |
 | `campaign.imports` | `campaign:flag.*`[] | flags this case may read with `campaignFlag` |
 | `campaign.exports` | `campaign:flag.*`[] | flags this case may set at the end (milestone 13) |
 
@@ -139,7 +149,7 @@ A readable calendar notation for authoring (e.g. `"D-1 23:30"`) is planned for m
 
 **Vehicle attributes.** Use `plate`, `color` and `bodyType` (`sedan`, `pickup`, `van`...), the same keys generated vehicles get, so cameras and plate readers (milestone 4) treat authored and background vehicles alike. Plates must be unique across all vehicles, generated ones included.
 
-**Sources** (`kind: "source"`, `src.` ids) are anything evidence comes from: cameras, plate readers, a pharmacy's dispensing system, a phone carrier. Characters can hold consent authority over them (§5.2).
+**Sources** (`kind: "source"`, `src.` ids) are anything evidence comes from: cameras, plate readers, a pharmacy's dispensing system, a phone carrier. Characters can hold consent authority over them (§5.2). A source's `attrs.sourceType` (`cctv`...) picks its standard actions and its world-rules retention; `attrs.retention` names a different retention key when this source keeps records for a different time, e.g. the toy bakery camera's `"retention": "cctv_budget_recorder"`, set by an override with an in-world reason (§9). The key must exist in the effective world rules.
 
 ### 5.2 Characters
 
@@ -264,7 +274,7 @@ In case-000, the owner's secret `owner_behind_on_rent` is sourced by a `letter_r
 
 ## 7. behaviors/, actions/, outcomes
 
-The engine validates all of these now. They start running at milestone 3.
+The engine validates all of these at load and runs them during a game (milestone 3). §7.6 describes exactly how and in what order.
 
 ### 7.1 Behavior rules
 
@@ -283,13 +293,17 @@ The engine validates all of these now. They start running at milestone 3.
 | `owner` | `char` id, optional | whose behavior this is |
 | `description` | string, optional | |
 | `trigger` | Condition | covers player actions (`actionTaken`), clock times (`timeAfter`) and counter thresholds (`counterAtLeast`), alone or combined |
-| `once` | boolean, default `true` | |
-| `delay` | Duration, default `0` | effects happen this long after the trigger becomes true |
+| `once` | boolean, default `true` | `false` = repeatable: fires again each time the trigger goes from false to true (§7.6) |
+| `delay` | Duration, default `0` | effects happen this long after the trigger becomes true. The trigger is not checked again when they land |
 | `effects` | Effect[] (≥ 1) | §7.3 |
 
 **Escalation chains** are rules gated on earlier rules: `{ "ruleFired": { "id": "...", "before": 1440 } }`. In case-000, `rule.van_sold` only fires if `rule.employee_moves_van` fired before T+24h.
 
 **Conditional counter changes** are rules too: trigger on the action plus whatever condition applies, then use an `adjustCounter` effect. For example, "+1 suspicion if the player interviews X without holding a contradicting record" is a rule whose trigger combines `actionTaken` with `not` + `hasEvidenceMatching`.
+
+**Reacting to every occurrence.** `actionTaken` stays true forever once the action is taken, so a repeatable rule on it would fire only once. Use a relative window instead: `{ "actionTaken": { "id": "campaign:act.media_appeal", "withinLast": 0 } }` is true only at the moment an appeal completes, so with `"once": false` the rule fires once per appeal (case-000's `rule.appeal_alarms_employee`). The same works for events ("on the first supply run after Stage 1": `all` of `ruleFired` and `eventOccurred` with `withinLast: 0`).
+
+**Repeatable rules get unique event ids.** An event appended by a `once: false` rule gets the id `<template id>.n<k>`, where k is that rule's firing count (`case-000:evt.employee_calls_owner.n1`, `.n2`...). `eventOccurred` with the template id matches every instance. Authored ids may not look like these.
 
 ### 7.2 Scheduled changes
 
@@ -305,41 +319,46 @@ These fire when the clock reaches `at`. A `shiftScheduled` effect can move that 
 |---|---|---|
 | `adjustCounter` | `counter`, `delta` (≠ 0) | changes a case counter, clamped to its min/max |
 | `appendEvents` | `events`: EventTemplate[] | adds pre-authored world events to the log |
-| `relocateEntity` | `entity`, `to` (`loc`) | moves an entity. Pair it with an `appendEvents` `entity_relocated` event (`location` = where it ends up, `payload.from` = where it was) so the move can show up in evidence |
-| `shiftScheduled` | `target` (`sched` id), `by` (minutes, ≠ 0; negative = earlier) | reschedules a scheduled change |
+| `relocateEntity` | `entity`, `to` (`loc`) | moves an entity at once. The entity needs an `initialLocation`. The same effect list **must** also append an `entity_relocated` event for it (`location` = `to`, `payload.from` = where it was), so the move can show up in evidence (load error otherwise) |
+| `shiftScheduled` | `target` (`sched` id), `by` (minutes, ≠ 0; negative = earlier) | reschedules a scheduled change that hasn't happened yet. Shifted into the past, it happens at once |
 
-An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset` (default 0) and an optional `duration`, both measured from when the effect fires. Template ids are real event ids: they count toward uniqueness, and conditions can reference them (`eventOccurred`).
+An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset` (default 0) and an optional `duration`, both measured from when the effect lands (`t = landing time + offset`, `tEnd = t + duration`). Template ids are real event ids: they count toward uniqueness, and conditions can reference them (`eventOccurred`).
 
 ### 7.4 Actions
 
+**Standard actions** are defined once, for every case, in `rules/actions.json` (`campaign:act.*`). A case gets the standard actions of each subsystem in its manifest, and its rules and outcomes refer to them by id:
+
+| Id | Subsystem | Target | Time |
+|---|---|---|---|
+| `campaign:act.visit` | `field` | a location (on site) | travel + `actionTimes.visit` |
+| `campaign:act.interview` | `interviews` | a character | `actionTimes.interview` |
+| `campaign:act.request_footage` | `cctv` | a source with `sourceType: cctv`; takes a time `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.cctv` |
+| `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
+
+Their times come from world rules (§9), so the same action costs the same in every case. A case changes one only with an override and an in-world reason. Reactions to standard actions (an appeal alarming someone) are case **behavior rules**, not changes to the action. A case may not define an action whose slug repeats a standard action's (`case-000:act.interview` is an error).
+
+**Case-local actions** (`actions/`) are for what is truly unique to the case:
+
 ```json
-{
-  "id": "case-000:act.request_footage",
-  "label": "Request camera footage",
-  "subsystem": "cctv",
-  "timeCost": 15,
-  "processingTime": 120,
-  "target": { "kinds": ["source"] },
-  "authorization": { "kinds": ["consent", "subpoena"], "justification": [{ "actionTaken": "case-000:act.interview" }] },
-  "availability": [{ "timeBefore": 2880 }],
-  "resolve": "cctv_pull"
-}
+{ "id": "case-000:act.examine", "label": "Examine", "subsystem": "field", "timeCost": 10, "target": { "kinds": ["vehicle"] }, "onSite": true, "resolve": "interview" }
 ```
 
 | Field | Type | Notes |
 |---|---|---|
 | `label` | string | |
 | `subsystem` | slug | must be in `manifest.subsystems` |
-| `timeCost` | Duration | player time consumed |
-| `processingTime` | Duration, optional | async: results arrive in the inbox later |
-| `target` | `{ kinds: EntityKind[] }`, optional | actions are generic; the target (who, where) is chosen when the player acts. Conditions match it with `actionTaken.target` |
+| `timeCost` | Duration, or `{ "rule": key }` | player time. `{ rule }` reads world rules `actionTimes[key]`; standard actions must use it |
+| `processingTime` | Duration or `{ "rule": key }`, optional | async: results arrive in the inbox this long after the action completes. `{ rule }` reads `requestTimes[key]` |
+| `target` | `{ kinds: EntityKind[], attrs? }`, optional | what it can be aimed at. The player must know the entity; `attrs` must match exactly (`{ "sourceType": "cctv" }`) |
+| `onSite` | boolean, default `false` | the player travels first: to the place itself, or to where they **last saw** a thing (a visit reveals what is there). If the thing has moved by the time they arrive, the action comes back `not_there` and the time is spent |
+| `params.window` | boolean, default `false` | the player gives a time window `{ from, to }` (e.g. hours of footage). It can't reach past the moment of the request |
 | `prerequisites` | Condition[] | all must hold for the action to be offered |
-| `authorization` | `{ kinds, justification }`, optional | legal bases (`none` `consent` `subpoena` `warrant` `exigent`) and what cited evidence must satisfy (milestone 8) |
-| `availability` | Condition[] | e.g. retention window not expired |
-| `effects` | `{ counter, delta }[]` | unconditional counter changes. Use a behavior rule for conditional ones |
-| `resolve` | slug | subsystem resolver key |
+| `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`). Justification is graded from milestone 8 |
+| `availability` | Condition[] | e.g. an entity at a reachable location. Don't hand-write retention deadlines: a records request already knows how long its source keeps records |
+| `effects` | `{ counter, delta }[]` | unconditional counter changes (case-local actions only). Use a behavior rule for conditional ones |
+| `resolve` | slug | resolver key: `visit`, `interview`, `cctv_pull`, `media_appeal` (milestone 3). Unknown keys are a load error |
 
-For milestone 1, actions live in the case. From milestone 4, generic actions will move to campaign-level `rules/actions/`, and cases will keep only bespoke ones.
+**Resolvers** turn a completed action into what the player gets. At milestone 3, `visit` reveals the cameras covering the place and the things currently there; the others produce no evidence yet. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: footage older than that was overwritten before the player asked. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
 
 ### 7.5 Outcomes (in manifest.json)
 
@@ -349,7 +368,43 @@ For milestone 1, actions live in the case. From milestone 4, generic actions wil
 | `label` | string | |
 | `trigger` | Condition | can test the clock, counters, world events, player state |
 | `priority` | int, unique | checked from highest to lowest; the first match wins |
-| `terminal` | boolean | ends the case immediately (fail states) |
+| `terminal` | boolean | ends the case the moment its trigger holds (fail states, early successes) |
+
+At the time limit the case ends: the first outcome by priority whose trigger holds (terminal or not) is the result. If none holds, the case ends as "Time ran out" with no outcome. Assessment and graded findings are milestone 10.
+
+### 7.6 How a case runs (runtime semantics)
+
+A game is a deterministic simulation: the baked world, the player's commands, and nothing else. Same seed, same commands, same state hash.
+
+**Commands** (also the format of `case:run` scripts):
+
+```json
+{ "type": "act", "action": "campaign:act.request_footage", "target": "case-000:src.main_st_camera",
+  "window": { "from": -480, "to": -360 }, "authorization": "consent", "citations": [] }
+{ "type": "wait", "minutes": 240 }
+{ "type": "wait", "until": "inbox" }
+```
+
+**An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox.
+
+**Time jumps** between the moments anything can change: the times named in conditions, event times, scheduled changes, delayed effects, inbox arrivals, the player's arrival and completion, and the time limit. Nothing is missed in between: a rule with `timeAfter: 300` fires at exactly T+300 even if the player is mid-drive.
+
+**At each moment, in this order:**
+
+1. Scheduled changes that are due, in id order. `when` is checked now; false = skipped for good.
+2. Delayed rule effects that are due.
+3. Records requests that are ready arrive in the inbox.
+4. The player's own steps: arriving on site, completing the action.
+5. Behavior rules, in id order. Steps 1, 2 and 5 repeat until nothing more happens, so rules chain within the same minute (case-000: an appeal raises `alert`, which fires `employee_moves_van`, which lets `van_sold` fire, all at once). More than 64 rounds is an error: the rules keep triggering each other.
+6. Terminal outcomes, highest priority first. If one holds, the case ends now, even mid-action.
+
+**Rules fire on the rising edge.** A rule fires when its trigger is true and it is *armed*. Firing disarms it. It re-arms the next time its trigger is seen false. `once: true` rules (the default) never fire again. `ruleFired` records the moment the trigger fired, not when delayed effects land.
+
+**Counters** start at their `initial` value and are clamped to `min`/`max`. Relocations take effect at once (the logged `entity_relocated` event can span the drive with its `duration`).
+
+**What the player knows.** At T0: the `knownAtStart` entities and the start location. Visiting a place reveals what is there. Action targets must be known entities. Hidden state (counters, fired rules, appended events, where things really are) never reaches the player: the UI gets only player state (`engine/public.ts`).
+
+
 
 ---
 
@@ -375,6 +430,7 @@ A counter is a named integer that the world runtime owns, for example an antagon
 |---|---|
 | `retention` | `{ sourceType: minutes }`: how long each source type keeps records |
 | `requestTimes` | `{ requestType: minutes }`: how long records requests take |
+| `actionTimes` | `{ actionKind: minutes }`: player time for each kind of action (`visit` is time on site; travel comes from the travel table). Standard actions read these through `{ "rule": key }` |
 | `legal.justification` | `{ subpoena / warrant / ...: { minCitations } }` |
 | `travel.defaultMinutes` | travel time when no distance-table entry exists |
 | `reliability` | `{ sourceType: 0–1 }` |
@@ -388,7 +444,7 @@ A case changes these only through `overrides/`, and **every override needs an in
 { "rule": "retention.cctv_budget_recorder", "value": 2880, "reason": "The bakery's camera records to a cheap unit that keeps only two days of footage." }
 ```
 
-`rule` is a dot path into world rules. Overridable sections: `retention`, `requestTimes`, `legal`, `travel`, `reliability`, `noise`, `background`. The engine re-validates the rules after applying overrides, so an invalid value (such as a negative retention) is reported.
+`rule` is a dot path into world rules. Overridable sections: `retention`, `requestTimes`, `actionTimes`, `legal`, `travel`, `reliability`, `noise`, `background`. The engine re-validates the rules after applying overrides, so an invalid value (such as a negative retention) is reported.
 
 ---
 
@@ -406,16 +462,16 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 | `timeAfter` | GameTime | now ≥ t |
 | `counterAtLeast` | `[ctr id, n]` | counter ≥ n |
 | `counterBelow` | `[ctr id, n]` | counter < n |
-| `eventOccurred` | `evt` id, or `{ id, before?, after? }` | the event has happened (baked or appended), optionally within the window |
-| `ruleFired` | `rule` id, or `{ id, before?, after? }` | the rule has fired, optionally within the window |
-| `actionTaken` | `act` id, or `{ id, target?, before?, after?, minCount? }` | the player took the action (against `target`, within the window, at least `minCount` times; default 1) |
+| `eventOccurred` | `evt` id, or `{ id, before?, after?, withinLast? }` | the event has happened (baked or appended), optionally within the window. A repeatable rule's template id matches all its instances |
+| `ruleFired` | `rule` id, or `{ id, before?, after?, withinLast? }` | the rule has fired, optionally within the window |
+| `actionTaken` | `act` id, or `{ id, target?, before?, after?, withinLast?, minCount? }` | the player completed the action (against `target`, within the window, at least `minCount` times; default 1) |
 | `entityAt` | `[entity id, loc id]` | the entity is currently at the location (after relocations) |
 | `campaignFlag` | `campaign:flag.*` (must be imported) | the flag was set by an earlier case. Always false in a standalone case |
 | `all` | Condition[] (≥ 1) | every condition holds |
 | `any` | Condition[] (≥ 1) | at least one holds |
 | `not` | Condition | the condition does not hold |
 
-**Windows:** `before` is exclusive and `after` is inclusive, so `{ "before": 720 }` means "strictly before T+12h".
+**Windows:** `before` is exclusive and `after` is inclusive, so `{ "before": 720 }` means "strictly before T+12h". `withinLast: n` is relative to now: it happened in [now − n, now]. `withinLast: 0` is true only at the moment it happens, which is how repeatable rules react to each occurrence (§7.1). Don't combine `withinLast` with `before`/`after`.
 
 **Example** (case-000's success outcome):
 
@@ -511,6 +567,14 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 - Travel entries name two different locations, each pair once.
 - Generator configs reference real locations and listed subsystems, name a traffic profile that exists in world rules, and the case has `t0Calendar`.
 - `ev` ids in conditions aren't checked yet (evidence ids are created at runtime), and neither are `topic` ids (interviews, milestone 7).
+- Milestone 3:
+  - Standard actions (`campaign:act.*`) exist in `rules/actions.json` and belong to a listed subsystem. A case doesn't redefine one.
+  - `{ "rule": key }` times name keys that exist in the effective world rules, and every `resolve` key is a registered resolver.
+  - A source's `attrs.retention` names an existing retention key.
+  - `relocateEntity` moves an entity with an `initialLocation`, and its effect list logs an `entity_relocated` event for it.
+  - No authored id looks like a repeatable rule's generated ids (`<template>.n<k>`).
+  - `startLocation` and `knownAtStart` resolve.
+- `rules/actions.json` itself: `campaign` ids, unique; times are `{ "rule": key }`; no counter effects; conditions name no case data.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -526,6 +590,10 @@ Errors fail the check; warnings are printed but don't. With `--seeds N`, errors 
 
 Still to come: provenance (evidence, milestone 4), evidence-level contradictions, red-herring fairness, solvability and the admissible path (DESIGN §10).
 
+### 12.3 Runs (milestone 3, `case:run`)
+
+Events that rules and scheduled changes append during a game are checked like baked ones: `case:run` reruns the physical and knowledge validators on the baked log plus everything the run appended. A repeat instance (`….n2`) is reported where its template was authored. `case:check` can't do this alone, because what gets appended depends on what the player does: cover each reactive path with a script. The toy case's scripts are in `tests/fixtures/scripts/`, and `tests/runtime-runs.test.ts` validates them on every test run.
+
 ---
 
 ## 13. Engine boundaries (for engine contributors)
@@ -536,3 +604,6 @@ Still to come: provenance (evidence, milestone 4), evidence-level contradictions
 - New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate). New event types go in `engine/model/event-types.ts`.
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` (from milestone 4) may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, stored world-side).
+- The runtime is `engine/runtime/`. `game.ts` is the API: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`: the UI will get a facade that hands it only `PlayerState` (milestone 4).
+- Resolvers (`engine/runtime/resolvers.ts`) are generic and keyed by `ActionDef.resolve`. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests stand in later resolvers through `makeRuntime(baked, { cctv_pull: … })`.
+- Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.

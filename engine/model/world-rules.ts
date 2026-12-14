@@ -73,6 +73,8 @@ export const WorldRules = z.strictObject({
   retention: z.record(Slug, Duration).default({}),
   /** How long each kind of records request takes to come back, in minutes. */
   requestTimes: z.record(Slug, Duration).default({}),
+  /** Player time each kind of action takes, in minutes (standard actions point here with `{ "rule": key }`). */
+  actionTimes: z.record(Slug, Duration).default({}),
   legal: z.strictObject({
     justification: z.partialRecord(AuthorizationKind, JustificationThreshold).default({}),
   }),

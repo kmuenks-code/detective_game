@@ -21,7 +21,7 @@
     {
       "id": "case-000:src.bakery_camera",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "quality": 0.6 },
+      "attrs": { "sourceType": "cctv", "retention": "cctv_budget_recorder", "quality": 0.6 },
       "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }]
     },
     {
@@ -35,6 +35,7 @@
       "kind": "phone",
       "attrs": { "number": "555-0100" },
       "links": [{ "rel": "used_by", "to": "case-000:char.employee" }]
-    }
+    },
+    { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" } }
   ]
 }

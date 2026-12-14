@@ -11,7 +11,16 @@ export type {
   PlayerState,
   PlayerEvidenceEntry,
   ActionLogEntry,
+  ActionResultCode,
   PendingRequest,
+  InboxItem,
+  CaseEnd,
+  TimeWindow,
 } from "./model/state";
+// Runtime (milestone 3): what the player can do and what came of it. GameState itself is NOT
+// exported: it holds the hidden WorldRuntime. The UI will drive games through a facade that
+// hands it only PlayerState (milestone 4).
+export type { Command, ActCommand, WaitCommand } from "./runtime/commands";
+export type { ActionOffer, ActionResult } from "./runtime/game";
 export type { GameTime, Duration } from "./model/time";
 export { formatGameTime, MINUTE, HOUR, DAY } from "./model/time";

@@ -1,0 +1,41 @@
+import { z } from "zod";
+import { ActId, EntityId, EvId } from "../model/ids";
+import { AuthorizationKind } from "../model/legal";
+import { TimeWindow } from "../model/state";
+
+/**
+ * Player commands: plain JSON, so a run can be saved, scripted and replayed.
+ * The same seed and the same commands always give the same game (DESIGN §2.3).
+ */
+
+export const ActCommand = z.strictObject({
+  type: z.literal("act"),
+  action: ActId,
+  target: EntityId.optional(),
+  window: TimeWindow.optional(),
+  /** The legal basis the player invokes, for actions that need one. */
+  authorization: AuthorizationKind.optional(),
+  /** Evidence cited as justification (graded from milestone 8). */
+  citations: z.array(EvId).default([]),
+});
+export type ActCommand = z.infer<typeof ActCommand>;
+
+/** Let time pass: a number of minutes, or until the next records request arrives in the inbox. */
+export const WaitCommand = z.union([
+  z.strictObject({ type: z.literal("wait"), minutes: z.number().int().positive() }),
+  z.strictObject({ type: z.literal("wait"), until: z.literal("inbox") }),
+]);
+export type WaitCommand = z.infer<typeof WaitCommand>;
+
+export const Command = z.union([ActCommand, WaitCommand]);
+export type Command = z.infer<typeof Command>;
+
+/** A replayable script (`case:run --script`). */
+export const CommandScript = z.strictObject({
+  description: z.string().optional(),
+  /** Defaults to the case's bake seed. */
+  seed: z.string().optional(),
+  campaignFlags: z.record(z.string(), z.boolean()).optional(),
+  commands: z.array(Command),
+});
+export type CommandScript = z.infer<typeof CommandScript>;

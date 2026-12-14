@@ -7,6 +7,12 @@
   "requestTimes": {
     "cctv": 120
   },
+  "actionTimes": {
+    "visit": 20,
+    "interview": 30,
+    "request_filing": 15,
+    "media_appeal": 60
+  },
   "legal": {
     "justification": {
       "subpoena": { "minCitations": 1 },

@@ -1,0 +1,8 @@
+{
+  "description": "Loud run: a public appeal early alarms the employee, who moves the van and then sells it.",
+  "commands": [
+    { "type": "act", "action": "campaign:act.media_appeal" },
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.owner" },
+    { "type": "wait", "minutes": 240 }
+  ]
+}

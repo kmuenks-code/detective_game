@@ -1,0 +1,588 @@
+import type { BakedCase } from "../bake/bake";
+import { evaluate, type ConditionContext } from "../conditions/evaluate";
+import { resolveTimeSpec } from "../load/case-package";
+import type { ActionDef, TimeSpec } from "../model/action";
+import type { BehaviorRule } from "../model/behavior";
+import type { Character } from "../model/character";
+import type { Condition, EvidenceMatch } from "../model/condition";
+import type { Effect } from "../model/effect";
+import type { Entity } from "../model/entity";
+import type { WorldEvent } from "../model/event";
+import type { ActId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
+import type { AuthorizationKind } from "../model/legal";
+import { isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
+import type { CampaignContext, PlayerState, TimeWindow, WorldRuntime } from "../model/state";
+import type { GameTime } from "../model/time";
+import { makeTravelTime, type TravelTime } from "../model/travel";
+import type { RngState } from "../rng/rng";
+import { canonicalJson } from "../util/hash";
+import { jsonClone } from "../util/clone";
+import { analyze, type CaseAnalysis } from "./analysis";
+import type { ActCommand } from "./commands";
+import type { Resolver, ResolverWorld } from "./resolvers";
+
+/**
+ * The world simulation (DESIGN §6.1). A Sim wraps a private copy of the game state and moves it
+ * forward. Time jumps between breakpoints, the moments a condition can change; nothing can change
+ * between them. At each instant, in this order:
+ *
+ *   1. scheduled changes that are due (id order; `when` checked now)
+ *   2. delayed rule effects that are due (by due time, rule id, firing)
+ *   3. records requests that are ready arrive in the inbox (first pass only)
+ *   4. the player's own steps: arriving on site, completing the action (first pass only)
+ *   5. behavior rules (id order); 1, 2 and 5 repeat until nothing more happens (capped)
+ *   6. terminal outcomes (highest priority first); at the time limit, any outcome
+ *
+ * Deterministic: no clocks, no unseeded randomness, everything in a fixed order.
+ */
+
+/** The whole state of one case in progress. Plain JSON (saves are this plus a schema version). */
+export interface GameState {
+  caseId: string;
+  seed: string;
+  rng: RngState;
+  campaign: CampaignContext;
+  world: WorldRuntime;
+  player: PlayerState;
+}
+
+/** What the player sees of an action they just took. */
+export interface ActionResult {
+  seq: number;
+  code: "ok" | "not_there";
+  /** Evidence received now (async requests deliver theirs to the inbox later). */
+  evidence: EvId[];
+  /** For records requests: when the results will arrive. */
+  readyAt?: GameTime;
+}
+
+/** An authoring or engine fault (e.g. rules that keep re-triggering each other). Not a player error. */
+export class RuntimeError extends Error {}
+
+/** More passes than this at one instant means rules keep triggering each other. */
+export const CASCADE_LIMIT = 64;
+
+type Step = { at: GameTime; kind: "arrive"; location: LocId } | { at: GameTime; kind: "complete" };
+
+interface InFlight {
+  cmd: ActCommand;
+  action: ActionDef;
+  startedAt: GameTime;
+  notThere: boolean;
+  steps: Step[];
+}
+
+const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const byTimeThenId = (a: WorldEvent, b: WorldEvent) => a.t - b.t || cmpStr(a.id, b.id);
+
+export class Sim {
+  readonly a: CaseAnalysis;
+  readonly travel: TravelTime;
+  private readonly appendedById = new Map<string, WorldEvent>();
+  /** Template id → times of its repeat instances. */
+  private readonly instanceTimes = new Map<string, number[]>();
+  private inFlight: InFlight | undefined;
+  lastResult: ActionResult | undefined;
+
+  constructor(
+    readonly b: BakedCase,
+    readonly s: GameState,
+    readonly resolvers: Readonly<Record<string, Resolver>>,
+  ) {
+    this.a = analyze(b);
+    this.travel = makeTravelTime(b.travel, b.worldRules.travel.defaultMinutes);
+    for (const e of s.world.appendedEvents) this.indexAppended(e);
+  }
+
+  get now(): GameTime {
+    return this.s.player.clock;
+  }
+
+  get ended(): boolean {
+    return this.s.player.ended !== undefined;
+  }
+
+  // ---------- Conditions ----------
+
+  ctx(): ConditionContext {
+    const { world, player, campaign } = this.s;
+    const now = this.now;
+    return {
+      now: () => now,
+      hasEvidence: (id) => Object.hasOwn(player.evidence, id),
+      hasEvidenceMatching: (m) => this.hasEvidenceMatching(m),
+      knowsEntity: (id) => player.knownEntities.includes(id),
+      visited: (id) => player.visited.includes(id),
+      counter: (id) => world.counters[id] ?? 0,
+      eventTimes: (id) => this.eventTimes(id).filter((t) => t <= now),
+      ruleFiredTimes: (id) => world.firedRules.filter((r) => r.id === id).map((r) => r.at),
+      actionTimes: (id, target) => player.log.filter((l) => l.actionId === id && (target === undefined || l.target === target)).map((l) => l.at),
+      entityLocation: (id) => world.entityLocations[id],
+      campaignFlag: (id) => campaign.flags[id] === true,
+    };
+  }
+
+  holds(c: Condition): boolean {
+    return evaluate(c, this.ctx());
+  }
+
+  allHold(list: readonly Condition[]): boolean {
+    if (list.length === 0) return true;
+    const ctx = this.ctx();
+    return list.every((c) => evaluate(c, ctx));
+  }
+
+  /** Every time the event happened or will happen (baked, appended, and repeat instances of a template id). */
+  private eventTimes(id: string): number[] {
+    const out: number[] = [];
+    const baked = this.a.bakedEvents.get(id);
+    if (baked) out.push(baked.t);
+    const appended = this.appendedById.get(id);
+    if (appended) out.push(appended.t);
+    out.push(...(this.instanceTimes.get(id) ?? []));
+    return out;
+  }
+
+  eventById(id: string): WorldEvent | undefined {
+    return this.a.bakedEvents.get(id) ?? this.appendedById.get(id);
+  }
+
+  private hasEvidenceMatching(m: EvidenceMatch): boolean {
+    const { player, world } = this.s;
+    for (const [id, entry] of Object.entries(player.evidence)) {
+      const hidden = world.evidenceProvenance[id as EvId];
+      if (!hidden) continue;
+      if (m.category !== undefined && entry.item.category !== m.category) continue;
+      if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(entry.item.legalBasis ?? "none")) continue;
+      const ev = m.derivedFromEvent;
+      if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isRepeatInstanceOf(d, ev))) continue;
+      const fact = m.establishesFact;
+      if (fact !== undefined && !hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact))) continue;
+      return true;
+    }
+    return false;
+  }
+
+  private indexAppended(e: WorldEvent): void {
+    this.appendedById.set(e.id, e);
+    const dot = e.id.lastIndexOf(".n");
+    if (dot > 0) {
+      const template = e.id.slice(0, dot);
+      if (this.a.repeatTemplates.has(template) && isRepeatInstanceOf(e.id, template)) {
+        const list = this.instanceTimes.get(template) ?? [];
+        list.push(e.t);
+        this.instanceTimes.set(template, list);
+      }
+    }
+  }
+
+  // ---------- Time ----------
+
+  /** The earliest moment after `now` at which anything can change. */
+  private nextBreakpoint(): GameTime {
+    const now = this.now;
+    const { world, player } = this.s;
+    let best = this.b.manifest.timeLimit;
+    const consider = (t: number) => {
+      if (t > now && t < best) best = t;
+    };
+
+    for (const t of this.a.timeConstants) {
+      if (t > now) {
+        consider(t);
+        break;
+      }
+    }
+    for (const s of this.a.schedule) if (!world.scheduleDone[s.id]) consider(s.at + (world.scheduleShifts[s.id] ?? 0));
+    for (const p of world.pendingEffects) consider(p.dueAt);
+    for (const r of player.pendingRequests) consider(r.readyAt);
+    for (const st of this.inFlight?.steps ?? []) consider(st.at);
+    for (const id of this.a.eventRefs) for (const t of this.eventTimes(id)) consider(t);
+    for (const e of world.appendedEvents) consider(e.t);
+    for (const w of this.a.withinLast) {
+      const times =
+        w.kind === "event"
+          ? this.eventTimes(w.id)
+          : w.kind === "rule"
+            ? world.firedRules.filter((r) => r.id === w.id).map((r) => r.at)
+            : player.log.filter((l) => l.actionId === w.id && (w.target === undefined || l.target === w.target)).map((l) => l.at);
+      for (const t of times) consider(t + w.n + 1);
+    }
+    return best;
+  }
+
+  /** Runs the world forward to `to` (never past the time limit), stopping early if the case ends. */
+  advance(to: GameTime): void {
+    const limit = this.b.manifest.timeLimit;
+    const target = Math.min(to, limit);
+    while (!this.ended && this.now < target) {
+      const next = Math.min(this.nextBreakpoint(), target);
+      this.s.player.clock = next;
+      this.processInstant();
+    }
+  }
+
+  processInstant(): void {
+    const now = this.now;
+    for (let pass = 0; ; pass++) {
+      if (pass >= CASCADE_LIMIT) {
+        throw new RuntimeError(`More than ${CASCADE_LIMIT} rounds of rules at T+${now} min: rules keep triggering each other`);
+      }
+      let changed = this.runSchedule();
+      changed = this.runDueEffects() || changed;
+      if (pass === 0) {
+        changed = this.deliverInbox() || changed;
+        changed = this.runPlayerSteps() || changed;
+      }
+      changed = this.runRules() || changed;
+      if (!changed) break;
+    }
+    this.checkOutcomes();
+  }
+
+  // ---------- 1. Scheduled changes ----------
+
+  private runSchedule(): boolean {
+    const { world } = this.s;
+    let any = false;
+    for (const s of this.a.schedule) {
+      if (world.scheduleDone[s.id]) continue;
+      if (s.at + (world.scheduleShifts[s.id] ?? 0) > this.now) continue;
+      any = true;
+      if (s.when && !this.holds(s.when)) {
+        world.scheduleDone[s.id] = "skipped";
+        continue;
+      }
+      world.scheduleDone[s.id] = "fired";
+      this.applyEffects(s.effects, 1, false);
+    }
+    return any;
+  }
+
+  // ---------- 2. Delayed rule effects ----------
+
+  private runDueEffects(): boolean {
+    const { world } = this.s;
+    const due = world.pendingEffects.filter((p) => p.dueAt <= this.now);
+    if (due.length === 0) return false;
+    world.pendingEffects = world.pendingEffects.filter((p) => p.dueAt > this.now);
+    due.sort((x, y) => x.dueAt - y.dueAt || cmpStr(x.rule, y.rule) || x.firing - y.firing);
+    for (const p of due) {
+      const rule = this.rule(p.rule);
+      this.applyEffects(rule.effects, p.firing, !rule.once);
+    }
+    return true;
+  }
+
+  // ---------- 5. Behavior rules ----------
+
+  private rule(id: string): BehaviorRule {
+    const r = this.a.rules.find((x) => x.id === id);
+    if (!r) throw new RuntimeError(`Unknown rule ${id}`);
+    return r;
+  }
+
+  private runRules(): boolean {
+    const { world } = this.s;
+    let fired = false;
+    for (const r of this.a.rules) {
+      const st = world.ruleState[r.id] ?? { count: 0, armed: true };
+      if (r.once && st.count > 0) continue;
+      const on = this.holds(r.trigger);
+      if (on && st.armed) {
+        st.count += 1;
+        st.armed = false;
+        world.ruleState[r.id] = st;
+        world.firedRules.push({ id: r.id as RuleId, at: this.now });
+        fired = true;
+        if (r.delay === 0) this.applyEffects(r.effects, st.count, !r.once);
+        else world.pendingEffects.push({ rule: r.id as RuleId, firing: st.count, firedAt: this.now, dueAt: this.now + r.delay });
+      } else if (!on && !st.armed) {
+        st.armed = true;
+        world.ruleState[r.id] = st;
+      }
+    }
+    return fired;
+  }
+
+  // ---------- Effects ----------
+
+  private applyEffects(effects: readonly Effect[], firing: number, repeatable: boolean): void {
+    const { world } = this.s;
+    for (const e of effects) {
+      switch (e.type) {
+        case "adjustCounter": {
+          const def = this.a.counters.get(e.counter);
+          let v = (world.counters[e.counter] ?? def?.initial ?? 0) + e.delta;
+          if (def?.min !== undefined) v = Math.max(def.min, v);
+          if (def?.max !== undefined) v = Math.min(def.max, v);
+          world.counters[e.counter] = v;
+          break;
+        }
+        case "appendEvents":
+          for (const t of e.events) {
+            const id = repeatable ? repeatInstanceId(t.id, firing) : t.id;
+            if (this.eventById(id)) throw new RuntimeError(`Event ${id} was appended twice`);
+            const at = this.now + t.offset;
+            const ev: WorldEvent = {
+              id: id as EvtId,
+              t: at,
+              ...(t.duration !== undefined ? { tEnd: at + t.duration } : {}),
+              type: t.type,
+              actors: [...t.actors],
+              ...(t.location !== undefined ? { location: t.location } : {}),
+              payload: jsonClone(t.payload),
+              tags: [...t.tags],
+              facts: [...t.facts],
+              conveys: [...t.conveys],
+            };
+            world.appendedEvents.push(ev);
+            this.indexAppended(ev);
+          }
+          break;
+        case "relocateEntity":
+          world.entityLocations[e.entity] = e.to;
+          break;
+        case "shiftScheduled":
+          if (!world.scheduleDone[e.target]) world.scheduleShifts[e.target as SchedId] = (world.scheduleShifts[e.target] ?? 0) + e.by;
+          break;
+      }
+    }
+  }
+
+  // ---------- 6. Outcomes ----------
+
+  private checkOutcomes(): void {
+    if (this.ended) return;
+    const atLimit = this.now >= this.b.manifest.timeLimit;
+    const ctx = this.ctx();
+    for (const o of this.b.outcomes) {
+      if ((o.terminal || atLimit) && evaluate(o.trigger, ctx)) {
+        this.end(o.id as OutcomeId, o.label);
+        return;
+      }
+    }
+    if (atLimit) this.end(undefined, "Time ran out");
+  }
+
+  private end(outcome: OutcomeId | undefined, label: string): void {
+    this.s.player.ended = { at: this.now, ...(outcome ? { outcome } : {}), label };
+    this.inFlight = undefined;
+  }
+
+  // ---------- Player actions ----------
+
+  timeOf(spec: TimeSpec, section: Readonly<Record<string, number>>): number {
+    const v = resolveTimeSpec(spec, section);
+    if (v === undefined) throw new RuntimeError(`No world-rules time for ${JSON.stringify(spec)}`);
+    return v;
+  }
+
+  travelFromPlayer(to: LocId): number {
+    const from = this.s.player.location;
+    return from === undefined ? this.b.worldRules.travel.defaultMinutes : this.travel(from, to);
+  }
+
+  /** Where the player would go for an on-site action: a place itself, or where they last saw a thing. */
+  siteFor(target: Entity | Character): LocId | undefined {
+    if (target.kind === "location") return target.id as LocId;
+    return this.s.player.knownLocations[target.id as EntityId];
+  }
+
+  targetMatches(action: ActionDef, e: Entity | Character): boolean {
+    const t = action.target;
+    if (!t) return false;
+    if (!t.kinds.includes(e.kind)) return false;
+    for (const [k, v] of Object.entries(t.attrs ?? {})) {
+      const have = e.attrs[k];
+      if (have === undefined || canonicalJson(have) !== canonicalJson(v)) return false;
+    }
+    return true;
+  }
+
+  /** Why the command can't be performed now; empty if it can. */
+  check(cmd: ActCommand): string[] {
+    if (this.ended) return ["The case is over"];
+    const action = this.b.actions.get(cmd.action);
+    if (!action) return [`"${cmd.action}" is not an action in this case`];
+    const errors: string[] = [];
+    if (!this.allHold(action.prerequisites) || !this.allHold(action.availability)) errors.push(`"${action.label}" is not available now`);
+
+    if (action.target) {
+      if (!cmd.target) errors.push(`"${action.label}" needs a target`);
+      else {
+        const e = this.b.entities.get(cmd.target);
+        if (!e || !this.s.player.knownEntities.includes(cmd.target)) errors.push(`Unknown target "${cmd.target}"`);
+        else if (!this.targetMatches(action, e)) errors.push(`"${action.label}" can't be aimed at "${cmd.target}"`);
+        else if (action.onSite && !this.siteFor(e)) errors.push(`You don't know where "${cmd.target}" is`);
+      }
+    } else if (cmd.target) errors.push(`"${action.label}" takes no target`);
+
+    if (action.params.window) {
+      if (!cmd.window) errors.push(`"${action.label}" needs a time window`);
+      else if (cmd.window.to > this.now) errors.push("The time window can't reach into the future");
+    } else if (cmd.window) errors.push(`"${action.label}" takes no time window`);
+
+    if (action.authorization) {
+      if (!cmd.authorization) errors.push(`"${action.label}" needs a legal basis (${action.authorization.kinds.join(", ")})`);
+      else if (!action.authorization.kinds.includes(cmd.authorization)) {
+        errors.push(`"${action.label}" can't be done under "${cmd.authorization}" (allowed: ${action.authorization.kinds.join(", ")})`);
+      }
+    } else if (cmd.authorization) errors.push(`"${action.label}" needs no legal basis`);
+
+    for (const c of cmd.citations) if (!Object.hasOwn(this.s.player.evidence, c)) errors.push(`You don't hold evidence "${c}"`);
+    return errors;
+  }
+
+  /** Starts and runs an action to completion (or until the case ends). Call `check` first. */
+  perform(cmd: ActCommand): void {
+    const action = this.b.actions.get(cmd.action)!;
+    const start = this.now;
+    const target = cmd.target ? this.b.entities.get(cmd.target) : undefined;
+    const steps: Step[] = [];
+    let arrive = start;
+    if (action.onSite && target) {
+      const site = this.siteFor(target)!;
+      arrive = start + (this.s.player.location === site ? 0 : this.travelFromPlayer(site));
+      steps.push({ at: arrive, kind: "arrive", location: site });
+    }
+    const complete = arrive + this.timeOf(action.timeCost, this.b.worldRules.actionTimes);
+    steps.push({ at: complete, kind: "complete" });
+    this.inFlight = { cmd, action, startedAt: start, notThere: false, steps };
+    this.lastResult = undefined;
+
+    // Steps due right now (no travel, no cost) run at this instant; the rest as time passes.
+    if (steps.some((s) => s.at === start)) this.processInstant();
+    this.advance(complete);
+  }
+
+  private runPlayerSteps(): boolean {
+    const f = this.inFlight;
+    if (!f) return false;
+    let any = false;
+    while (f.steps.length > 0 && f.steps[0]!.at <= this.now) {
+      const step = f.steps.shift()!;
+      any = true;
+      if (step.kind === "arrive") this.arrive(f, step.location);
+      else this.complete(f);
+    }
+    if (f.steps.length === 0) this.inFlight = undefined;
+    return any;
+  }
+
+  private arrive(f: InFlight, location: LocId): void {
+    const p = this.s.player;
+    p.location = location;
+    if (!p.visited.includes(location)) p.visited.push(location);
+    const target = f.cmd.target;
+    if (target && target !== location && this.s.world.entityLocations[target] !== location) {
+      f.notThere = true;
+      delete p.knownLocations[target];
+    }
+  }
+
+  private complete(f: InFlight): void {
+    const p = this.s.player;
+    const seq = p.log.length;
+    const code = f.notThere ? "not_there" : "ok";
+    p.log.push({
+      seq,
+      actionId: f.action.id as ActId,
+      ...(f.cmd.target ? { target: f.cmd.target } : {}),
+      startedAt: f.startedAt,
+      at: this.now,
+      ...(f.cmd.window ? { window: f.cmd.window } : {}),
+      ...(f.cmd.authorization ? { authorization: f.cmd.authorization } : {}),
+      citations: [...f.cmd.citations],
+      result: code,
+    });
+    const result: ActionResult = { seq, code, evidence: [] };
+    if (code === "ok") {
+      for (const d of f.action.effects) this.applyEffects([{ type: "adjustCounter", counter: d.counter, delta: d.delta }], 1, false);
+      if (f.action.processingTime !== undefined) {
+        const readyAt = this.now + this.timeOf(f.action.processingTime, this.b.worldRules.requestTimes);
+        p.pendingRequests.push({
+          seq,
+          actionId: f.action.id as ActId,
+          ...(f.cmd.target ? { target: f.cmd.target } : {}),
+          ...(f.cmd.window ? { window: f.cmd.window } : {}),
+          requestedAt: this.now,
+          readyAt,
+        });
+        result.readyAt = readyAt;
+      } else {
+        result.evidence = this.resolve(f.action, f.cmd.target, f.cmd.window, this.now, seq, f.cmd.authorization);
+      }
+    }
+    this.lastResult = result;
+  }
+
+  // ---------- 3. Inbox ----------
+
+  private deliverInbox(): boolean {
+    const p = this.s.player;
+    const ready = p.pendingRequests.filter((r) => r.readyAt <= this.now).sort((x, y) => x.readyAt - y.readyAt || x.seq - y.seq);
+    if (ready.length === 0) return false;
+    p.pendingRequests = p.pendingRequests.filter((r) => r.readyAt > this.now);
+    for (const r of ready) {
+      const action = this.b.actions.get(r.actionId)!;
+      const basis = p.log[r.seq]?.authorization;
+      const evidence = this.resolve(action, r.target, r.window, r.requestedAt, r.seq, basis);
+      p.inbox.push({ seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence });
+    }
+    return true;
+  }
+
+  // ---------- Resolution ----------
+
+  /** How long a source keeps records: world rules `retention[attrs.retention ?? attrs.sourceType]`. */
+  retentionOf(e: Entity | Character): number | undefined {
+    const key = e.attrs["retention"] ?? e.attrs["sourceType"];
+    return typeof key === "string" ? this.b.worldRules.retention[key] : undefined;
+  }
+
+  private resolve(
+    action: ActionDef,
+    targetId: EntityId | undefined,
+    window: TimeWindow | undefined,
+    requestedAt: GameTime,
+    seq: number,
+    basis: AuthorizationKind | undefined,
+  ): EvId[] {
+    const resolver = this.resolvers[action.resolve];
+    if (!resolver) throw new RuntimeError(`No resolver "${action.resolve}"`);
+    const target = targetId ? this.b.entities.get(targetId) : undefined;
+    const retention = target ? this.retentionOf(target) : undefined;
+    const out = resolver(
+      { action, target, window, requestedAt, now: this.now, retainedFrom: retention === undefined ? undefined : requestedAt - retention },
+      this.resolverWorld(),
+    );
+
+    const p = this.s.player;
+    const ids: EvId[] = [];
+    out.evidence.forEach((d, i) => {
+      const id = `${this.s.caseId}:ev.r${seq}_${i + 1}` as EvId;
+      p.evidence[id] = {
+        item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: d.view.legalBasis ?? basis ?? "none" },
+        stage: "raw",
+        notes: "",
+        tags: [],
+      };
+      this.s.world.evidenceProvenance[id] = { evidenceId: id, derivedFrom: [...d.derivedFrom], relevance: d.relevance };
+      ids.push(id);
+    });
+    for (const id of out.reveals) if (!p.knownEntities.includes(id)) p.knownEntities.push(id);
+    p.knownEntities.sort(cmpStr);
+    for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
+    return ids;
+  }
+
+  private resolverWorld(): ResolverWorld {
+    return {
+      baked: this.b,
+      events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now).sort(byTimeThenId),
+      entity: (id) => this.b.entities.get(id),
+      entityLocation: (id) => this.s.world.entityLocations[id as EntityId],
+    };
+  }
+}

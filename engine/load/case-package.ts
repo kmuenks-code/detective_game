@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { ActionDef } from "../model/action";
+import { ActionDef, StandardActionsFile, type TimeSpec } from "../model/action";
 import { BehaviorRule, ScheduledChange } from "../model/behavior";
 import { Character, KnowledgeSet } from "../model/character";
 import { Entity } from "../model/entity";
@@ -13,6 +13,9 @@ import { CampaignContext, emptyCampaignContext } from "../model/state";
 import { RuleOverride, WorldRules } from "../model/world-rules";
 import { formatPath, type DataPath, type LoadError, type Located } from "./errors";
 import { checkIntegrity } from "./integrity";
+import { collectRefs } from "../conditions/refs";
+import { parseId } from "../model/ids";
+import { isResolverKey } from "../runtime/resolvers";
 import { applyOverrides } from "./overrides";
 
 /**
@@ -77,6 +80,8 @@ export interface ParsedCase {
   manifest: CaseManifest;
   collections: ParsedCollections;
   campaign: CampaignContext;
+  /** Campaign-level standard actions (`rules/actions.json`), all of them. */
+  standardActions: readonly ActionDef[];
 }
 
 /** Where a piece of data was authored, for error messages. */
@@ -102,6 +107,7 @@ export interface LoadedCase {
   events: readonly WorldEvent[];
   behaviorRules: readonly BehaviorRule[];
   schedule: readonly ScheduledChange[];
+  /** The case's own actions plus the standard actions of the subsystems it uses. */
   actions: ReadonlyMap<string, ActionDef>;
   /** Highest priority first. */
   outcomes: readonly OutcomeDef[];
@@ -128,6 +134,44 @@ export function parseWorldRules(raw: RawFile): { rules?: WorldRules; errors: Loa
 }
 
 /**
+ * Parses the campaign's standard actions (`rules/actions.json`). They are shared by every case, so:
+ * ids use the `campaign` namespace, times come from world rules (`{ "rule": key }`), they change
+ * no counters (counters belong to cases) and their conditions name no case data.
+ */
+export function parseStandardActions(raw: RawFile): { actions?: ActionDef[]; errors: LoadError[] } {
+  const r = StandardActionsFile.safeParse(raw.data);
+  if (!r.success) return { errors: issuesToErrors(raw.path, [], r.error) };
+  const errors: LoadError[] = [];
+  const err = (path: DataPath, message: string) => errors.push({ file: raw.path, path: formatPath(path), message });
+  const seen = new Set<string>();
+  r.data.actions.forEach((a, i) => {
+    const base = ["actions", i];
+    if (parseId(a.id)?.namespace !== "campaign") err([...base, "id"], `Standard actions use the campaign namespace ("campaign:act.…")`);
+    if (seen.has(a.id)) err([...base, "id"], `Duplicate id "${a.id}"`);
+    seen.add(a.id);
+    if (typeof a.timeCost === "number") err([...base, "timeCost"], `Standard actions take their time from world rules: use { "rule": "<actionTimes key>" }`);
+    if (typeof a.processingTime === "number") err([...base, "processingTime"], `Standard actions take their time from world rules: use { "rule": "<requestTimes key>" }`);
+    if (a.effects.length > 0) err([...base, "effects"], "Standard actions can't change counters (counters belong to cases): use a behavior rule in the case");
+    const conds = [
+      ...a.prerequisites.map((c, j) => [c, ["prerequisites", j]] as const),
+      ...a.availability.map((c, j) => [c, ["availability", j]] as const),
+      ...(a.authorization?.justification ?? []).map((c, j) => [c, ["authorization", "justification", j]] as const),
+    ];
+    for (const [c, p] of conds) {
+      for (const ref of collectRefs(c, [...base, ...p])) {
+        if (ref.role === "id" && parseId(ref.id)?.namespace !== "campaign") err(ref.path, `Standard actions can't refer to case data ("${ref.id}")`);
+      }
+    }
+  });
+  return errors.length ? { errors } : { actions: r.data.actions, errors };
+}
+
+/** Minutes for an action's time spec: literal, or a key into a world-rules section. */
+export function resolveTimeSpec(spec: TimeSpec, section: Readonly<Record<string, number>>): number | undefined {
+  return typeof spec === "number" ? spec : section[spec.rule];
+}
+
+/**
  * Parses and validates a case package. Pure: takes already-read JSON, does no I/O.
  * All errors are collected and returned together.
  */
@@ -135,6 +179,7 @@ export function buildCase(
   raw: RawCaseFiles,
   worldRules: WorldRules,
   campaignInput: unknown = emptyCampaignContext(),
+  standardActions: readonly ActionDef[] = [],
 ): LoadResult {
   const errors: LoadError[] = [];
 
@@ -192,7 +237,7 @@ export function buildCase(
 
   if (!manifestResult.success || !campaignResult.success) return { ok: false, errors };
 
-  const parsed: ParsedCase = { manifest: manifestResult.data, collections, campaign: campaignResult.data };
+  const parsed: ParsedCase = { manifest: manifestResult.data, collections, campaign: campaignResult.data, standardActions };
   errors.push(...checkIntegrity(parsed));
 
   const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides);
@@ -202,10 +247,38 @@ export function buildCase(
     for (const { value: g, file, path } of collections.generators) {
       generatorDef(g.type).checkRules(g, effectiveRules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
     }
+    errors.push(...checkRuleKeys(parsed, effectiveRules));
   }
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, case: assemble(parsed, effectiveRules, skipped) };
+}
+
+/** World-rules keys that actions and sources name must exist in the effective rules; resolver keys must be registered. */
+function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
+  const errors: LoadError[] = [];
+  const actions: Located<ActionDef>[] = [
+    ...parsed.collections.actions,
+    ...parsed.standardActions.map((a, i) => ({ value: a, file: "rules/actions.json", path: ["actions", i] })),
+  ];
+  for (const { value: a, file, path } of actions) {
+    if (typeof a.timeCost !== "number" && rules.actionTimes[a.timeCost.rule] === undefined) {
+      errors.push({ file, path: formatPath([...path, "timeCost", "rule"]), message: `World rules have no actionTimes.${a.timeCost.rule}` });
+    }
+    if (a.processingTime !== undefined && typeof a.processingTime !== "number" && rules.requestTimes[a.processingTime.rule] === undefined) {
+      errors.push({ file, path: formatPath([...path, "processingTime", "rule"]), message: `World rules have no requestTimes.${a.processingTime.rule}` });
+    }
+    if (!isResolverKey(a.resolve)) errors.push({ file, path: formatPath([...path, "resolve"]), message: `No resolver "${a.resolve}" is registered` });
+  }
+  for (const { value: e, file, path } of parsed.collections.entities) {
+    const key = e.attrs["retention"];
+    if (key === undefined) continue;
+    if (typeof key !== "string") errors.push({ file, path: formatPath([...path, "attrs", "retention"]), message: "retention names a world-rules retention key (a string)" });
+    else if (rules.retention[key] === undefined) {
+      errors.push({ file, path: formatPath([...path, "attrs", "retention"]), message: `World rules (after overrides) have no retention.${key}` });
+    }
+  }
+  return errors;
 }
 
 function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[]): LoadedCase {
@@ -247,6 +320,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
   for (const l of c.knowledge) {
     l.value.entries.forEach((k, i) => origins.set(knowledgeKey(l.value.character, k.factId), at(l.file, [...l.path, "entries", i])));
   }
+  parsed.standardActions.forEach((a, i) => origins.set(a.id, at("rules/actions.json", ["actions", i])));
   parsed.manifest.counters.forEach((ctr, i) => origins.set(ctr.id, at("manifest.json", ["counters", i])));
   parsed.manifest.outcomes.forEach((o, i) => origins.set(o.id, at("manifest.json", ["outcomes", i])));
 
@@ -260,7 +334,10 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     events,
     behaviorRules: c.rules.map((l) => l.value),
     schedule: c.schedule.map((l) => l.value),
-    actions: new Map(c.actions.map((l) => [l.value.id, l.value])),
+    actions: new Map([
+      ...parsed.standardActions.filter((a) => parsed.manifest.subsystems.includes(a.subsystem)).map((a) => [a.id, a] as const),
+      ...c.actions.map((l) => [l.value.id, l.value] as const),
+    ]),
     outcomes,
     travel: c.travel.map((l) => l.value),
     generators: c.generators.map((l) => l.value).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),

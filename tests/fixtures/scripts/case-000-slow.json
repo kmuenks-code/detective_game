@@ -1,0 +1,8 @@
+{
+  "description": "Slow run: interview the employee twice, then let the clock run out.",
+  "commands": [
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.employee" },
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.employee" },
+    { "type": "wait", "minutes": 3000 }
+  ]
+}

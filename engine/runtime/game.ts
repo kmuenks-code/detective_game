@@ -1,0 +1,196 @@
+import type { BakedCase } from "../bake/bake";
+import type { AuthorizationKind } from "../model/legal";
+import type { EntityId, LocId } from "../model/ids";
+import { CampaignContext, CaseSave, emptyCampaignContext, type PlayerState } from "../model/state";
+import type { GameTime } from "../model/time";
+import { Rng } from "../rng/rng";
+import { stateHash } from "../util/hash";
+import { jsonClone } from "../util/clone";
+import { Command, type ActCommand } from "./commands";
+import { resolverTable, type Resolver } from "./resolvers";
+import { Sim, type ActionResult, type GameState } from "./sim";
+
+/**
+ * The game API: pure functions from (runtime, state, command) to a new state. The state passed in
+ * is never mutated. Everything a run needs to continue is in GameState (see `toSave`); the
+ * Runtime is the fixed part: the baked case and the resolvers.
+ */
+
+export type { ActionResult, GameState } from "./sim";
+export { RuntimeError } from "./sim";
+
+/** The fixed part of a game: the baked case and the resolvers its actions use. */
+export interface Runtime {
+  readonly baked: BakedCase;
+  readonly resolvers: Readonly<Record<string, Resolver>>;
+}
+
+/** `extraResolvers` add to or replace built-ins by key (tests use this to stand in for later subsystems). */
+export function makeRuntime(baked: BakedCase, extraResolvers: Readonly<Record<string, Resolver>> = {}): Runtime {
+  return { baked, resolvers: resolverTable(extraResolvers) };
+}
+
+export interface GameOptions {
+  /** Seed for in-game randomness. Defaults to the case's bake seed. */
+  seed?: string;
+  campaign?: unknown;
+}
+
+/** An action the player can take now, as the UI shows it. Contains no hidden data. */
+export interface ActionOffer {
+  id: string;
+  label: string;
+  subsystem: string;
+  /** Player time, not counting travel. */
+  timeCost: number;
+  /** For records requests: how long results take to arrive. */
+  processingTime?: number;
+  onSite: boolean;
+  needsWindow: boolean;
+  authorization?: AuthorizationKind[];
+  /** Known entities it can be aimed at (absent for untargeted actions). Travel is shown only for places. */
+  targets?: { id: EntityId; travelMinutes?: number }[];
+}
+
+export type StepResult =
+  | { ok: true; state: GameState; result?: ActionResult }
+  | { ok: false; state: GameState; errors: string[] };
+
+function sim(rt: Runtime, state: GameState): Sim {
+  return new Sim(rt.baked, jsonClone(state), rt.resolvers);
+}
+
+/** Opens the case at T0: initial counters and locations, the briefing's entities, then the T0 instant. */
+export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
+  const b = rt.baked;
+  const campaign = CampaignContext.parse(opts.campaign ?? emptyCampaignContext());
+  const seed = opts.seed ?? b.bake.seed;
+  const entityLocations: Record<string, LocId> = {};
+  for (const e of b.entities.values()) if (e.initialLocation) entityLocations[e.id] = e.initialLocation;
+
+  const start = b.manifest.startLocation;
+  const known = new Set<string>(b.manifest.knownAtStart);
+  if (start) known.add(start);
+
+  const player: PlayerState = {
+    clock: 0,
+    evidence: {},
+    knownEntities: [...known].sort() as EntityId[],
+    knownLocations: {},
+    ...(start ? { location: start } : {}),
+    visited: start ? [start] : [],
+    pendingRequests: [],
+    inbox: [],
+    log: [],
+  };
+  const state: GameState = {
+    caseId: b.manifest.id,
+    seed,
+    rng: new Rng(seed).getState(),
+    campaign,
+    world: {
+      counters: Object.fromEntries(b.manifest.counters.map((c) => [c.id, c.initial])),
+      firedRules: [],
+      ruleState: {},
+      pendingEffects: [],
+      scheduleDone: {},
+      appendedEvents: [],
+      entityLocations,
+      scheduleShifts: {},
+      evidenceProvenance: {},
+    },
+    player,
+  };
+  const s = new Sim(b, state, rt.resolvers);
+  s.processInstant();
+  return s.s;
+}
+
+/** Performs one player command. On a player error the state comes back unchanged with the reasons. */
+export function step(rt: Runtime, state: GameState, command: Command): StepResult {
+  const parsed = Command.safeParse(command);
+  if (!parsed.success) return { ok: false, state, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+  const cmd = parsed.data;
+  if (state.player.ended) return { ok: false, state, errors: ["The case is over"] };
+
+  const s = sim(rt, state);
+  if (cmd.type === "act") {
+    const errors = s.check(cmd);
+    if (errors.length) return { ok: false, state, errors };
+    s.perform(cmd);
+    return { ok: true, state: s.s, ...(s.lastResult ? { result: s.lastResult } : {}) };
+  }
+  if ("minutes" in cmd) {
+    s.advance(s.now + cmd.minutes);
+    return { ok: true, state: s.s };
+  }
+  const next = Math.min(...s.s.player.pendingRequests.map((r) => r.readyAt));
+  if (!Number.isFinite(next)) return { ok: false, state, errors: ["Nothing is on its way to the inbox"] };
+  s.advance(next);
+  return { ok: true, state: s.s };
+}
+
+/** Shorthand for an act command. */
+export function act(rt: Runtime, state: GameState, cmd: Omit<ActCommand, "type" | "citations"> & { citations?: ActCommand["citations"] }): StepResult {
+  return step(rt, state, { type: "act", citations: [], ...cmd });
+}
+
+/** Actions the player can take now, with their targets and costs. */
+export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
+  if (state.player.ended) return [];
+  const b = rt.baked;
+  const s = sim(rt, state);
+  const offers: ActionOffer[] = [];
+  const actions = [...b.actions.values()].sort((x, y) => (x.id < y.id ? -1 : 1));
+  for (const a of actions) {
+    if (!s.allHold(a.prerequisites) || !s.allHold(a.availability)) continue;
+    const offer: ActionOffer = {
+      id: a.id,
+      label: a.label,
+      subsystem: a.subsystem,
+      timeCost: s.timeOf(a.timeCost, b.worldRules.actionTimes),
+      onSite: a.onSite,
+      needsWindow: a.params.window,
+      ...(a.processingTime !== undefined ? { processingTime: s.timeOf(a.processingTime, b.worldRules.requestTimes) } : {}),
+      ...(a.authorization ? { authorization: [...a.authorization.kinds] } : {}),
+    };
+    if (a.target) {
+      const targets: { id: EntityId; travelMinutes?: number }[] = [];
+      for (const id of state.player.knownEntities) {
+        const e = b.entities.get(id);
+        if (!e || !s.targetMatches(a, e)) continue;
+        if (!a.onSite) targets.push({ id });
+        else {
+          const site = s.siteFor(e);
+          if (!site) continue;
+          targets.push(e.kind === "location" ? { id, travelMinutes: state.player.location === site ? 0 : s.travelFromPlayer(site) } : { id });
+        }
+      }
+      if (targets.length === 0) continue;
+      offer.targets = targets;
+    }
+    offers.push(offer);
+  }
+  return offers;
+}
+
+/** Same seed + same commands = same hash (DESIGN §10, determinism). Covers world and player state. */
+export function gameHash(state: GameState): string {
+  return stateHash(state);
+}
+
+export function toSave(state: GameState): CaseSave {
+  return CaseSave.parse({ schemaVersion: 1, ...jsonClone(state) });
+}
+
+/** Restores a saved game. The baked case must be the one the save was made with. */
+export function fromSave(rt: Runtime, save: unknown): GameState {
+  const s = CaseSave.parse(save);
+  if (s.caseId !== rt.baked.manifest.id) throw new Error(`This save is for ${s.caseId}, not ${rt.baked.manifest.id}`);
+  return { caseId: s.caseId, seed: s.seed, rng: s.rng, campaign: s.campaign, world: s.world, player: s.player };
+}
+
+/** Current game time. */
+export function clockOf(state: GameState): GameTime {
+  return state.player.clock;
+}

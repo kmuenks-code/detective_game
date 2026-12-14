@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaseNamespace, CtrId, FlagId, SubsystemId } from "./ids";
+import { CaseNamespace, CtrId, EntityId, FlagId, LocId, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
 import { Duration } from "./time";
 import { NoiseSettings } from "./world-rules";
@@ -46,6 +46,10 @@ export const CaseManifest = z.strictObject({
    */
   seed: z.string().min(1).optional(),
   subsystems: z.array(SubsystemId).min(1),
+  /** Where the player is at T0 (e.g. the station). Without it, the first trip takes world rules travel.defaultMinutes. */
+  startLocation: LocId.optional(),
+  /** Entities the player knows from the briefing: the only targets available at T0. */
+  knownAtStart: z.array(EntityId).default([]),
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),
   outcomes: z.array(OutcomeDef).min(1),

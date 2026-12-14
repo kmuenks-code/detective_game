@@ -10,7 +10,7 @@ import { CounterDef, CaseManifest } from "../engine/model/manifest";
 import { CaseSave, emptyCampaignContext } from "../engine/model/state";
 import { RuleOverride } from "../engine/model/world-rules";
 import { Rng } from "../engine/rng/rng";
-import { fileData, toyRaw } from "./helpers";
+import { fileData, loadStandardActions, toyRaw } from "./helpers";
 
 const ok = (schema: { safeParse: (x: unknown) => { success: boolean; error?: unknown } }, x: unknown) => {
   const r = schema.safeParse(x);
@@ -25,7 +25,7 @@ describe("schemas accept the toy case and reject malformed data", () => {
   const characters = fileData(raw, "world/characters.json").characters;
   const events = fileData(raw, "truth/events.json").events;
   const rules = fileData(raw, "behaviors/rules.json").rules;
-  const actions = fileData(raw, "actions/actions.json").actions;
+  const actions = loadStandardActions();
   const manifest = fileData(raw, "manifest.json");
 
   it("Entity", () => {
@@ -131,6 +131,9 @@ describe("CaseSave", () => {
       world: {
         counters: { "case-000:ctr.alert": 1 },
         firedRules: [{ id: "case-000:rule.employee_alarmed_by_interview", at: 45 }],
+        ruleState: { "case-000:rule.employee_alarmed_by_interview": { count: 1, armed: false } },
+        pendingEffects: [],
+        scheduleDone: {},
         appendedEvents: [],
         entityLocations: { "case-000:veh.van": "case-000:loc.river_lot" },
         scheduleShifts: {},
@@ -140,9 +143,11 @@ describe("CaseSave", () => {
         clock: 45,
         evidence: {},
         knownEntities: ["case-000:veh.van"],
+        knownLocations: {},
         visited: [],
         pendingRequests: [],
-        log: [{ seq: 0, actionId: "case-000:act.interview", target: "case-000:char.employee", at: 15 }],
+        inbox: [],
+        log: [{ seq: 0, actionId: "campaign:act.interview", target: "case-000:char.employee", startedAt: 15, at: 45, result: "ok" }],
       },
       campaign: emptyCampaignContext(),
     };

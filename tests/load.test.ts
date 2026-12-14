@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { checkCase } from "../compiler/check-case";
-import { buildCase, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
+import { buildCase, parseStandardActions, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
 import type { LoadError } from "../engine/load/errors";
 import { stateHash } from "../engine/util/hash";
-import { fileData, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
+import { fileData, loadStandardActions, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
 
 const rules = loadWorldRules();
+const standard = loadStandardActions();
 
 function load(raw: RawCaseFiles, campaign?: unknown): LoadedCase {
-  const r = buildCase(raw, rules, campaign);
+  const r = buildCase(raw, rules, campaign, standard);
   if (!r.ok) throw new Error(r.errors.map((e) => `${e.file}: ${e.path}: ${e.message}`).join("\n"));
   return r.case;
 }
@@ -16,7 +17,7 @@ function load(raw: RawCaseFiles, campaign?: unknown): LoadedCase {
 function errorsOf(mutate: (raw: RawCaseFiles) => void, campaign?: unknown): LoadError[] {
   const raw = toyRaw();
   mutate(raw);
-  const r = buildCase(raw, rules, campaign);
+  const r = buildCase(raw, rules, campaign, standard);
   expect(r.ok, "expected the mutated case to fail").toBe(false);
   return r.ok ? [] : r.errors;
 }
@@ -45,12 +46,12 @@ describe("case-000 loads", () => {
   it("indexes everything", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
-    expect(c.entities.size).toBe(13); // 10 entities + 3 characters
+    expect(c.entities.size).toBe(14); // 11 entities + 3 characters
     expect(c.facts.size).toBe(6);
     expect(c.events).toHaveLength(8);
-    expect(c.behaviorRules).toHaveLength(5);
+    expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(4);
+    expect(c.actions.size).toBe(4); // the standard actions of its four subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -73,7 +74,7 @@ describe("case-000 loads", () => {
   });
 
   it("fills schema defaults", () => {
-    const interview = c.actions.get("case-000:act.interview")!;
+    const interview = c.actions.get("campaign:act.interview")!;
     expect(interview.prerequisites).toEqual([]);
     expect(interview.effects).toEqual([]);
     expect(c.behaviorRules[0]!.once).toBe(true);
@@ -110,14 +111,14 @@ describe("integrity errors name the file and path", () => {
       const ents = fileData(raw, ENTITIES).entities;
       ents.push({ ...ents[0] });
     });
-    expectError(errors, ENTITIES, "entities[10].id", /Duplicate id "case-000:loc.bakery"/);
+    expectError(errors, ENTITIES, "entities[11].id", /Duplicate id "case-000:loc.bakery"/);
   });
 
   it("ids defined with another namespace", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-001:loc.elsewhere", kind: "location" });
     });
-    expectError(errors, ENTITIES, "entities[10].id", /must use its namespace/);
+    expectError(errors, ENTITIES, "entities[11].id", /must use its namespace/);
   });
 
   it("references into another case", () => {
@@ -175,9 +176,9 @@ describe("integrity errors name the file and path", () => {
 
   it("subsystems must be listed in the manifest", () => {
     const errors = errorsOf((raw) => {
-      fileData(raw, "manifest.json").subsystems = ["interviews", "media", "field"];
+      fileData(raw, "manifest.json").subsystems = ["interviews", "field"];
     });
-    expectError(errors, "actions/actions.json", "actions[2].subsystem", /"cctv" is not listed/);
+    expectError(errors, RULES, "rules[4].trigger.actionTaken.id", /"campaign:act.media_appeal" belongs to subsystem "media", which is not listed/);
     expectError(errors, "world/characters.json", "characters[0].consentAuthority[0].subsystem", /"cctv" is not listed/);
   });
 
@@ -260,5 +261,110 @@ describe("case:check", () => {
     const report = checkCase(TOY_CASE_DIR, "rules/does-not-exist.json");
     expect(report.ok).toBe(false);
     expect(report.errors[0]!.message).toMatch(/Can't read file/);
+  });
+});
+
+describe("standard actions and milestone 3 load checks", () => {
+  const RULES = "behaviors/rules.json";
+  const ENTITIES = "world/entities.json";
+
+  it("standard actions are offered only for the case's subsystems", () => {
+    const raw = toyRaw();
+    fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media"];
+    expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.request_footage"]);
+  });
+
+  it("references to unknown standard actions are errors", () => {
+    const errors = errorsOf((raw) => {
+      fileData(raw, RULES).rules[0].trigger.actionTaken.id = "campaign:act.seance";
+    });
+    expectError(errors, RULES, "rules[0].trigger.actionTaken.id", /Unknown standard action "campaign:act.seance"/);
+  });
+
+  it("a case can't redefine a standard action", () => {
+    const errors = errorsOf((raw) => {
+      raw.files = [
+        ...raw.files,
+        { path: "actions/mine.json", data: { actions: [{ id: "case-000:act.interview", label: "Chat", subsystem: "interviews", timeCost: 5, resolve: "interview" }] } },
+      ];
+    });
+    expectError(errors, "actions/mine.json", "actions[0].id", /redefines the standard action "campaign:act.interview"/);
+  });
+
+  it("world-rules keys and resolver keys must exist", () => {
+    const errors = errorsOf((raw) => {
+      raw.files = [
+        ...raw.files,
+        {
+          path: "actions/mine.json",
+          data: { actions: [{ id: "case-000:act.dig", label: "Dig", subsystem: "field", timeCost: { rule: "digging" }, processingTime: { rule: "lab" }, resolve: "shovel" }] },
+        },
+      ];
+    });
+    expectError(errors, "actions/mine.json", "actions[0].timeCost.rule", /no actionTimes.digging/);
+    expectError(errors, "actions/mine.json", "actions[0].processingTime.rule", /no requestTimes.lab/);
+    expectError(errors, "actions/mine.json", "actions[0].resolve", /No resolver "shovel"/);
+  });
+
+  it("a source's retention key must exist in the effective world rules", () => {
+    const errors = errorsOf((raw) => {
+      fileData(raw, ENTITIES).entities.find((e: { id: string }) => e.id === "case-000:src.bakery_camera").attrs.retention = "vhs";
+    });
+    expectError(errors, ENTITIES, "entities[7].attrs.retention", /no retention.vhs/);
+  });
+
+  it("relocations need a movable entity and a logged entity_relocated event", () => {
+    const errors = errorsOf((raw) => {
+      const sched = fileData(raw, "behaviors/schedule.json").schedule[0];
+      sched.effects = [sched.effects[1]]; // drop the logged event, keep the move
+      fileData(raw, RULES).rules[2].effects[1].entity = "case-000:org.bakery";
+    });
+    expectError(errors, "behaviors/schedule.json", "schedule[0].effects[0]", /Log the move/);
+    expectError(errors, RULES, "rules[2].effects[1].entity", /has no initialLocation/);
+  });
+
+  it("authored ids can't collide with a repeatable rule's generated ids", () => {
+    const errors = errorsOf((raw) => {
+      fileData(raw, "truth/events.json").events[7].id = "case-000:evt.employee_calls_owner.n2";
+    });
+    expectError(errors, RULES, "rules[6].effects[0].events[0].id", /collides with the ids this repeatable rule generates/);
+  });
+
+  it("manifest startLocation and knownAtStart must resolve", () => {
+    const errors = errorsOf((raw) => {
+      fileData(raw, "manifest.json").startLocation = "case-000:loc.moon";
+      fileData(raw, "manifest.json").knownAtStart.push("case-000:char.ghost");
+    });
+    expectError(errors, "manifest.json", "startLocation", /Unknown entity "case-000:loc.moon"/);
+    expectError(errors, "manifest.json", "knownAtStart[8]", /Unknown entity "case-000:char.ghost"/);
+  });
+});
+
+describe("parseStandardActions", () => {
+  const parse = (actions: unknown[]) => parseStandardActions({ path: "rules/actions.json", data: { schemaVersion: 1, actions } });
+  const base = { id: "campaign:act.wave", label: "Wave", subsystem: "field", timeCost: { rule: "visit" }, resolve: "interview" };
+
+  it("accepts the campaign's actions file", () => {
+    expect(loadStandardActions().map((a) => a.id)).toEqual([
+      "campaign:act.visit",
+      "campaign:act.interview",
+      "campaign:act.request_footage",
+      "campaign:act.media_appeal",
+    ]);
+  });
+
+  it("requires campaign ids, world-rules times, no counters and no case references", () => {
+    const { errors } = parse([
+      { ...base, id: "case-000:act.wave", timeCost: 5, processingTime: 10, effects: [{ counter: "case-000:ctr.alert", delta: 1 }] },
+      { ...base, prerequisites: [{ knowsEntity: "case-000:char.owner" }] },
+      base,
+    ]);
+    const at = (path: string, re: RegExp) => expectError(errors, "rules/actions.json", path, re);
+    at("actions[0].id", /campaign namespace/);
+    at("actions[0].timeCost", /take their time from world rules/);
+    at("actions[0].processingTime", /take their time from world rules/);
+    at("actions[0].effects", /can't change counters/);
+    at("actions[1].prerequisites[0].knowsEntity", /can't refer to case data/);
+    at("actions[2].id", /Duplicate id "campaign:act.wave"/);
   });
 });

@@ -6,6 +6,7 @@ import { eventTypeDef } from "../model/event-types";
 import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
 import { travelPairKey } from "../model/travel";
 import { generatorDef } from "../generators/registry";
+import { isRepeatInstanceOf } from "../model/repeat-ids";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
 
@@ -22,9 +23,14 @@ const MANIFEST = "manifest.json";
  *  - authored ids don't use the reserved `gen.` slug prefix
  *  - registered event types have valid payloads (see model/event-types.ts)
  *  - travel entries name locations, once per pair; generator configs reference real data
+ *  - standard actions (`campaign:act.*`) exist and belong to a listed subsystem; cases don't redefine them
+ *  - relocations move entities that have a location, and log an `entity_relocated` event
+ *  - authored ids don't collide with the ids repeatable rules generate (`<template>.n<k>`)
  */
 export function checkIntegrity(parsed: ParsedCase): LoadError[] {
-  const { manifest, collections: c, campaign } = parsed;
+  const { manifest, collections: c, campaign, standardActions } = parsed;
+  const standard = new Map(standardActions.map((a) => [a.id as string, a]));
+  const standardSlugs = new Map(standardActions.map((a) => [parseId(a.id)?.slug, a.id as string]));
   const ns = manifest.id;
   const errors: LoadError[] = [];
   const err = (file: string, path: DataPath, message: string) => errors.push({ file, path: formatPath(path), message });
@@ -67,6 +73,10 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   c.entities.forEach((l) => entityKinds.set(l.value.id, l.value.kind));
   c.characters.forEach((l) => entityKinds.set(l.value.id, "character"));
   const facts = new Map(c.facts.map((l) => [l.value.id as string, l.value]));
+  const hasLocation = new Set<string>([
+    ...c.entities.filter((l) => l.value.initialLocation).map((l) => l.value.id as string),
+    ...c.characters.filter((l) => l.value.initialLocation).map((l) => l.value.id as string),
+  ]);
   const subsystems = new Set<string>(manifest.subsystems);
   const imports = new Set<string>(manifest.campaign.imports);
 
@@ -94,6 +104,10 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
         err(file, path, `"${id}" belongs to another case. Cases may reference only their own ids and campaign ids.`);
       } else if (p.kind === "flag") {
         if (!imports.has(id)) err(file, path, `Campaign flag "${id}" is not declared in manifest campaign.imports`);
+      } else if (p.kind === "act") {
+        const a = standard.get(id);
+        if (!a) err(file, path, `Unknown standard action "${id}" (standard actions are defined in rules/actions.json)`);
+        else if (!subsystems.has(a.subsystem)) err(file, path, `"${id}" belongs to subsystem "${a.subsystem}", which is not listed in manifest.json subsystems`);
       } else {
         err(file, path, `"${id}" refers to campaign data, which isn't loaded yet (campaign layer: milestone 13)`);
       }
@@ -165,9 +179,20 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
       switch (e.type) {
         case "adjustCounter":
           return ref(e.counter, file, [...p, "counter"]);
-        case "relocateEntity":
+        case "relocateEntity": {
           ref(e.entity, file, [...p, "entity"]);
-          return ref(e.to, file, [...p, "to"]);
+          ref(e.to, file, [...p, "to"]);
+          if (entityKinds.has(e.entity) && !hasLocation.has(e.entity)) {
+            err(file, [...p, "entity"], `"${e.entity}" has no initialLocation, so it can't be relocated (give it one in world/)`);
+          }
+          const logged = list.some(
+            (x) => x.type === "appendEvents" && x.events.some((t) => t.type === "entity_relocated" && t.payload["entity"] === e.entity && t.location === e.to),
+          );
+          if (!logged) {
+            err(file, [...p], `Log the move: add an appendEvents effect with an "entity_relocated" event for "${e.entity}" (location "${e.to}") to this effect list`);
+          }
+          return;
+        }
         case "shiftScheduled":
           return ref(e.target, file, [...p, "target"]);
         case "appendEvents":
@@ -249,11 +274,28 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   }
 
   for (const { value: a, file, path } of c.actions) {
+    const shadowed = standardSlugs.get(parseId(a.id)?.slug);
+    if (shadowed) {
+      err(file, [...path, "id"], `"${a.id}" redefines the standard action "${shadowed}". Use it directly; change its cost only through overrides/ with an in-world reason.`);
+    }
     subsystem(a.subsystem, file, [...path, "subsystem"]);
     conds(a.prerequisites, file, [...path, "prerequisites"]);
     conds(a.availability, file, [...path, "availability"]);
     conds(a.authorization?.justification, file, [...path, "authorization", "justification"]);
     a.effects.forEach((e, i) => ref(e.counter, file, [...path, "effects", i, "counter"]));
+  }
+
+  // Repeatable rules append `<template id>.n<k>`: no authored id may look like one of those.
+  for (const { value: r, file, path } of c.rules) {
+    if (r.once) continue;
+    r.effects.forEach((e, i) => {
+      if (e.type !== "appendEvents") return;
+      e.events.forEach((t, j) => {
+        for (const id of defined.keys()) {
+          if (isRepeatInstanceOf(id, t.id)) err(file, [...path, "effects", i, "events", j, "id"], `"${id}" collides with the ids this repeatable rule generates ("${t.id}.n1", "${t.id}.n2", ...)`);
+        }
+      });
+    });
   }
 
   const priorities = new Map<number, string>();
@@ -263,6 +305,9 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     if (prev) err(MANIFEST, ["outcomes", i, "priority"], `Priority ${o.priority} is already used by "${prev}"; priorities must be unique`);
     else priorities.set(o.priority, o.id);
   });
+
+  if (manifest.startLocation) ref(manifest.startLocation, MANIFEST, ["startLocation"], "loc");
+  manifest.knownAtStart.forEach((id, i) => ref(id, MANIFEST, ["knownAtStart", i]));
 
   const flagNs = (id: string, file: string, path: DataPath) => {
     if (parseId(id)?.namespace !== "campaign") err(file, path, `Campaign flags must use the "campaign" namespace`);

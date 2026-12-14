@@ -7,6 +7,17 @@
   "t0Calendar": "2026-03-10T07:00",
   "seed": "case-000",
   "subsystems": ["interviews", "cctv", "media", "field"],
+  "startLocation": "case-000:loc.station",
+  "knownAtStart": [
+    "case-000:loc.bakery",
+    "case-000:loc.main_street",
+    "case-000:loc.river_lot",
+    "case-000:loc.impound_lot",
+    "case-000:org.bakery",
+    "case-000:char.owner",
+    "case-000:char.employee",
+    "case-000:veh.van"
+  ],
   "counters": [
     {
       "id": "case-000:ctr.alert",

@@ -6,7 +6,7 @@ import { checkCase } from "../compiler/check-case";
 import { validateBaked, type Finding } from "../compiler/validate";
 import { buildCase, knowledgeKey, type RawCaseFiles } from "../engine/load/case-package";
 import type { LoadError } from "../engine/load/errors";
-import { bakeRaw, fileData, formatErrors, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
+import { bakeRaw, fileData, formatErrors, loadStandardActions, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
 
 const EVENTS = "truth/events.json";
 const CHARS = "world/characters.json";
@@ -28,7 +28,7 @@ function findingsOf(mutate: (raw: RawCaseFiles) => void): Finding[] {
 function loadErrorsOf(mutate: (raw: RawCaseFiles) => void): LoadError[] {
   const raw = toyRaw();
   mutate(raw);
-  const r = buildCase(raw, loadWorldRules());
+  const r = buildCase(raw, loadWorldRules(), undefined, loadStandardActions());
   expect(r.ok, "expected the mutated case to fail to load").toBe(false);
   return r.ok ? [] : r.errors;
 }
@@ -183,7 +183,7 @@ describe("generated data", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[10].attrs.plate", /Plate "TOY-001" is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[11].attrs.plate", /Plate "TOY-001" is already used by case-000:veh\.van/);
   });
 });
 
@@ -229,9 +229,9 @@ describe("load-time checks added in milestone 2", () => {
       t.push({ between: ["case-000:loc.bakery", "case-000:loc.nowhere"], minutes: 3 });
       t.push({ between: ["case-000:loc.bakery", "case-000:loc.bakery"], minutes: 3 });
     });
-    expectAt(errors, TRAVEL, "travel[7].between", /already given \(world\/travel\.json: travel\[0\]\)/);
-    expectAt(errors, TRAVEL, "travel[8].between[1]", /Unknown entity "case-000:loc\.nowhere"/);
-    expectAt(errors, TRAVEL, "travel[9].between", /two different locations/);
+    expectAt(errors, TRAVEL, "travel[9].between", /already given \(world\/travel\.json: travel\[0\]\)/);
+    expectAt(errors, TRAVEL, "travel[10].between[1]", /Unknown entity "case-000:loc\.nowhere"/);
+    expectAt(errors, TRAVEL, "travel[11].between", /two different locations/);
   });
 
   it("generator configs: references, subsystems, profiles", () => {

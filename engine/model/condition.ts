@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ActId, CtrId, EntityId, EvId, EvtId, FactId, FlagId, LocId, RuleId, SubsystemId } from "./ids";
-import { GameTime } from "./time";
+import { Duration, GameTime } from "./time";
 import { LegalBasis } from "./legal";
 
 /**
@@ -14,10 +14,21 @@ import { LegalBasis } from "./legal";
 
 // ---------- Operand schemas ----------
 
-/** A time window over history: `before` is exclusive, `after` is inclusive. */
+/**
+ * A time window over history: `before` is exclusive, `after` is inclusive. `withinLast: n` is
+ * relative to now: it happened in [now − n, now]. `withinLast: 0` is true only at the instant it
+ * happens, which is how a repeatable rule reacts to every occurrence (see CASE_AUTHORING §7.6).
+ */
 const windowShape = {
   before: GameTime.optional(),
   after: GameTime.optional(),
+  withinLast: Duration.optional(),
+};
+
+const noMixedWindow = {
+  check: (w: { before?: number | undefined; after?: number | undefined; withinLast?: number | undefined }) =>
+    w.withinLast === undefined || (w.before === undefined && w.after === undefined),
+  message: { message: "withinLast is relative to now: don't combine it with before/after", path: ["withinLast"] },
 };
 
 /** Matches held evidence by what it shows, since evidence ids are only created when records are pulled. */
@@ -33,10 +44,10 @@ export const EvidenceMatch = z
   });
 export type EvidenceMatch = z.infer<typeof EvidenceMatch>;
 
-export const EventWindow = z.strictObject({ id: EvtId, ...windowShape });
+export const EventWindow = z.strictObject({ id: EvtId, ...windowShape }).refine(noMixedWindow.check, noMixedWindow.message);
 export type EventWindow = z.infer<typeof EventWindow>;
 
-export const RuleWindow = z.strictObject({ id: RuleId, ...windowShape });
+export const RuleWindow = z.strictObject({ id: RuleId, ...windowShape }).refine(noMixedWindow.check, noMixedWindow.message);
 export type RuleWindow = z.infer<typeof RuleWindow>;
 
 export const ActionMatch = z.strictObject({
@@ -46,7 +57,7 @@ export const ActionMatch = z.strictObject({
   ...windowShape,
   /** How many matching log entries are required. Default 1. */
   minCount: z.number().int().min(1).optional(),
-});
+}).refine(noMixedWindow.check, noMixedWindow.message);
 export type ActionMatch = z.infer<typeof ActionMatch>;
 
 const CounterTest = z.tuple([CtrId, z.number().int()]);
