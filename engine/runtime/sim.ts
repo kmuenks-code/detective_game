@@ -10,7 +10,7 @@ import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { ActId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
 import type { AuthorizationKind } from "../model/legal";
-import { isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
+import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
 import type { CampaignContext, PlayerState, TimeWindow, WorldRuntime } from "../model/state";
 import type { GameTime } from "../model/time";
 import { makeTravelTime, type TravelTime } from "../model/travel";
@@ -140,6 +140,7 @@ export class Sim {
     const appended = this.appendedById.get(id);
     if (appended) out.push(appended.t);
     out.push(...(this.instanceTimes.get(id) ?? []));
+    out.push(...(this.a.seriesTimes.get(id) ?? []));
     return out;
   }
 
@@ -155,7 +156,7 @@ export class Sim {
       if (m.category !== undefined && entry.item.category !== m.category) continue;
       if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(entry.item.legalBasis ?? "none")) continue;
       const ev = m.derivedFromEvent;
-      if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isRepeatInstanceOf(d, ev))) continue;
+      if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) continue;
       const fact = m.establishesFact;
       if (fact !== undefined && !hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact))) continue;
       return true;

@@ -1,0 +1,11 @@
+{
+  "events": [
+    { "id": "case-001:evt.voss_license_inactive", "t": "D-1095 09:00", "type": "license_status_change", "actors": ["case-001:char.voss"], "payload": { "status": "inactive", "reason": "retired" }, "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
+    { "id": "case-001:evt.voss_florida_purchase", "t": "D-1090 10:00", "type": "property_purchase", "actors": ["case-001:char.voss", "case-001:prop.voss_florida"], "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
+
+    { "id": "case-001:evt.cody_field_contact", "t": "D-427 23:10", "tEnd": "D-427 23:30", "type": "police_field_contact", "actors": ["case-001:char.cody", "case-001:char.travis"], "payload": { "outcome": "no arrest" }, "tags": ["conspiracy"], "facts": ["case-001:fact.coercion", "case-001:fact.wade_ring"] },
+    { "id": "case-001:evt.coercion_meeting", "t": "D-425 18:00", "tEnd": "D-425 18:40", "type": "meeting", "actors": ["case-001:char.wade", "case-001:char.ruth", "case-001:char.cody"], "location": "campaign:loc.pruitt_towing", "tags": ["conspiracy"], "facts": ["case-001:fact.coercion", "case-001:fact.wade_ring"] },
+
+    { "id": "case-001:evt.dock_cam_ticket", "t": "D-121 10:00", "type": "maintenance_ticket", "actors": ["case-001:char.gary"], "location": "campaign:loc.hollis_drug", "payload": { "item": "rear dock camera", "status": "open" }, "tags": ["background"], "facts": ["case-001:fact.dock_camera_broken"] }
+  ]
+}

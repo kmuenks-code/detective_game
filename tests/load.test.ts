@@ -133,7 +133,7 @@ describe("integrity errors name the file and path", () => {
       fileData(raw, EVENTS).events[0].actors.push("campaign:char.recurring");
       fileData(raw, RULES).rules[1].trigger = { campaignFlag: "campaign:flag.not_imported" };
     });
-    expectError(errors, EVENTS, "events[0].actors[1]", /campaign data, which isn't loaded yet/);
+    expectError(errors, EVENTS, "events[0].actors[1]", /is campaign data: name a setting in manifest.json/);
     expectError(errors, RULES, "rules[1].trigger.campaignFlag", /not declared in manifest campaign.imports/);
   });
 
@@ -222,7 +222,7 @@ describe("integrity errors name the file and path", () => {
       ];
     });
     expectError(errors, "notes.json", "", /Not part of the case package/);
-    expectError(errors, "truth/extra.json", "actions", /may hold only: events, facts/);
+    expectError(errors, "truth/extra.json", "actions", /may hold only: events, series, facts/);
   });
 
   it("deferred folders are skipped, not rejected", () => {

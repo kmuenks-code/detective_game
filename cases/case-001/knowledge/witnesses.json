@@ -1,0 +1,74 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.voss",
+      "entries": [
+        { "factId": "case-001:fact.voss_retired", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.voss_innocent", "belief": "true", "disclosure": { "default": "volunteer" } }
+      ]
+    },
+    {
+      "character": "case-001:char.gary",
+      "entries": [
+        { "factId": "case-001:fact.daniel_promoted", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.daniel_missed_shift", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.inventory_gaps", "belief": "true", "disclosure": { "default": "if_pressed" } },
+        { "factId": "case-001:fact.dock_camera_broken", "belief": "true", "disclosure": { "default": "if_asked" } },
+        {
+          "factId": "case-001:fact.gary_fudges_shrink",
+          "belief": "true",
+          "disclosure": { "default": "if_confronted", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.gary_unrelated" } }] }
+        }
+      ]
+    },
+    {
+      "character": "case-001:char.maya",
+      "entries": [
+        { "factId": "case-001:fact.daniel_wants_to_leave", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.daniel_maya_breakup", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.maya_last_call", "belief": "distorted", "distortion": { "dayOffset": 1, "says": "Thursday" }, "disclosure": { "default": "volunteer" } }
+      ]
+    },
+    {
+      "character": "case-001:char.jonah",
+      "entries": [
+        { "factId": "case-001:fact.daniel_expects_money", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.boss_is_dirty", "belief": "true", "disclosure": { "default": "if_asked" } },
+        { "factId": "case-001:fact.daniel_at_lantern", "belief": "distorted", "distortion": { "timeOffsetMinutes": 45, "says": "around 10" }, "disclosure": { "default": "volunteer" } }
+      ]
+    },
+    {
+      "character": "case-001:char.kendra",
+      "entries": [
+        { "factId": "case-001:fact.daniel_promoted", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.daniel_stayed_late", "belief": "distorted", "distortion": { "count": "three or four times" }, "disclosure": { "default": "if_pressed" } },
+        { "factId": "case-001:fact.kendra_angry_posts", "belief": "true", "disclosure": { "default": "if_pressed" } }
+      ]
+    },
+    {
+      "character": "case-001:char.lyle",
+      "entries": [{ "factId": "case-001:fact.cabin_propane_order", "belief": "true", "disclosure": { "default": "volunteer" } }]
+    },
+    {
+      "character": "case-001:char.neighbor",
+      "entries": [
+        { "factId": "case-001:fact.tow_jacket_man", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.tow_truck_on_linden", "belief": "distorted", "distortion": { "color": "red" }, "disclosure": { "default": "volunteer" } }
+      ]
+    },
+    {
+      "character": "case-001:char.depot_traveler",
+      "entries": [
+        { "factId": "case-001:fact.passenger_boarded_0540", "belief": "distorted", "distortion": { "identity": "believes the passenger was Daniel" }, "disclosure": { "default": "volunteer" } }
+      ]
+    },
+    {
+      "character": "case-001:char.driver_a",
+      "entries": [{ "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } }]
+    },
+    {
+      "character": "case-001:char.driver_b",
+      "entries": [{ "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } }]
+    }
+  ]
+}

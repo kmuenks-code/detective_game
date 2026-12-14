@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCase } from "../compiler/check-case";
-import { validateBaked, type Finding } from "../compiler/validate";
+import { validateBaked, validateCase, type Finding } from "../compiler/validate";
 import { buildCase, knowledgeKey, type RawCaseFiles } from "../engine/load/case-package";
 import type { LoadError } from "../engine/load/errors";
 import { bakeRaw, fileData, formatErrors, loadStandardActions, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
@@ -284,5 +284,26 @@ describe("case:check", () => {
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
+  });
+});
+
+describe("case:check validates the baseline run", () => {
+  it("finds problems in events the world appends by itself (a tow with no time to drive)", () => {
+    const raw = toyRaw();
+    delete fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events[0].duration;
+    expect(validateBaked(bakeRaw(raw)).filter((f) => f.check === "physical")).toEqual([]); // invisible in the bake
+    const f = validateCase(bakeRaw(raw)).filter((x) => x.check === "physical");
+    expect(f[0]).toMatchObject({ file: "behaviors/schedule.json", path: "schedule[0].effects[0].events[0]" });
+    expect(f[0]!.message).toMatch(/veh\.van can't be at case-000:loc\.impound_lot .* at least 20 min \(only 0 min between\)/);
+  });
+
+  it("counts knowledge that a scheduled change brings", () => {
+    const raw = toyRaw();
+    const events = fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events;
+    events.push({ id: "case-000:evt.owner_told_of_tow", offset: 30, type: "call", actors: ["case-000:char.owner"], tags: ["background"], facts: ["case-000:fact.van_at_river_lot"] });
+    fileData(raw, CHARS).characters[0].knowledge = [{ factId: "case-000:fact.van_at_river_lot", belief: "true", disclosure: { default: "volunteer" } }];
+    const b = bakeRaw(raw);
+    expect(validateBaked(b).some((x) => x.check === "knowledge")).toBe(true); // the bake alone has no source
+    expect(validateCase(b).filter((x) => x.check === "knowledge")).toEqual([]);
   });
 });

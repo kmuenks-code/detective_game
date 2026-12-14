@@ -1,0 +1,108 @@
+{
+  "rules": [
+    {
+      "id": "case-001:rule.threat_stage1",
+      "owner": "case-001:char.wade",
+      "description": "Stage 1, suspicious: by default at T+24, or at once when suspicion reaches 2. Wade calls Ruth three times in two hours.",
+      "trigger": {
+        "any": [
+          { "timeAfter": "D2 08:00" },
+          { "counterAtLeast": ["case-001:ctr.suspicion", 2] }
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.stage1_call_1", "duration": "3m", "type": "call", "actors": ["case-001:char.wade", "case-001:phone.wade", "case-001:char.ruth", "case-001:phone.ruth"], "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
+            { "id": "case-001:evt.stage1_call_2", "offset": "50m", "duration": "2m", "type": "call", "actors": ["case-001:char.wade", "case-001:phone.wade", "case-001:char.ruth", "case-001:phone.ruth"], "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
+            { "id": "case-001:evt.stage1_call_3", "offset": "1h 50m", "duration": "4m", "type": "call", "actors": ["case-001:char.wade", "case-001:phone.wade", "case-001:char.ruth", "case-001:phone.ruth"], "tags": ["core"], "facts": ["case-001:fact.wade_threat"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.malicious_tip",
+      "owner": "case-001:char.wade",
+      "description": "Once Stage 1 fires, a Pruitt tow driver phones the tip line with a false Columbus sighting. The 3-hour delay is chosen (3b report). The claim sits in the payload until tips are evidence (engine gap, 3b report).",
+      "trigger": { "ruleFired": "case-001:rule.threat_stage1" },
+      "delay": "3h",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.malicious_tip",
+              "duration": "4m",
+              "type": "tip_call",
+              "actors": ["case-001:char.driver_b", "case-001:phone.driver_b"],
+              "payload": { "claim": "Saw Daniel at the Columbus bus station on Monday morning", "claimFact": "case-001:fact.columbus_sighting" },
+              "tags": ["red_herring"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.tail_day2",
+      "owner": "case-001:char.travis",
+      "description": "Stage 2, accelerated: if Stage 1 fired early, Travis tails Ruth on her Day 2 run. Bible says 'before T+30'; implemented as before T+24, because the default Stage 1 at T+24 would otherwise always accelerate (3b report).",
+      "trigger": {
+        "all": [
+          { "ruleFired": { "id": "case-001:rule.threat_stage1", "before": "D2 08:00" } },
+          { "eventOccurred": { "id": "case-001:evt.supply_d2.cr14_out", "withinLast": 0 } }
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.tail_d2.cr14", "offset": "4m", "type": "vehicle_pass", "actors": ["case-001:veh.travis_truck", "case-001:char.travis"], "location": "campaign:loc.cr14_junction", "payload": { "vehicle": "case-001:veh.travis_truck" }, "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
+            { "id": "case-001:evt.tail_d2.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
+            { "id": "case-001:evt.tail_d2.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.tail_day3",
+      "owner": "case-001:char.travis",
+      "description": "Stage 2, default: Travis tails Ruth on her Day 3 run (T+57.5).",
+      "trigger": {
+        "all": [
+          { "ruleFired": "case-001:rule.threat_stage1" },
+          { "not": { "ruleFired": "case-001:rule.tail_day2" } },
+          { "eventOccurred": { "id": "case-001:evt.supply_d3.cr14_out", "withinLast": 0 } }
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.tail_d3.cr14", "offset": "4m", "type": "vehicle_pass", "actors": ["case-001:veh.travis_truck", "case-001:char.travis"], "location": "campaign:loc.cr14_junction", "payload": { "vehicle": "case-001:veh.travis_truck" }, "tags": ["core"], "facts": ["case-001:fact.wade_threat"] },
+            { "id": "case-001:evt.tail_d3.cabin_sighting", "offset": "50m", "duration": "5m", "type": "sighting", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "note": "watches from the road" }, "tags": ["core"], "facts": ["case-001:fact.location"] },
+            { "id": "case-001:evt.tail_d3.trip_back", "offset": "55m", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "campaign:loc.pruitt_towing", "payload": { "from": "case-001:loc.kessler_cabin", "mode": "car" }, "tags": ["core"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.strike",
+      "owner": "case-001:char.travis",
+      "description": "Stage 3: Travis returns to the cabin at night, about 6.5 hours after the tail (T+40 accelerated, T+64 default).",
+      "trigger": {
+        "any": [{ "ruleFired": "case-001:rule.tail_day2" }, { "ruleFired": "case-001:rule.tail_day3" }]
+      },
+      "delay": "5h 30m",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.strike_drive", "duration": "70m", "type": "trip", "actors": ["case-001:char.travis", "case-001:veh.travis_truck"], "location": "case-001:loc.kessler_cabin", "payload": { "from": "campaign:loc.pruitt_towing", "mode": "car" }, "tags": ["core"] },
+            { "id": "case-001:evt.strike", "offset": "75m", "type": "strike", "actors": ["case-001:char.travis", "case-001:char.daniel"], "location": "case-001:loc.kessler_cabin", "tags": ["core"], "facts": ["case-001:fact.wade_threat"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

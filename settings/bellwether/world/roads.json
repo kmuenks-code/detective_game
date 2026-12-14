@@ -1,0 +1,22 @@
+{
+  "travel": [
+    { "between": ["campaign:loc.main_st", "campaign:loc.hollis_drug"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_drive_thru"], "minutes": 1 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.the_lantern"], "minutes": 4 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.voss_clinic"], "minutes": 5 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.tire_shop"], "minutes": 7 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.linden_court"], "minutes": 6 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.depot_approach"], "minutes": 6 },
+    { "between": ["campaign:loc.depot_approach", "campaign:loc.bus_depot_lot"], "minutes": 1 },
+    { "between": ["campaign:loc.depot_approach", "campaign:loc.depot_side_street"], "minutes": 1 },
+    { "between": ["campaign:loc.bus_depot_lot", "campaign:loc.bus_depot"], "minutes": 1 },
+    { "between": ["campaign:loc.bus_depot_lot", "campaign:loc.depot_side_street"], "minutes": 2 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.route9"], "minutes": 5 },
+    { "between": ["campaign:loc.route9", "campaign:loc.pruitt_towing"], "minutes": 4 },
+    { "between": ["campaign:loc.route9", "campaign:loc.linden_court"], "minutes": 7 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.cr14_junction"], "minutes": 38 },
+    { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_feed"], "minutes": 8 },
+    { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_er"], "minutes": 12 },
+    { "between": ["campaign:loc.harlan_feed", "campaign:loc.harlan_er"], "minutes": 10 }
+  ]
+}

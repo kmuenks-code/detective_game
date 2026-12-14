@@ -1,0 +1,17 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.daniel",
+      "entries": [
+        { "factId": "case-001:fact.scheme", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.blackmail", "belief": "true", "disclosure": { "default": "if_asked" } },
+        { "factId": "case-001:fact.abduction", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.location", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.daniel_wants_to_leave", "belief": "true", "disclosure": { "default": "if_asked" } },
+        { "factId": "case-001:fact.daniel_maya_breakup", "belief": "true", "disclosure": { "default": "if_asked" } }
+      ]
+    }
+  ]
+}

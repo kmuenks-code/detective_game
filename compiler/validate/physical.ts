@@ -1,6 +1,6 @@
 import type { BakedCase } from "../../engine/bake/bake";
 import { isPlaceable, placementsOf, type Placement } from "../../engine/model/event-types";
-import { formatGameTime } from "../../engine/model/time";
+import { caseTimeFormatter } from "../../engine/model/calendar";
 import { makeTravelTime } from "../../engine/model/travel";
 import { parseId } from "../../engine/model/ids";
 import { findingAt, type Finding } from "./types";
@@ -37,6 +37,7 @@ export function checkPhysical(b: BakedCase): Finding[] {
   }
 
   const findings: Finding[] = [];
+  const formatGameTime = caseTimeFormatter(b.manifest);
   const where = (p: Point) => (p.initial ? `${p.location} at T0 (initialLocation)` : `${p.location} at ${formatGameTime(p.t)} (${p.eventId})`);
   const report = (p: Point, message: string) =>
     findings.push(p.initial ? findingAt(b, "physical", p.entity, message, { subpath: "initialLocation" }) : findingAt(b, "physical", p.eventId, message));

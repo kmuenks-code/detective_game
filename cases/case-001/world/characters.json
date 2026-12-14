@@ -1,0 +1,162 @@
+{
+  "characters": [
+    {
+      "id": "case-001:char.daniel",
+      "kind": "character",
+      "name": "Daniel Mercer",
+      "initialLocation": "case-001:loc.kessler_cabin",
+      "links": [{ "rel": "employed_by", "to": "campaign:org.hollis_drug" }],
+      "profile": { "age": 29, "job": "campaign:org.hollis_drug" },
+      "motivations": ["get out of Bellwether and start over", "get paid for what he found"],
+      "secrets": [{ "factId": "case-001:fact.blackmail", "relatedToCase": true, "protectiveness": 0.5 }],
+      "caseRole": "victim"
+    },
+    {
+      "id": "case-001:char.erin",
+      "kind": "character",
+      "name": "Erin Mercer",
+      "links": [{ "rel": "sibling_of", "to": "case-001:char.daniel" }],
+      "profile": { "age": 33 },
+      "motivations": ["find her brother"],
+      "caseRole": "witness",
+      "consentAuthority": [{ "subsystem": "physical", "sourceIds": ["case-001:obj.envelope"] }]
+    },
+    {
+      "id": "case-001:char.ruth",
+      "kind": "character",
+      "name": "Ruth Kessler",
+      "links": [{ "rel": "parent_of", "to": "case-001:char.cody" }, { "rel": "pharmacist_in_charge_at", "to": "campaign:org.hollis_drug" }],
+      "profile": { "age": 56, "job": "campaign:org.hollis_drug" },
+      "motivations": ["protect Cody above all", "keep Daniel alive and hidden from Wade"],
+      "secrets": [
+        { "factId": "case-001:fact.scheme", "relatedToCase": true, "protectiveness": 0.9 },
+        { "factId": "case-001:fact.abduction", "relatedToCase": true, "protectiveness": 0.95 }
+      ],
+      "caseRole": "perpetrator",
+      "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"] }]
+    },
+    {
+      "id": "case-001:char.cody",
+      "kind": "character",
+      "name": "Cody Kessler",
+      "links": [{ "rel": "employed_by", "to": "campaign:org.tire_shop" }],
+      "profile": { "age": 26, "job": "campaign:org.tire_shop" },
+      "motivations": ["shield Ruth"],
+      "secrets": [{ "factId": "case-001:fact.car_staged", "relatedToCase": true, "protectiveness": 0.8 }],
+      "caseRole": "conspirator"
+    },
+    {
+      "id": "case-001:char.wade",
+      "kind": "character",
+      "name": "Wade Pruitt",
+      "links": [{ "rel": "owns", "to": "campaign:org.pruitt_towing" }],
+      "profile": { "age": 47, "job": "campaign:org.pruitt_towing" },
+      "motivations": ["keep the ring hidden"],
+      "secrets": [{ "factId": "case-001:fact.wade_ring", "relatedToCase": true, "protectiveness": 1 }],
+      "caseRole": "perpetrator"
+    },
+    {
+      "id": "case-001:char.travis",
+      "kind": "character",
+      "name": "Travis Dunn",
+      "links": [{ "rel": "employed_by", "to": "campaign:org.pruitt_towing" }],
+      "profile": { "age": 34, "job": "campaign:org.pruitt_towing" },
+      "secrets": [{ "factId": "case-001:fact.apartment_search", "relatedToCase": true, "protectiveness": 1 }],
+      "caseRole": "conspirator"
+    },
+    {
+      "id": "case-001:char.voss",
+      "kind": "character",
+      "name": "Dr. Alan Voss",
+      "profile": { "age": 78 },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.gary",
+      "kind": "character",
+      "name": "Gary Holcomb",
+      "links": [{ "rel": "manages", "to": "campaign:org.hollis_drug" }],
+      "profile": { "age": 51, "job": "campaign:org.hollis_drug" },
+      "motivations": ["hit corporate targets"],
+      "secrets": [{ "factId": "case-001:fact.gary_fudges_shrink", "relatedToCase": false, "protectiveness": 0.7 }],
+      "caseRole": "red_herring",
+      "consentAuthority": [
+        { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
+        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
+      ]
+    },
+    {
+      "id": "case-001:char.maya",
+      "kind": "character",
+      "name": "Maya Torres",
+      "links": [{ "rel": "ex_partner_of", "to": "case-001:char.daniel" }],
+      "profile": { "age": 28 },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.jonah",
+      "kind": "character",
+      "name": "Jonah Reyes",
+      "links": [{ "rel": "friend_of", "to": "case-001:char.daniel" }],
+      "profile": { "age": 30, "job": "campaign:org.the_lantern" },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.kendra",
+      "kind": "character",
+      "name": "Kendra Shaw",
+      "profile": { "age": 27, "job": "campaign:org.hollis_drug" },
+      "secrets": [{ "factId": "case-001:fact.kendra_angry_posts", "relatedToCase": false, "protectiveness": 0.4 }],
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.lyle",
+      "kind": "character",
+      "name": "Lyle Hatcher",
+      "profile": { "age": 61, "job": "campaign:org.harlan_propane" },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.driver_a",
+      "kind": "character",
+      "name": "PLACEHOLDER: Pruitt tow driver A (paid pickup patient)",
+      "profile": { "age": 30, "job": "campaign:org.pruitt_towing" },
+      "caseRole": "conspirator"
+    },
+    {
+      "id": "case-001:char.driver_b",
+      "kind": "character",
+      "name": "PLACEHOLDER: Pruitt tow driver B (paid pickup patient; phones in the false tip)",
+      "profile": { "age": 30, "job": "campaign:org.pruitt_towing" },
+      "caseRole": "conspirator"
+    },
+    {
+      "id": "case-001:char.neighbor",
+      "kind": "character",
+      "name": "PLACEHOLDER: Linden Court neighbor",
+      "profile": { "age": 40 },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.depot_traveler",
+      "kind": "character",
+      "name": "PLACEHOLDER: depot traveler",
+      "profile": { "age": 40 },
+      "caseRole": "witness"
+    },
+    {
+      "id": "case-001:char.bus_passenger",
+      "kind": "character",
+      "name": "PLACEHOLDER: young man with a duffel on the 05:40 bus",
+      "profile": { "age": 25 },
+      "caseRole": "bystander"
+    },
+    {
+      "id": "case-001:char.kendra_friend",
+      "kind": "character",
+      "name": "PLACEHOLDER: Kendra's friend who reposted",
+      "profile": { "age": 27 },
+      "caseRole": "bystander"
+    }
+  ]
+}

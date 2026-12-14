@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaseNamespace, CtrId, EntityId, FlagId, LocId, SubsystemId } from "./ids";
+import { CaseNamespace, CtrId, EntityId, FlagId, LocId, Slug, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
 import { Duration } from "./time";
 import { NoiseSettings } from "./world-rules";
@@ -41,10 +41,20 @@ export const CaseManifest = z.strictObject({
   /** Display only: the calendar date and time of T0, e.g. `2026-12-14T08:00`. */
   t0Calendar: z.iso.datetime({ local: true }).optional(),
   /**
+   * The day number that time notation (`"D-1 23:30"`) gives T0's calendar day. Default 0. A case
+   * whose bible counts the report day as Day 1 sets 1, so the day before is Day 0.
+   */
+  t0DayNumber: z.number().int().optional(),
+  /**
    * Seed for baking the world (background generators). Fixed per case, so every player gets the
    * same world and the validators check exactly the world that ships. Defaults to the case id.
    */
   seed: z.string().min(1).optional(),
+  /**
+   * The setting this case takes place in (`settings/<id>/`): its places, roads, public sources and
+   * businesses are loaded first, and the case refers to them by their `campaign:` ids.
+   */
+  setting: Slug.optional(),
   subsystems: z.array(SubsystemId).min(1),
   /** Where the player is at T0 (e.g. the station). Without it, the first trip takes world rules travel.defaultMinutes. */
   startLocation: LocId.optional(),

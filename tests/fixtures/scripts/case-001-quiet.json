@@ -1,0 +1,10 @@
+{
+  "description": "Quiet run: the reference path's actions that exist today (milestone 3). Nothing alarms Wade; with no way to reach the cabin yet (search operations, milestone 8) the default clock still ends in the strike near T+64.",
+  "commands": [
+    { "type": "act", "action": "campaign:act.interview", "target": "case-001:char.erin" },
+    { "type": "act", "action": "campaign:act.visit", "target": "case-001:loc.daniel_apartment" },
+    { "type": "act", "action": "campaign:act.visit", "target": "campaign:loc.linden_court" },
+    { "type": "act", "action": "campaign:act.visit", "target": "campaign:loc.hollis_drug" },
+    { "type": "wait", "minutes": 4320 }
+  ]
+}

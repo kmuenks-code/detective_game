@@ -1,0 +1,4 @@
+{
+  "description": "Idle run: take no action. Default threat clock: Stage 1 at T+24, tail on Ruth's Day 3 run, strike near T+64.",
+  "commands": [{ "type": "wait", "minutes": 4320 }]
+}

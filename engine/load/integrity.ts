@@ -6,7 +6,8 @@ import { eventTypeDef } from "../model/event-types";
 import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
 import { travelPairKey } from "../model/travel";
 import { generatorDef } from "../generators/registry";
-import { isRepeatInstanceOf } from "../model/repeat-ids";
+import { isInstanceOf, isRepeatInstanceOf } from "../model/repeat-ids";
+import { slotRefs, substituteSlots } from "../model/series";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
 
@@ -26,12 +27,17 @@ const MANIFEST = "manifest.json";
  *  - standard actions (`campaign:act.*`) exist and belong to a listed subsystem; cases don't redefine them
  *  - relocations move entities that have a location, and log an `entity_relocated` event
  *  - authored ids don't collide with the ids repeatable rules generate (`<template>.n<k>`)
+ *  - a setting's data defines only `campaign:` ids and refers to nothing case-scoped; a case may
+ *    refer to the `campaign:` entities its setting defines
  */
 export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   const { manifest, collections: c, campaign, standardActions } = parsed;
   const standard = new Map(standardActions.map((a) => [a.id as string, a]));
   const standardSlugs = new Map(standardActions.map((a) => [parseId(a.id)?.slug, a.id as string]));
   const ns = manifest.id;
+  const settingRoot = parsed.setting?.root;
+  /** Data authored in the setting package (shared, `campaign:` ids) rather than the case. */
+  const inSetting = (file: string) => settingRoot !== undefined && file.startsWith(`${settingRoot}/`);
   const errors: LoadError[] = [];
   const err = (file: string, path: DataPath, message: string) => errors.push({ file, path: formatPath(path), message });
 
@@ -44,7 +50,9 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     if (prev) err(file, path, `Duplicate id "${id}" (first defined at ${prev})`);
     else defined.set(id, where);
     const p = parseId(id);
-    if (p && p.namespace !== ns) err(file, path, `"${id}" is defined by ${ns} and must use its namespace ("${ns}:...")`);
+    if (inSetting(file)) {
+      if (p && p.namespace !== "campaign") err(file, path, `"${id}" is defined by a setting, so it uses the campaign namespace ("campaign:...")`);
+    } else if (p && p.namespace !== ns) err(file, path, `"${id}" is defined by ${ns} and must use its namespace ("${ns}:...")`);
     if (isGeneratedId(id)) err(file, path, `"${id}": slugs starting with "gen." are reserved for generated data`);
   };
 
@@ -52,6 +60,10 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   c.characters.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.facts.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.events.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.series.forEach((l) => {
+    define(l.value.id, l.file, [...l.path, "id"]);
+    l.value.events.forEach((t, j) => define(t.id, l.file, [...l.path, "events", j, "id"]));
+  });
   c.rules.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.schedule.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.actions.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
@@ -82,7 +94,8 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
 
   const KIND_DEFINED_BY: Partial<Record<IdKind, string>> = {
     fact: "a fact in truth/",
-    evt: "an event in truth/ or an appendEvents effect",
+    evt: "an event in truth/ (or a series template) or an appendEvents effect",
+    series: "a series in truth/",
     rule: "a rule in behaviors/",
     sched: "a scheduled change in behaviors/",
     act: "an action in actions/",
@@ -97,6 +110,16 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     if (!p) return; // malformed ids are already reported by the schema
     if (expect && p.kind !== expect) {
       err(file, path, `Expected a "${expect}" id here, got "${id}"`);
+      return;
+    }
+    if (inSetting(file) && p.namespace !== "campaign") {
+      err(file, path, `Setting data can't refer to case data ("${id}"): a setting is shared by every case set in it`);
+      return;
+    }
+    if (p.namespace === "campaign" && isEntityIdKind(p.kind)) {
+      if (!entityKinds.has(id)) {
+        err(file, path, parsed.setting ? `Unknown entity "${id}" (setting "${parsed.setting.manifest.id}" doesn't define it)` : `"${id}" is campaign data: name a setting in manifest.json to use shared places and things`);
+      }
       return;
     }
     if (p.namespace !== ns) {
@@ -262,6 +285,43 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
 
   for (const { value: e, file, path } of c.events) eventBody(e, file, path);
 
+  // Event series: slot references resolve, and every template is valid with every slot value.
+  for (const { value: sr, file, path } of c.series) {
+    if (sr.recurrence.weekly && !manifest.t0Calendar) {
+      err(file, [...path, "recurrence", "weekly"], "Weekly series need the manifest's t0Calendar (to know which day is which)");
+    }
+    const slotNames = Object.keys(sr.slots);
+    let refsOk = true;
+    sr.events.forEach((t, j) => {
+      for (const r of slotRefs(t)) {
+        const slot = sr.slots[r.slot];
+        if (!slot) {
+          refsOk = false;
+          err(file, [...path, "events", j, ...r.path], `No slot "${r.slot}" in this series${slotNames.length ? ` (slots: ${slotNames.join(", ")})` : ""}`);
+        } else {
+          slot.values.forEach((v, k) => {
+            if (v[r.field] === undefined) {
+              refsOk = false;
+              err(file, [...path, "slots", r.slot, "values", k], `"$${r.slot}.${r.field}" is used, but this value has no "${r.field}"`);
+            }
+          });
+        }
+      }
+    });
+    if (!refsOk) continue;
+    const rounds = Math.max(1, ...Object.values(sr.slots).map((x) => x.values.length));
+    for (let k = 0; k < rounds; k++) {
+      const values = Object.fromEntries(Object.entries(sr.slots).map(([name, x]) => [name, x.values[k % x.values.length]!]));
+      sr.events.forEach((t, j) => eventBody(substituteSlots(t, values) as unknown as EventTemplate, file, [...path, "events", j]));
+    }
+    // No authored id may look like an occurrence's id.
+    sr.events.forEach((t, j) => {
+      for (const id of defined.keys()) {
+        if (id !== t.id && isInstanceOf(id, t.id)) err(file, [...path, "events", j, "id"], `"${id}" collides with the ids this series generates ("${t.id}.s1", "${t.id}.s2", ...)`);
+      }
+    });
+  }
+
   for (const { value: r, file, path } of c.rules) {
     if (r.owner) ref(r.owner, file, [...path, "owner"]);
     cond(r.trigger, file, [...path, "trigger"]);
@@ -316,5 +376,12 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   manifest.campaign.exports.forEach((f, i) => flagNs(f, MANIFEST, ["campaign", "exports", i]));
   Object.keys(campaign.flags).forEach((f) => flagNs(f, "<campaign context>", ["flags", f]));
 
-  return errors;
+  // A series template is checked once per slot value: report each problem once.
+  const seen = new Set<string>();
+  return errors.filter((e) => {
+    const k = `${e.file}|${e.path}|${e.message}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }

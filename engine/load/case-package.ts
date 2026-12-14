@@ -6,6 +6,8 @@ import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
 import { CaseManifest } from "../model/manifest";
+import { SettingManifest } from "../model/setting";
+import { SeriesDef } from "../model/series";
 import { TravelEntry } from "../model/travel";
 import { GeneratorConfig, generatorDef } from "../generators/registry";
 import type { OutcomeDef } from "../model/outcome";
@@ -17,13 +19,14 @@ import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
 import { isResolverKey } from "../runtime/resolvers";
 import { applyOverrides } from "./overrides";
+import { anchorFrom, resolveTimeNotation } from "./time-notation";
 
 /**
  * Case package contract (DESIGN §11.1). Each data file is a JSON object whose keys are the
  * collections its folder may hold, each an array:
  *
  *   world/       { entities: [...], characters: [...], travel: [...] }
- *   truth/       { events: [...], facts: [...] }
+ *   truth/       { events: [...], series: [...], facts: [...] }
  *   knowledge/   { knowledge: [...] }        (one entry per character)
  *   behaviors/   { rules: [...], schedule: [...] }
  *   actions/     { actions: [...] }
@@ -42,12 +45,25 @@ export interface RawFile {
 export interface RawCaseFiles {
   manifest: RawFile;
   files: readonly RawFile[];
+  /** The setting the manifest names, if any (read from `settings/<id>/`). */
+  setting?: RawSettingFiles | undefined;
+}
+
+/**
+ * A setting package. `files` paths are relative to the setting root; errors and origins show them
+ * under `root` (e.g. `settings/bellwether/world/places.json`).
+ */
+export interface RawSettingFiles {
+  root: string;
+  manifest: RawFile;
+  files: readonly RawFile[];
 }
 
 const COLLECTIONS = {
   entities: Entity,
   characters: Character,
   events: WorldEvent,
+  series: SeriesDef,
   facts: Fact,
   knowledge: KnowledgeSet,
   rules: BehaviorRule,
@@ -61,12 +77,18 @@ type CollectionName = keyof typeof COLLECTIONS;
 
 const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
   world: ["entities", "characters", "travel"],
-  truth: ["events", "facts"],
+  truth: ["events", "series", "facts"],
   knowledge: ["knowledge"],
   behaviors: ["rules", "schedule"],
   actions: ["actions"],
   overrides: ["overrides"],
   generators: ["generators"],
+};
+
+/** What a setting package may hold: shared places and things, roads, and world-rule overrides. */
+const SETTING_FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
+  world: ["entities", "travel"],
+  overrides: ["overrides"],
 };
 
 /** Package folders whose contents later milestones load. Present files are listed as skipped. */
@@ -78,6 +100,8 @@ export type ParsedCollections = {
 
 export interface ParsedCase {
   manifest: CaseManifest;
+  /** The loaded setting, if the case names one. Files under `setting.root` hold its data. */
+  setting?: { manifest: SettingManifest; root: string } | undefined;
   collections: ParsedCollections;
   campaign: CampaignContext;
   /** Campaign-level standard actions (`rules/actions.json`), all of them. */
@@ -89,6 +113,9 @@ export interface Origin {
   file: string;
   path: string;
 }
+
+/** Origin key for the i-th entry of `LoadedCase.travel` (entries have no id of their own). */
+export const travelKey = (i: number) => `travel:${i}`;
 
 /** Origin key for a knowledge entry (they have no id of their own). */
 export const knowledgeKey = (character: string, fact: string) => `knowledge:${character}#${fact}`;
@@ -103,8 +130,10 @@ export interface LoadedCase {
   entities: ReadonlyMap<string, Entity | Character>;
   characters: ReadonlyMap<string, Character>;
   facts: ReadonlyMap<string, Fact>;
-  /** The authored (baked) event log, sorted by time, then id. */
+  /** The authored event log, sorted by time, then id. Series occurrences are added when baking. */
   events: readonly WorldEvent[];
+  /** Event series (repeating ground truth), sorted by id. Expanded into events when baking. */
+  series: readonly SeriesDef[];
   behaviorRules: readonly BehaviorRule[];
   schedule: readonly ScheduledChange[];
   /** The case's own actions plus the standard actions of the subsystems it uses. */
@@ -118,19 +147,21 @@ export interface LoadedCase {
   /** Where each id (and each knowledge entry, see `knowledgeKey`) was authored. */
   origins: ReadonlyMap<string, Origin>;
   campaign: CampaignContext;
+  /** The setting the case takes place in, if any. Its entities, travel and overrides are merged in above. */
+  setting?: SettingManifest | undefined;
   /** Files present in folders that this milestone doesn't load yet. */
   skipped: readonly string[];
 }
 
 export type LoadResult = { ok: true; case: LoadedCase } | { ok: false; errors: LoadError[] };
 
-function issuesToErrors(file: string, base: DataPath, error: z.ZodError): LoadError[] {
+function zodErrors(file: string, base: DataPath, error: z.ZodError): LoadError[] {
   return error.issues.map((i) => ({ file, path: formatPath([...base, ...i.path]), message: i.message }));
 }
 
 export function parseWorldRules(raw: RawFile): { rules?: WorldRules; errors: LoadError[] } {
   const r = WorldRules.safeParse(raw.data);
-  return r.success ? { rules: r.data, errors: [] } : { errors: issuesToErrors(raw.path, [], r.error) };
+  return r.success ? { rules: r.data, errors: [] } : { errors: zodErrors(raw.path, [], r.error) };
 }
 
 /**
@@ -140,7 +171,7 @@ export function parseWorldRules(raw: RawFile): { rules?: WorldRules; errors: Loa
  */
 export function parseStandardActions(raw: RawFile): { actions?: ActionDef[]; errors: LoadError[] } {
   const r = StandardActionsFile.safeParse(raw.data);
-  if (!r.success) return { errors: issuesToErrors(raw.path, [], r.error) };
+  if (!r.success) return { errors: zodErrors(raw.path, [], r.error) };
   const errors: LoadError[] = [];
   const err = (path: DataPath, message: string) => errors.push({ file: raw.path, path: formatPath(path), message });
   const seen = new Set<string>();
@@ -183,7 +214,31 @@ export function buildCase(
 ): LoadResult {
   const errors: LoadError[] = [];
 
-  const manifestResult = CaseManifest.safeParse(raw.manifest.data);
+  // Time notation ("D-1 23:30", "2h") becomes minutes before anything is parsed. A schema error on
+  // a path the notation pass already reported is dropped, so each mistake is reported once.
+  const rawManifest = raw.manifest.data as Record<string, unknown> | null;
+  const anchor = typeof rawManifest === "object" && rawManifest !== null ? anchorFrom(rawManifest["t0Calendar"], rawManifest["t0DayNumber"]) : undefined;
+  const notationErrors: LoadError[] = [];
+  const resolveFile = (f: RawFile): RawFile => {
+    const r = resolveTimeNotation(f.data, anchor, f.path);
+    notationErrors.push(...r.errors);
+    return { path: f.path, data: r.data };
+  };
+  const manifestFile = resolveFile(raw.manifest);
+  const rawFiles = raw.files.map(resolveFile);
+  // A setting has no T0 of its own, so only durations (travel minutes) can use notation there.
+  const settingFiles = (raw.setting?.files ?? []).map((f) => {
+    const shown = `${raw.setting!.root}/${f.path}`;
+    const r = resolveTimeNotation(f.data, undefined, shown);
+    notationErrors.push(...r.errors);
+    return { path: f.path, data: r.data };
+  });
+  const reported = new Set(notationErrors.map((e) => `${e.file}|${e.path}`));
+  const issuesToErrors = (file: string, base: DataPath, error: z.ZodError): LoadError[] =>
+    zodErrors(file, base, error).filter((e) => !reported.has(`${e.file}|${e.path}`));
+  errors.push(...notationErrors);
+
+  const manifestResult = CaseManifest.safeParse(manifestFile.data);
   if (!manifestResult.success) errors.push(...issuesToErrors(raw.manifest.path, [], manifestResult.error));
 
   const campaignResult = CampaignContext.safeParse(campaignInput);
@@ -192,55 +247,75 @@ export function buildCase(
   const collections = Object.fromEntries(Object.keys(COLLECTIONS).map((k) => [k, []])) as unknown as ParsedCollections;
   const skipped: string[] = [];
 
-  const files = [...raw.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  for (const file of files) {
-    const folder = file.path.split("/")[0]!;
-    if (DEFERRED_FOLDERS.has(folder)) {
-      skipped.push(file.path);
-      continue;
-    }
-    const allowed = FOLDERS[folder];
-    if (!allowed || !file.path.includes("/")) {
-      errors.push({
-        file: file.path,
-        path: "",
-        message: `Not part of the case package. Data files go in: ${[...Object.keys(FOLDERS), ...DEFERRED_FOLDERS].join(", ")}`,
-      });
-      continue;
-    }
-    const data = file.data;
-    if (typeof data !== "object" || data === null || Array.isArray(data)) {
-      errors.push({ file: file.path, path: "", message: `Expected an object with keys: ${allowed.join(", ")}` });
-      continue;
-    }
-    for (const [key, items] of Object.entries(data)) {
-      if (!(allowed as readonly string[]).includes(key)) {
-        errors.push({ file: file.path, path: key, message: `"${folder}/" files may hold only: ${allowed.join(", ")}` });
+  const parseFiles = (list: readonly RawFile[], folders: Readonly<Record<string, readonly CollectionName[]>>, root: string | undefined) => {
+    const files = [...list].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    for (const file of files) {
+      const shown = root ? `${root}/${file.path}` : file.path;
+      const folder = file.path.split("/")[0]!;
+      if (!root && DEFERRED_FOLDERS.has(folder)) {
+        skipped.push(file.path);
         continue;
       }
-      if (!Array.isArray(items)) {
-        errors.push({ file: file.path, path: key, message: "Expected an array" });
+      const allowed = folders[folder];
+      if (!allowed || !file.path.includes("/")) {
+        const known = root ? Object.keys(folders) : [...Object.keys(folders), ...DEFERRED_FOLDERS];
+        errors.push({
+          file: shown,
+          path: "",
+          message: `Not part of the ${root ? "setting" : "case"} package. Data files go in: ${known.join(", ")}`,
+        });
         continue;
       }
-      const name = key as CollectionName;
-      const schema = COLLECTIONS[name];
-      items.forEach((item: unknown, i: number) => {
-        const r = schema.safeParse(item);
-        if (r.success) {
-          (collections[name] as Located<unknown>[]).push({ value: r.data, file: file.path, path: [name, i] });
-        } else {
-          errors.push(...issuesToErrors(file.path, [name, i], r.error));
+      const data = file.data;
+      if (typeof data !== "object" || data === null || Array.isArray(data)) {
+        errors.push({ file: shown, path: "", message: `Expected an object with keys: ${allowed.join(", ")}` });
+        continue;
+      }
+      for (const [key, items] of Object.entries(data)) {
+        if (!(allowed as readonly string[]).includes(key)) {
+          errors.push({ file: shown, path: key, message: `"${folder}/" files${root ? " in a setting" : ""} may hold only: ${allowed.join(", ")}` });
+          continue;
         }
-      });
+        if (!Array.isArray(items)) {
+          errors.push({ file: shown, path: key, message: "Expected an array" });
+          continue;
+        }
+        const name = key as CollectionName;
+        const schema = COLLECTIONS[name];
+        items.forEach((item: unknown, i: number) => {
+          const r = schema.safeParse(item);
+          if (r.success) {
+            (collections[name] as Located<unknown>[]).push({ value: r.data, file: shown, path: [name, i] });
+          } else {
+            errors.push(...issuesToErrors(shown, [name, i], r.error));
+          }
+        });
+      }
     }
+  };
+
+  // The setting first: its overrides apply before the case's, and its data is listed first.
+  let setting: { manifest: SettingManifest; root: string } | undefined;
+  const wanted = manifestResult.success ? manifestResult.data.setting : undefined;
+  if (raw.setting) {
+    const root = raw.setting.root;
+    const sm = SettingManifest.safeParse(raw.setting.manifest.data);
+    if (!sm.success) errors.push(...zodErrors(`${root}/${raw.setting.manifest.path}`, [], sm.error));
+    else if (wanted !== sm.data.id) {
+      errors.push({ file: `${root}/${raw.setting.manifest.path}`, path: "id", message: `This is setting "${sm.data.id}", but the case's manifest names ${wanted ? `"${wanted}"` : "no setting"}` });
+    } else setting = { manifest: sm.data, root };
+    parseFiles(settingFiles, SETTING_FOLDERS, root);
+  } else if (wanted) {
+    errors.push({ file: raw.manifest.path, path: "setting", message: `Setting "${wanted}" was not loaded (expected settings/${wanted}/setting.json)` });
   }
+  parseFiles(rawFiles, FOLDERS, undefined);
 
   if (!manifestResult.success || !campaignResult.success) return { ok: false, errors };
 
-  const parsed: ParsedCase = { manifest: manifestResult.data, collections, campaign: campaignResult.data, standardActions };
+  const parsed: ParsedCase = { manifest: manifestResult.data, setting, collections, campaign: campaignResult.data, standardActions };
   errors.push(...checkIntegrity(parsed));
 
-  const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides);
+  const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides, parsed.setting?.root);
   errors.push(...overrideErrors);
 
   if (overrideErrors.length === 0) {
@@ -306,9 +381,10 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
 
   const origins = new Map<string, Origin>();
   const at = (file: string, path: DataPath): Origin => ({ file, path: formatPath(path) });
-  for (const name of ["entities", "characters", "events", "facts", "rules", "schedule", "actions", "generators"] as const) {
+  for (const name of ["entities", "characters", "events", "series", "facts", "rules", "schedule", "actions", "generators"] as const) {
     for (const l of c[name]) origins.set(l.value.id, at(l.file, l.path));
   }
+  for (const l of c.series) l.value.events.forEach((t, j) => origins.set(t.id, at(l.file, [...l.path, "events", j])));
   for (const l of [...c.rules, ...c.schedule]) {
     l.value.effects.forEach((e, i) => {
       if (e.type === "appendEvents") e.events.forEach((t, j) => origins.set(t.id, at(l.file, [...l.path, "effects", i, "events", j])));
@@ -320,6 +396,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
   for (const l of c.knowledge) {
     l.value.entries.forEach((k, i) => origins.set(knowledgeKey(l.value.character, k.factId), at(l.file, [...l.path, "entries", i])));
   }
+  c.travel.forEach((l, i) => origins.set(travelKey(i), at(l.file, l.path)));
   parsed.standardActions.forEach((a, i) => origins.set(a.id, at("rules/actions.json", ["actions", i])));
   parsed.manifest.counters.forEach((ctr, i) => origins.set(ctr.id, at("manifest.json", ["counters", i])));
   parsed.manifest.outcomes.forEach((o, i) => origins.set(o.id, at("manifest.json", ["outcomes", i])));
@@ -340,9 +417,11 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     ]),
     outcomes,
     travel: c.travel.map((l) => l.value),
+    series: c.series.map((l) => l.value).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     generators: c.generators.map((l) => l.value).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     origins,
     campaign: parsed.campaign,
+    setting: parsed.setting?.manifest,
     skipped,
   };
 }

@@ -1,0 +1,49 @@
+{
+  "entities": [
+    {
+      "id": "campaign:src.hollis_front_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.main_st" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+    },
+    {
+      "id": "campaign:src.hollis_drive_thru_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_drive_thru" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+    },
+    {
+      "id": "campaign:src.hollis_dock_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug", "covers": "rear loading dock" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+    },
+    { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "system": "alarm arm and disarm by user code" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "system": "register and system logins" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_dispensing", "kind": "source", "attrs": { "sourceType": "business_records", "records": "pharmacy dispensing log (controlled drugs)" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_store_records", "kind": "source", "attrs": { "sourceType": "business_records", "records": "employee schedules, shrink and inventory reports, maintenance tickets" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    {
+      "id": "campaign:src.depot_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "retention": "cctv_depot" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.bus_depot_lot" }, { "rel": "covers", "to": "campaign:loc.bus_depot" }]
+    },
+    {
+      "id": "campaign:src.depot_lot_reader",
+      "kind": "source",
+      "attrs": { "sourceType": "plate_reader", "retention": "plate_reader_depot" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.bus_depot_lot" }]
+    },
+    { "id": "campaign:src.depot_area_reader", "kind": "source", "attrs": { "sourceType": "plate_reader" }, "links": [{ "rel": "covers", "to": "campaign:loc.depot_approach" }] },
+    { "id": "campaign:src.route9_reader", "kind": "source", "attrs": { "sourceType": "plate_reader" }, "links": [{ "rel": "covers", "to": "campaign:loc.route9" }] },
+    { "id": "campaign:src.cr14_reader", "kind": "source", "attrs": { "sourceType": "plate_reader" }, "links": [{ "rel": "covers", "to": "campaign:loc.cr14_junction" }] },
+    {
+      "id": "campaign:src.linden_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "owner": "Linden Court landlord", "retention": "cctv_linden_court" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.linden_court" }]
+    },
+    { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "owner": "Harlan Farm and Feed" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
+    { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "records": "bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
+  ]
+}

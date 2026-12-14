@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "id": "case-001:rule.suspicion_media_appeal",
+      "owner": "case-001:char.wade",
+      "description": "Each media appeal adds 2 suspicion.",
+      "trigger": { "actionTaken": { "id": "campaign:act.media_appeal", "withinLast": 0 } },
+      "once": false,
+      "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 2 }]
+    },
+    {
+      "id": "case-001:rule.suspicion_wade_interview",
+      "owner": "case-001:char.wade",
+      "description": "Interviewing Wade adds 1 suspicion.",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.wade" } },
+      "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
+    },
+    {
+      "id": "case-001:rule.suspicion_tow_lot_visit",
+      "owner": "case-001:char.wade",
+      "description": "Visiting the tow lot adds 1 suspicion.",
+      "trigger": { "actionTaken": { "id": "campaign:act.visit", "target": "campaign:loc.pruitt_towing" } },
+      "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
+    },
+    {
+      "id": "case-001:rule.suspicion_ruth_interview_blind",
+      "owner": "case-001:char.wade",
+      "description": "Interviewing Ruth without holding at least one record that contradicts her story adds 1 suspicion (she reports it to Wade).",
+      "trigger": {
+        "all": [
+          { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.ruth", "withinLast": 0 } },
+          {
+            "not": {
+              "any": [
+                { "hasEvidenceMatching": { "establishesFact": "case-001:fact.not_voluntary" } },
+                { "hasEvidenceMatching": { "establishesFact": "case-001:fact.abduction" } },
+                { "hasEvidenceMatching": { "establishesFact": "case-001:fact.blackmail" } }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
+    }
+  ]
+}

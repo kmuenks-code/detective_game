@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { RawCaseFiles, RawFile } from "../engine/load/case-package";
+import type { RawCaseFiles, RawFile, RawSettingFiles } from "../engine/load/case-package";
 import type { LoadError } from "../engine/load/errors";
 
 /** Reads one JSON file. Parse errors become LoadErrors instead of exceptions. */
@@ -29,8 +29,11 @@ function listJson(root: string, dir: string): string[] {
   return out.sort();
 }
 
-/** Reads a case package folder into RawCaseFiles (the pure loader in engine/ does the rest). */
-export function readCaseDir(caseDir: string): { raw?: RawCaseFiles; errors: LoadError[] } {
+/** Where setting packages live: `settings/<id>/`, next to `rules/`. */
+export const DEFAULT_SETTINGS_DIR = "settings";
+
+/** Reads a case package folder into RawCaseFiles (the pure loader in engine/ does the rest), with the setting its manifest names. */
+export function readCaseDir(caseDir: string, settingsDir = DEFAULT_SETTINGS_DIR): { raw?: RawCaseFiles; errors: LoadError[] } {
   const errors: LoadError[] = [];
   const manifest = readJsonFile(join(caseDir, "manifest.json"), "manifest.json");
   if (manifest.error) return { errors: [manifest.error] };
@@ -42,5 +45,30 @@ export function readCaseDir(caseDir: string): { raw?: RawCaseFiles; errors: Load
     if (r.error) errors.push(r.error);
     else files.push(r.file!);
   }
-  return { raw: { manifest: manifest.file!, files }, errors };
+
+  const data = manifest.file!.data as Record<string, unknown> | null;
+  const settingId = typeof data === "object" && data !== null ? data["setting"] : undefined;
+  let setting: RawSettingFiles | undefined;
+  if (typeof settingId === "string" && /^[a-z][a-z0-9_]*$/.test(settingId)) {
+    const r = readSettingDir(join(settingsDir, settingId), `${settingsDir.split(sep).join("/").replace(/\/+$/, "")}/${settingId}`);
+    errors.push(...r.errors);
+    setting = r.setting;
+  }
+  return { raw: { manifest: manifest.file!, files, setting }, errors };
+}
+
+/** Reads a setting package folder. `root` is how its files are shown in messages. */
+export function readSettingDir(dir: string, root: string): { setting?: RawSettingFiles; errors: LoadError[] } {
+  if (!existsSync(join(dir, "setting.json"))) return { errors: [] }; // the loader reports the missing setting
+  const errors: LoadError[] = [];
+  const manifest = readJsonFile(join(dir, "setting.json"), `${root}/setting.json`);
+  if (manifest.error) return { errors: [manifest.error] };
+  const files: RawFile[] = [];
+  for (const rel of listJson(dir, dir)) {
+    if (rel === "setting.json") continue;
+    const r = readJsonFile(join(dir, rel), rel);
+    if (r.error) errors.push({ ...r.error, file: `${root}/${rel}` });
+    else files.push(r.file!);
+  }
+  return { setting: { root, manifest: { path: "setting.json", data: manifest.file!.data }, files }, errors };
 }

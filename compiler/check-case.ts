@@ -7,7 +7,9 @@ import type { WorldRules } from "../engine/model/world-rules";
 import { formatError, type LoadError } from "../engine/load/errors";
 import { EVENT_TYPES } from "../engine/model/event-types";
 import { readCaseDir, readJsonFile } from "./read-case";
-import { validateBaked, type Finding } from "./validate";
+import { validateCase, type Finding } from "./validate";
+import { findCopresence, formatCopresence } from "./validate/copresence";
+import { baselineRun, withRunEvents } from "./validate/run";
 
 export const DEFAULT_WORLD_RULES = "rules/world-rules.json";
 
@@ -16,6 +18,10 @@ export interface CheckOptions {
   seeds?: number;
   /** Write `<outDir>/<case-id>/baked.json`. */
   outDir?: string | undefined;
+  /** Where setting packages live (default `settings/`). */
+  settingsDir?: string | undefined;
+  /** Also list characters placed together with no event between them (see validate/copresence.ts). */
+  copresence?: boolean | undefined;
 }
 
 export interface CheckReport {
@@ -52,11 +58,11 @@ export function loadSharedRules(worldRulesPath = DEFAULT_WORLD_RULES): { rules?:
 }
 
 /** Loads and bakes a case folder, throwing on any error. For tools and tests that need a ready case. */
-export function loadAndBake(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES): BakedCase {
+export function loadAndBake(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES, settingsDir?: string): BakedCase {
   const fmt = (errs: readonly LoadError[]) => errs.map(formatError).join("\n");
   const shared = loadSharedRules(worldRulesPath);
   if (!shared.rules) throw new Error(fmt(shared.errors));
-  const { raw, errors } = readCaseDir(caseDir);
+  const { raw, errors } = readCaseDir(caseDir, settingsDir);
   if (!raw || errors.length) throw new Error(fmt(errors));
   const r = buildCase(raw, shared.rules.worldRules, undefined, shared.rules.standardActions);
   if (!r.ok) throw new Error(fmt(r.errors));
@@ -70,7 +76,7 @@ export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES,
   const shared = loadSharedRules(worldRulesPath);
   if (!shared.rules) return fail(shared.errors, caseDir);
 
-  const { raw, errors: readErrors } = readCaseDir(caseDir);
+  const { raw, errors: readErrors } = readCaseDir(caseDir, opts.settingsDir);
   if (!raw) return fail(readErrors, caseDir);
 
   const result = buildCase(raw, shared.rules.worldRules, undefined, shared.rules.standardActions);
@@ -82,22 +88,42 @@ export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES,
   if (!bake.ok) return fail(bake.errors, caseDir);
   const baked = bake.baked;
 
-  const findings = validateBaked(baked);
+  const findings = validateCase(baked);
   const errors: LoadError[] = findings.filter((f) => f.severity === "error");
   const warnings = findings.filter((f) => f.severity === "warning");
 
   for (let i = 1; i <= (opts.seeds ?? 0); i++) {
     const seed = `${baked.bake.seed}~${i}`;
     const alt = bakeCase(loaded, { seed });
-    const altErrors = alt.ok ? validateBaked(alt.baked).filter((f) => f.severity === "error") : alt.errors;
+    const altErrors = alt.ok ? validateCase(alt.baked).filter((f) => f.severity === "error") : alt.errors;
     errors.push(...altErrors.map((e) => ({ file: e.file, path: e.path, message: `[seed ${seed}] ${e.message}` })));
   }
 
   let written: string | undefined;
   if (opts.outDir && errors.length === 0) written = writeBaked(baked, opts.outDir);
 
-  if (errors.length > 0) return { ...fail(errors, caseDir), warnings, loaded, baked };
+  if (errors.length > 0) {
+    const failed = fail(errors, caseDir);
+    const extra = [...warningLines(warnings), ...(opts.copresence ? copresenceLines(baked) : [])];
+    return { ...failed, warnings, loaded, baked, text: [failed.text, ...extra].join("\n") };
+  }
   return { ok: true, errors: [], warnings, loaded, baked, written, text: summary(caseDir, baked, warnings, opts, written) };
+}
+
+function warningLines(warnings: readonly Finding[]): string[] {
+  return warnings.map((w) => `  warning: ${formatError(w)}`);
+}
+
+/** Co-presence over the baseline run's log, so events the world appends after T0 are included. */
+function copresenceLines(b: BakedCase): string[] {
+  let withRun = b;
+  try {
+    withRun = withRunEvents(b, baselineRun(b));
+  } catch {
+    // The baseline run failed (reported as an error): fall back to the baked log.
+  }
+  const notes = formatCopresence(withRun, findCopresence(withRun));
+  return [`  co-presence: ${notes.length} pair${notes.length === 1 ? "" : "s"} placed together with no event between them`, ...notes.map((n) => `    ${n}`)];
 }
 
 function fail(errors: LoadError[], caseDir: string): CheckReport {
@@ -131,6 +157,8 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
     ["characters", b.characters.size],
     ["facts", b.facts.size],
     ["events (authored)", b.bake.authoredEvents],
+    ["series", b.series.length],
+    ["events (series)", b.bake.seriesEvents],
     ["behavior rules", b.behaviorRules.length],
     ["scheduled changes", b.schedule.length],
     ["actions", b.actions.size],
@@ -141,6 +169,7 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
     ["generators", b.generators.length],
   ];
   const lines = [`✓ ${caseDir}: ${b.manifest.id} "${b.manifest.title}" is valid`];
+  if (b.setting) lines.push(`  setting             ${b.setting.id} "${b.setting.name}"`);
   for (const [label, n] of rows) lines.push(`  ${label.padEnd(20)} ${n}`);
 
   lines.push(`  baked (seed "${b.bake.seed}", hash ${b.bake.hash.slice(0, 12)})`);
@@ -161,7 +190,8 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
   if (unregistered.length) lines.push(`  unregistered event types (treated as colocated): ${unregistered.join(", ")}`);
   if (opts.seeds) lines.push(`  ${opts.seeds} other seed${opts.seeds === 1 ? "" : "s"} baked and validated`);
   if (b.skipped.length) lines.push(`  not loaded yet:    ${b.skipped.join(", ")}`);
-  for (const w of warnings) lines.push(`  warning: ${formatError(w)}`);
+  lines.push(...warningLines(warnings));
+  if (opts.copresence) lines.push(...copresenceLines(b));
   if (written) lines.push(`  wrote ${written}`);
   return lines.join("\n");
 }

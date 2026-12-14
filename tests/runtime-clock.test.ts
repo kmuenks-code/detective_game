@@ -37,9 +37,18 @@ describe("action costs and travel", () => {
     expect(s.player.log[0]).toMatchObject({ startedAt: 0, at: 28, result: "ok" });
   });
 
-  it("pairs missing from the travel table take the world default; staying put costs no travel", () => {
+  it("travel follows the road graph's shortest path; staying put costs no travel", () => {
+    // No station ↔ impound entry: station → main street 6, → river lot 6, → impound lot 20.
     const s = run(rt, [V(loc("impound_lot")), V(loc("impound_lot"))]);
-    expect(s.player.clock).toBe(15 + 20 + 20);
+    expect(s.player.clock).toBe(32 + 20 + 20);
+  });
+
+  it("places with no road between them take the world default", () => {
+    const raw = toyRaw();
+    const t = fileData(raw, "world/travel.json");
+    t.travel = t.travel.filter((e: { between: string[] }) => !e.between.includes(loc("impound_lot")));
+    const s = run(toyRuntime(raw), [V(loc("impound_lot"))]);
+    expect(s.player.clock).toBe(15 + 20);
   });
 
   it("untargeted and off-site actions cost only their time", () => {
@@ -142,7 +151,8 @@ describe("on-site actions at things go where the player last saw them", () => {
 
   it("finds the thing where it was seen", () => {
     const s = run(rt, [V(loc("river_lot")), EXAMINE]);
-    expect(s.player.log[1]).toMatchObject({ result: "ok", startedAt: 35, at: 45 });
+    // station → river lot is 12 through main street (6 + 6), then the visit's 20.
+    expect(s.player.log[1]).toMatchObject({ result: "ok", startedAt: 32, at: 42 });
   });
 
   it("comes up empty if the thing was moved, and forgets where it was", () => {

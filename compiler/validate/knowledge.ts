@@ -1,7 +1,7 @@
 import type { BakedCase } from "../../engine/bake/bake";
 import { traceKnowledge } from "../../engine/bake/knowledge";
 import { knowledgeKey } from "../../engine/load/case-package";
-import { formatGameTime } from "../../engine/model/time";
+import { caseTimeFormatter } from "../../engine/model/calendar";
 import { findingAt, type Finding } from "./types";
 
 /**
@@ -9,6 +9,7 @@ import { findingAt, type Finding } from "./types";
  * every `conveys` needs someone in the event who already knew the fact (or is lying with it).
  */
 export function checkKnowledge(b: BakedCase): Finding[] {
+  const fmt = caseTimeFormatter(b.manifest);
   const { problems } = traceKnowledge(b.events, b.characters);
   const conveys = new Map<string, readonly string[]>(b.events.map((e) => [e.id, e.conveys]));
   return problems.map((p) => {
@@ -26,7 +27,7 @@ export function checkKnowledge(b: BakedCase): Finding[] {
       b,
       "knowledge",
       p.eventId,
-      `Nobody in this event knew "${p.fact}" by ${formatGameTime(p.t)}, so nobody could pass it on`,
+      `Nobody in this event knew "${p.fact}" by ${fmt(p.t)}, so nobody could pass it on`,
       { subpath: i >= 0 ? `conveys[${i}]` : "conveys" },
     );
   });

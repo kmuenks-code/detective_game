@@ -26,6 +26,8 @@ export interface CaseAnalysis {
   withinLast: readonly WithinLastRef[];
   /** Template ids appended by repeatable rules (their instances are `<id>.n<k>`). */
   repeatTemplates: ReadonlySet<string>;
+  /** Series template id → the times of its baked occurrences, so `eventOccurred` on a template matches them. */
+  seriesTimes: ReadonlyMap<string, readonly number[]>;
   bakedEvents: ReadonlyMap<string, WorldEvent>;
   rules: readonly BehaviorRule[];
   schedule: readonly ScheduledChange[];
@@ -96,11 +98,21 @@ export function analyze(b: BakedCase): CaseAnalysis {
     for (const e of r.effects) if (e.type === "appendEvents") e.events.forEach((t) => repeatTemplates.add(t.id));
   }
 
+  const seriesTimes = new Map<string, number[]>();
+  for (const e of b.events) {
+    const tpl = b.seriesTemplateOf.get(e.id);
+    if (tpl === undefined) continue;
+    const list = seriesTimes.get(tpl);
+    if (list) list.push(e.t);
+    else seriesTimes.set(tpl, [e.t]);
+  }
+
   const out: CaseAnalysis = {
     timeConstants: [...times].sort((x, y) => x - y),
     eventRefs,
     withinLast,
     repeatTemplates,
+    seriesTimes,
     bakedEvents: new Map(b.events.map((e) => [e.id, e])),
     rules: [...b.behaviorRules].sort(byId),
     schedule: [...b.schedule].sort(byId),

@@ -1,0 +1,133 @@
+{
+  "rules": [
+    {
+      "id": "case-001:rule.ruth_calls_cody",
+      "owner": "case-001:char.ruth",
+      "description": "After each interview, Ruth calls Cody within 30 minutes.",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.ruth", "withinLast": 0 } },
+      "once": false,
+      "delay": "20m",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.ruth_calls_cody_after_interview", "duration": "8m", "type": "call", "actors": ["case-001:char.ruth", "case-001:phone.ruth", "case-001:char.cody", "case-001:phone.cody"], "tags": ["core"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.ruth_moves_run_d1",
+      "owner": "case-001:char.ruth",
+      "description": "Interviewed before her Day 1 run (with 2 h to spare), Ruth makes it two hours earlier.",
+      "trigger": {
+        "all": [
+          { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.ruth", "withinLast": 0 } },
+          { "timeBefore": "D1 14:30" }
+        ]
+      },
+      "effects": [{ "type": "shiftScheduled", "target": "case-001:sched.supply_run_d1", "by": "-2h" }]
+    },
+    {
+      "id": "case-001:rule.ruth_moves_run_d2",
+      "owner": "case-001:char.ruth",
+      "description": "Interviewed before her Day 2 run (with 2 h to spare), Ruth makes it two hours earlier.",
+      "trigger": {
+        "all": [
+          { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.ruth", "withinLast": 0 } },
+          { "timeAfter": "D1 14:30" },
+          { "timeBefore": "D2 14:30" }
+        ]
+      },
+      "effects": [{ "type": "shiftScheduled", "target": "case-001:sched.supply_run_d2", "by": "-2h" }]
+    },
+    {
+      "id": "case-001:rule.ruth_moves_run_d3",
+      "owner": "case-001:char.ruth",
+      "description": "Interviewed before her Day 3 run (with 2 h to spare), Ruth makes it two hours earlier.",
+      "trigger": {
+        "all": [
+          { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.ruth", "withinLast": 0 } },
+          { "timeAfter": "D2 14:30" },
+          { "timeBefore": "D3 14:30" }
+        ]
+      },
+      "effects": [{ "type": "shiftScheduled", "target": "case-001:sched.supply_run_d3", "by": "-2h" }]
+    },
+    {
+      "id": "case-001:rule.cody_warns_ruth",
+      "owner": "case-001:char.cody",
+      "description": "After the player interviews Cody, he calls Ruth, then deletes their text thread (phone records show the deleted messages as missing).",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.cody", "withinLast": 0 } },
+      "once": false,
+      "delay": "15m",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.cody_calls_ruth_after_interview", "duration": "5m", "type": "call", "actors": ["case-001:char.cody", "case-001:phone.cody", "case-001:char.ruth", "case-001:phone.ruth"], "tags": ["core"] },
+            { "id": "case-001:evt.cody_deletes_thread", "offset": "10m", "type": "messages_deleted", "actors": ["case-001:char.cody", "case-001:phone.cody"], "payload": { "thread_with": "case-001:phone.ruth" }, "tags": ["core"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.gary_revises_report",
+      "owner": "case-001:char.gary",
+      "description": "After the player interviews Gary, he emails the district manager a revised shrink report (texture; shows up in business records). The 1-hour delay is chosen (3b report).",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.gary" } },
+      "delay": "1h",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.gary_revised_report", "type": "email", "actors": ["case-001:char.gary"], "payload": { "to": "district manager", "subject": "revised shrink report" }, "tags": ["red_herring"], "facts": ["case-001:fact.gary_fudges_shrink"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.kendra_deletes_posts",
+      "owner": "case-001:char.kendra",
+      "description": "After the player interviews Kendra, she deletes her angry posts. Her friend's repost (Day -19) preserves one. The 30-minute delay is chosen (3b report).",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.kendra" } },
+      "delay": "30m",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            { "id": "case-001:evt.kendra_deletes_posts", "type": "posts_deleted", "actors": ["case-001:char.kendra", "case-001:social.kendra"], "tags": ["background"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:rule.lyle_tip",
+      "owner": "case-001:char.lyle",
+      "description": "If a media appeal ran before Day 2 at 18:00, Lyle calls the tip line on Day 2 about the cabin propane order (from 09:00, chosen; 3b report). Tip volume tripling waits on tip generators.",
+      "trigger": {
+        "all": [
+          { "actionTaken": { "id": "campaign:act.media_appeal", "before": "D2 18:00" } },
+          { "eventOccurred": "case-001:evt.supply_d1.propane_call" },
+          { "timeAfter": "D2 09:00" }
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.lyle_tip",
+              "duration": "6m",
+              "type": "tip_call",
+              "actors": ["case-001:char.lyle", "case-001:phone.lyle"],
+              "payload": { "claim": "Emergency propane fill ordered for a Harlan County cabin nobody uses in winter" },
+              "tags": ["core"],
+              "facts": ["case-001:fact.cabin_propane_order"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

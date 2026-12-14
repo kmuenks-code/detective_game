@@ -1,0 +1,15 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.wade",
+      "entries": [
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never", "lieWith": "case-001:fact.lie_wade_barely_knows_ruth" } },
+        { "factId": "case-001:fact.apartment_search", "belief": "true", "disclosure": { "default": "never", "lieWith": "case-001:fact.lie_travis_at_tow_lot" } },
+        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.blackmail", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.daniel_took_payoff", "belief": "true", "disclosure": { "default": "never" } }
+      ]
+    }
+  ]
+}

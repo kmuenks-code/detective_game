@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { formatError } from "../../engine/load/errors";
-import { formatGameTime } from "../../engine/model/time";
+import { caseTimeFormatter } from "../../engine/model/calendar";
 import { CommandScript, type Command } from "../../engine/runtime/commands";
 import { gameHash, makeRuntime, startGame, step, type GameState } from "../../engine/runtime/game";
 import { DEFAULT_WORLD_RULES, loadAndBake } from "../check-case";
@@ -34,7 +34,7 @@ if (!caseDir || !scriptPath) {
 const script = CommandScript.parse(JSON.parse(readFileSync(scriptPath, "utf8")));
 const baked = loadAndBake(caseDir, rulesPath);
 const rt = makeRuntime(baked);
-const t = formatGameTime;
+const t = caseTimeFormatter(baked.manifest);
 
 function describe(c: Command): string {
   if (c.type === "wait") return "minutes" in c ? `wait ${c.minutes} min` : "wait for the inbox";

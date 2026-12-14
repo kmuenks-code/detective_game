@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "id": "case-001",
+  "title": "Case 001: Daniel Mercer (truth stress test)",
+  "briefing": "PLACEHOLDER (milestone 3b; briefing text is authored at milestone 11). Monday, 08:00: Erin Mercer reports her brother Daniel, 29, missing. He missed Sunday dinner at her house and isn't answering his phone. He is the newly promoted assistant manager at Hollis Drug on Main St and lives at Linden Court.",
+  "timeLimit": "3d",
+  "t0Calendar": "2026-12-14T08:00",
+  "t0DayNumber": 1,
+  "seed": "case-001",
+  "setting": "bellwether",
+  "subsystems": ["interviews", "field", "cctv", "media", "business_records", "access_logs", "physical"],
+  "knownAtStart": [
+    "case-001:char.erin",
+    "case-001:char.daniel",
+    "case-001:loc.erin_house",
+    "case-001:loc.daniel_apartment",
+    "campaign:loc.linden_court",
+    "campaign:org.hollis_drug",
+    "campaign:loc.hollis_drug",
+    "case-001:veh.daniel_car",
+    "case-001:phone.daniel"
+  ],
+  "counters": [
+    {
+      "id": "case-001:ctr.suspicion",
+      "description": "How alarmed Wade Pruitt is that police are onto the ring (bible: threat clock accelerators). At 2, Stage 1 fires at once.",
+      "initial": 0,
+      "min": 0,
+      "max": 10
+    }
+  ],
+  "noise": {
+    "witnessInaccuracies": 5,
+    "deliberateLies": 4,
+    "redHerrings": 2,
+    "maliciousTips": 1
+  },
+  "outcomes": [
+    {
+      "id": "case-001:outcome.strike",
+      "label": "Strike: Wade's man reached the cabin first",
+      "priority": 50,
+      "terminal": true,
+      "trigger": { "eventOccurred": "case-001:evt.strike" }
+    },
+    {
+      "id": "case-001:outcome.full_resolution",
+      "label": "Full resolution",
+      "priority": 40,
+      "terminal": true,
+      "trigger": {
+        "all": [
+          { "visited": "case-001:loc.kessler_cabin" },
+          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] },
+          { "timeBefore": "D3 08:00" },
+          { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_ring", "legalBasisIn": ["none", "consent", "subpoena", "warrant", "exigent"] } }
+        ]
+      }
+    },
+    {
+      "id": "case-001:outcome.rescued_ring_intact",
+      "label": "Rescued, ring intact",
+      "priority": 30,
+      "terminal": true,
+      "trigger": {
+        "all": [
+          { "visited": "case-001:loc.kessler_cabin" },
+          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] },
+          { "timeBefore": "D4 02:00" }
+        ]
+      }
+    },
+    {
+      "id": "case-001:outcome.late_rescue",
+      "label": "Late rescue",
+      "priority": 20,
+      "terminal": true,
+      "trigger": {
+        "all": [
+          { "visited": "case-001:loc.kessler_cabin" },
+          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] }
+        ]
+      }
+    },
+    {
+      "id": "case-001:outcome.ran_out_of_time",
+      "label": "Ran out of time",
+      "priority": 10,
+      "terminal": true,
+      "trigger": { "timeAfter": "D4 08:00" }
+    }
+  ]
+}

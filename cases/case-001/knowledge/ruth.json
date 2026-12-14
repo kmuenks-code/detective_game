@@ -1,0 +1,60 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.ruth",
+      "entries": [
+        {
+          "factId": "case-001:fact.abduction",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_confronted",
+            "lieWith": "case-001:fact.lie_daniel_quit_and_left",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.not_voluntary",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "lieWith": "case-001:fact.daniel_took_payoff",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.location",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.scheme",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+            ]
+          }
+        },
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
+        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
+        { "factId": "case-001:fact.blackmail", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.blackmail" } }] } },
+        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "if_confronted", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
+        { "factId": "case-001:fact.hiding_plan", "belief": "true", "disclosure": { "default": "never" } }
+      ]
+    }
+  ]
+}

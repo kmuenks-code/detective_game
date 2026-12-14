@@ -1,0 +1,22 @@
+{
+  "entities": [
+    {
+      "id": "campaign:org.hollis_drug",
+      "kind": "organization",
+      "attrs": { "name": "Hollis Drug", "kind": "drug store with pharmacy" },
+      "links": [{ "rel": "located_at", "to": "campaign:loc.hollis_drug" }, { "rel": "part_of", "to": "campaign:org.hollis_corporate" }]
+    },
+    { "id": "campaign:org.hollis_corporate", "kind": "organization", "attrs": { "name": "Hollis Drug corporate" } },
+    {
+      "id": "campaign:org.pruitt_towing",
+      "kind": "organization",
+      "attrs": { "name": "Pruitt Towing and Recovery LLC", "fleetColor": "dark maroon", "cityContractTower": true },
+      "links": [{ "rel": "located_at", "to": "campaign:loc.pruitt_towing" }]
+    },
+    { "id": "campaign:org.the_lantern", "kind": "organization", "attrs": { "name": "The Lantern" }, "links": [{ "rel": "located_at", "to": "campaign:loc.the_lantern" }] },
+    { "id": "campaign:org.tire_shop", "kind": "organization", "attrs": { "name": "Tire shop" }, "links": [{ "rel": "located_at", "to": "campaign:loc.tire_shop" }] },
+    { "id": "campaign:org.harlan_feed", "kind": "organization", "attrs": { "name": "Harlan Farm and Feed" }, "links": [{ "rel": "located_at", "to": "campaign:loc.harlan_feed" }] },
+    { "id": "campaign:org.harlan_propane", "kind": "organization", "attrs": { "name": "Harlan County propane company" } },
+    { "id": "campaign:org.bus_line", "kind": "organization", "attrs": { "name": "Bus line serving the Bellwether depot" } }
+  ]
+}

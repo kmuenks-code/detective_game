@@ -1,4 +1,4 @@
-import { DAY, type GameTime } from "./time";
+import { DAY, formatGameTime, type GameTime } from "./time";
 
 /**
  * Maps game time (minutes relative to T0) onto the calendar, using the manifest's `t0Calendar`.
@@ -49,4 +49,21 @@ export function clockAt(t: GameTime, anchor: CalendarAnchor): ClockReading {
 
 export function isWeekend(weekday: number): boolean {
   return weekday === 0 || weekday === 6;
+}
+
+/**
+ * Formats game times for debug output and validator messages. When the case numbers its days
+ * (`t0DayNumber` with a `t0Calendar`), times read as in the case's bible: `D-1 23:30 (T-1d 08:30)`.
+ * Otherwise as offsets from T0: `T-1d 08:30`.
+ */
+export function caseTimeFormatter(m: { t0Calendar?: string | undefined; t0DayNumber?: number | undefined }): (t: GameTime) => string {
+  if (m.t0Calendar === undefined || m.t0DayNumber === undefined) return formatGameTime;
+  const anchor = parseT0Calendar(m.t0Calendar);
+  const dayNumber = m.t0DayNumber;
+  return (t) => {
+    const c = clockAt(t, anchor);
+    const hh = String(c.hour).padStart(2, "0");
+    const mm = String(c.minuteOfDay % 60).padStart(2, "0");
+    return `D${c.day + dayNumber} ${hh}:${mm} (${formatGameTime(t)})`;
+  };
 }

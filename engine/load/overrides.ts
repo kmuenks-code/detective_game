@@ -5,12 +5,14 @@ import { formatPath, type LoadError, type Located } from "./errors";
 const OVERRIDABLE = new Set(["retention", "requestTimes", "actionTimes", "legal", "travel", "reliability", "noise", "background"]);
 
 /**
- * Applies a case's overrides to the campaign world rules and re-validates the result.
- * Returns the effective rules the case runs with.
+ * Applies overrides to the campaign world rules, in order, and re-validates the result. Returns the
+ * effective rules the case runs with. A setting's overrides come first; a case may override the
+ * same key again (with its own in-world reason), but no package may override a key twice.
  */
 export function applyOverrides(
   base: WorldRules,
   overrides: readonly Located<RuleOverride>[],
+  settingRoot?: string,
 ): { rules: WorldRules; errors: LoadError[] } {
   const errors: LoadError[] = [];
   const draft = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
@@ -23,12 +25,13 @@ export function applyOverrides(
       errors.push({ ...where, message: `"${segs[0]}" can't be overridden. Overridable: ${[...OVERRIDABLE].join(", ")}` });
       continue;
     }
-    const prev = seen.get(o.rule);
+    const layer = settingRoot !== undefined && file.startsWith(`${settingRoot}/`) ? "setting" : "case";
+    const prev = seen.get(`${layer}|${o.rule}`);
     if (prev) {
       errors.push({ ...where, message: `"${o.rule}" is already overridden in ${prev}` });
       continue;
     }
-    seen.set(o.rule, file);
+    seen.set(`${layer}|${o.rule}`, file);
 
     let node: Record<string, unknown> = draft;
     for (const seg of segs.slice(0, -1)) {

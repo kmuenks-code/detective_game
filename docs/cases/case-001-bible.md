@@ -50,14 +50,14 @@ Twelve named characters: four inside the scheme, two red-herring anchors, and si
 | Character | Age | Case role | What they know | What they hide or get wrong | Disclosure |
 | --- | --- | --- | --- | --- | --- |
 | Daniel Mercer | 29 | Victim | Everything about the scheme and the abduction | n/a (found at the end) | Final interview after rescue confirms the story |
-| Erin Mercer | 33 | Reporting party, Daniel's sister | Daniel missed Sunday dinner; he gave her a sealed envelope on Day -4 | Doesn't know what the envelope is; thinks Daniel may have left over Maya | Volunteers basics; mentions the envelope only if asked about anything Daniel gave her or seemed worried about |
+| Erin Mercer | 33 | Reporting party, Daniel's sister | Daniel missed Sunday dinner; he gave her a sealed envelope on Day -4 | Doesn't know what the envelope is; thinks Daniel may have left over Maya (he told her on Day -4 that they had just broken up) | Volunteers basics; mentions the envelope only if asked about anything Daniel gave her or seemed worried about |
 | Ruth Kessler | 56 | Perpetrator (sympathetic), captor | The scheme, Wade, the abduction, the cabin | Lies that Daniel resigned in person and said he was leaving town; protects Cody above all | Stonewalls early. Breaks when shown that Wade's people are hunting Daniel or that Cody is exposed |
 | Cody Kessler | 26 | Accomplice, Ruth's son | The grab, the car drop, the cabin | Lies about his whereabouts on the night of Day -1 (claims he was home) | Cracks when confronted with depot CCTV or his cell-site data; gives up the cabin to shield Ruth |
 | Wade Pruitt | 47 | Ring handler, owner of Pruitt Towing | The scheme; believes Daniel took a payoff, growing suspicious | Denies knowing Ruth beyond "towed her car once" | Never confesses; caught by records and by Ruth and Cody flipping |
 | Travis Dunn | 34 | Wade's enforcer, tow driver, pill pickup "patient" | Tossed Daniel's apartment; tails Ruth after T+48 | Denies being near Linden Court | Refuses interview; evidence-only |
 | Dr. Alan Voss | 78 | Identity-misuse victim, retired prescriber | Retired 3 years ago, moved to Florida | Nothing | Phone interview: confirms he wrote none of these prescriptions |
 | Gary Holcomb | 51 | Store manager, red herring | Inventory gaps exist; promoted Daniel | Has been fudging shrink reports to hit corporate targets; evasive about inventory | Admits the fudging when shown that his adjustments don't match the controlled-drug gaps |
-| Maya Torres | 28 | Daniel's ex, red-herring support | Daniel talked constantly about leaving Bellwether | Honest; mistakes the date of their last call by a day | Volunteers freely |
+| Maya Torres | 28 | Daniel's ex, red-herring support | They broke up on Day -7; Daniel talked constantly about leaving Bellwether | Honest; mistakes the date of their last call by a day | Volunteers freely |
 | Jonah Reyes | 30 | Bartender at The Lantern, friend | Daniel said on Day -5 he was "about to come into some money" and "one of the bosses is dirty" | Honest; slightly off on the time (says about 10 pm, was 9:15 pm) | Volunteers the money line; the "dirty boss" line if asked about work |
 | Kendra Shaw | 27 | Shift lead, passed over for promotion | Saw Daniel lingering in the pharmacy area after close twice that week | Posted angry things about Daniel's promotion | Defensive at first; cooperative once she sees she isn't a suspect |
 | Lyle Hatcher | 61 | Propane delivery driver, Harlan County | Ruth called on Day 1 for an emergency propane fill at a cabin "nobody uses in winter" | Honest | Calls the tip line on Day 2 if a media appeal ran; otherwise found through Ruth's financial records |
@@ -74,9 +74,10 @@ Daniel disappeared at about 23:30 on Saturday (Day -1); Erin reports him missing
 | Months -14 to 0 | Ruth fills forged Voss prescriptions about twice a week. Wade's tow drivers pick up at the drive-thru as "patients". Wade pays Cody's debt down, then keeps Ruth in. | Ruth, Wade, Travis, 2 drivers | Dispensing records; drive-thru CCTV; tow-truck plate-reader hits; cash deposits to Pruitt Towing |
 | Day -20 | Daniel is promoted to assistant manager and starts closing shifts. Kendra posts angrily about it. | Daniel, Gary, Kendra | HR schedule; Kendra's posts |
 | Day -9, 22:30 | During close, Daniel finds the controlled-drug count doesn't reconcile and Voss's name repeats. He photographs the dispensing log. | Daniel | Register/system login after close; photos on Daniel's phone (phone missing) and in the envelope |
+| Day -7 | Daniel and Maya break up, less than a week before he vanishes. | Daniel, Maya | Maya's and Erin's accounts (supports the voluntary-departure theory) |
 | Days -8 to -4 | Daniel watches drive-thru pickups and notes the same tow drivers. He lingers in the pharmacy after close twice. | Daniel, Kendra (witness) | Store CCTV; Kendra's knowledge |
 | Day -5, 21:15 | At The Lantern, Daniel tells Jonah he's "about to come into some money" and "one of the bosses is dirty". | Daniel, Jonah | Bar card transaction; Jonah's knowledge |
-| Day -4, 18:00 | Daniel gives Erin a sealed envelope: "just hold this for me." It holds printed photos of the log and a list of pickup dates and truck numbers. | Daniel, Erin | Envelope (physical evidence) |
+| Day -4, 18:00 | Daniel gives Erin a sealed envelope: "just hold this for me." It holds printed photos of the log and a list of pickup dates and truck numbers. He also tells her he and Maya broke up. | Daniel, Erin | Envelope (physical evidence) |
 | Day -4 | Daniel posts about quitting and starting over somewhere new. | Daniel | Social posts |
 | Day -3, 22:20 | After close, Daniel confronts Ruth in the back office: $25,000 in 72 hours, and copies exist "if anything happens to me." | Daniel, Ruth | Both badged out late (alarm log) |
 | Day -3, 22:40 | Ruth calls Pruitt Towing's business line from her own cell, 11 minutes. | Ruth, Wade | Phone records |
@@ -240,7 +241,7 @@ Once Wade's threat clock reaches Stage 1, a tow driver calls the tip line claimi
 
 ### Red herrings
 
-**1. Voluntary departure.** Ruth and Cody staged it deliberately, and Daniel's own posts and Maya's account make it plausible. It is the first theory any officer would reach. Ruled out by fact.not\_voluntary paths A to C.
+**1. Voluntary departure.** Ruth and Cody staged it deliberately, and Daniel's own posts, his recent breakup with Maya and Maya's account make it plausible. It is the first theory any officer would reach. Ruled out by fact.not\_voluntary paths A to C.
 
 **2. Gary Holcomb.** Gary's anxious missed-shift texts, his evasiveness about inventory, and a real gap in the store's numbers make him look like the man Daniel caught. His actual secret is fudging shrink reports to hit corporate targets. Ruled out because his adjustments are in cosmetics and general merchandise, never in controlled drugs.
 

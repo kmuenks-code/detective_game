@@ -1,0 +1,656 @@
+{
+  "schedule": [
+    {
+      "id": "case-001:sched.parking_ticket",
+      "description": "Daniel's car gets a parking ticket in the depot lot (police records).",
+      "at": "D1 10:00",
+      "when": {
+        "entityAt": [
+          "case-001:veh.daniel_car",
+          "campaign:loc.bus_depot_lot"
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.parking_ticket",
+              "type": "parking_ticket",
+              "actors": [
+                "case-001:veh.daniel_car"
+              ],
+              "location": "campaign:loc.bus_depot_lot",
+              "tags": [
+                "background"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:sched.car_towed",
+      "description": "The city's contract tower, Pruitt Towing, removes the ticketed car from the depot lot. Daniel's phone is in the glovebox, so it goes too.",
+      "at": "D2 08:00",
+      "when": {
+        "entityAt": [
+          "case-001:veh.daniel_car",
+          "campaign:loc.bus_depot_lot"
+        ]
+      },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.car_towed",
+              "duration": 20,
+              "type": "entity_relocated",
+              "actors": [
+                "case-001:veh.daniel_car"
+              ],
+              "location": "campaign:loc.pruitt_towing",
+              "payload": {
+                "entity": "case-001:veh.daniel_car",
+                "from": "campaign:loc.bus_depot_lot"
+              },
+              "tags": [
+                "background"
+              ]
+            },
+            {
+              "id": "case-001:evt.phone_towed_with_car",
+              "duration": 20,
+              "type": "entity_relocated",
+              "actors": [
+                "case-001:phone.daniel"
+              ],
+              "location": "campaign:loc.pruitt_towing",
+              "payload": {
+                "entity": "case-001:phone.daniel",
+                "from": "campaign:loc.bus_depot_lot"
+              },
+              "tags": [
+                "background"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "relocateEntity",
+          "entity": "case-001:veh.daniel_car",
+          "to": "campaign:loc.pruitt_towing"
+        },
+        {
+          "type": "relocateEntity",
+          "entity": "case-001:phone.daniel",
+          "to": "campaign:loc.pruitt_towing"
+        }
+      ]
+    },
+    {
+      "id": "case-001:sched.supply_run_d1",
+      "description": "Ruth's Day 1 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. Day 1 adds the emergency propane order (call 20:40, chosen) and its delivery at the cabin on Day 2 at 10:00 (chosen; 3b report). A Ruth interview moves the next run two hours earlier.",
+      "at": "D1 16:30",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.supply_d1.phone_home",
+              "duration": 240,
+              "type": "phone_stationary",
+              "actors": [
+                "case-001:phone.ruth"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.ruth_phone_left_home"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.trip_out",
+              "duration": 58,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "from": "case-001:loc.ruth_home",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.cr14_out",
+              "offset": 47,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.feed_store",
+              "offset": 58,
+              "duration": 17,
+              "type": "shopping",
+              "actors": [
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "items": [
+                  "space heater",
+                  "blankets",
+                  "groceries",
+                  "first-aid supplies"
+                ]
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.card",
+              "offset": 61,
+              "type": "card_transaction",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:acct.ruth_card"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.trip_cabin",
+              "offset": 75,
+              "duration": 20,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "payload": {
+                "from": "campaign:loc.harlan_feed",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.care",
+              "offset": 95,
+              "duration": 75,
+              "type": "care",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:char.daniel"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.trip_home",
+              "offset": 170,
+              "duration": 65,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "payload": {
+                "from": "case-001:loc.kessler_cabin",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.cr14_back",
+              "offset": 187,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.propane_call",
+              "offset": 250,
+              "duration": 6,
+              "type": "call",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:phone.ruth",
+                "case-001:char.lyle",
+                "case-001:phone.lyle"
+              ],
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.cabin_propane_order"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.propane_delivery",
+              "offset": 1050,
+              "duration": 20,
+              "type": "delivery",
+              "actors": [
+                "case-001:char.lyle"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "payload": {
+                "goods": "emergency propane fill"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.cabin_propane_order",
+                "case-001:fact.location"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:sched.supply_run_d2",
+      "description": "Ruth's Day 2 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. A Ruth interview moves the next run two hours earlier.",
+      "at": "D2 16:30",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.supply_d2.phone_home",
+              "duration": 240,
+              "type": "phone_stationary",
+              "actors": [
+                "case-001:phone.ruth"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.ruth_phone_left_home"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.trip_out",
+              "duration": 58,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "from": "case-001:loc.ruth_home",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.cr14_out",
+              "offset": 47,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.feed_store",
+              "offset": 58,
+              "duration": 17,
+              "type": "shopping",
+              "actors": [
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "items": [
+                  "space heater",
+                  "blankets",
+                  "groceries",
+                  "first-aid supplies"
+                ]
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.card",
+              "offset": 61,
+              "type": "card_transaction",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:acct.ruth_card"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.trip_cabin",
+              "offset": 75,
+              "duration": 20,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "payload": {
+                "from": "campaign:loc.harlan_feed",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.care",
+              "offset": 95,
+              "duration": 75,
+              "type": "care",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:char.daniel"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.trip_home",
+              "offset": 170,
+              "duration": 65,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "payload": {
+                "from": "case-001:loc.kessler_cabin",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d2.cr14_back",
+              "offset": 187,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:sched.supply_run_d3",
+      "description": "Ruth's Day 3 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. A Ruth interview moves the next run two hours earlier.",
+      "at": "D3 16:30",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.supply_d3.phone_home",
+              "duration": 240,
+              "type": "phone_stationary",
+              "actors": [
+                "case-001:phone.ruth"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.ruth_phone_left_home"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.trip_out",
+              "duration": 58,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "from": "case-001:loc.ruth_home",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.cr14_out",
+              "offset": 47,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.feed_store",
+              "offset": 58,
+              "duration": 17,
+              "type": "shopping",
+              "actors": [
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "items": [
+                  "space heater",
+                  "blankets",
+                  "groceries",
+                  "first-aid supplies"
+                ]
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.card",
+              "offset": 61,
+              "type": "card_transaction",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:acct.ruth_card"
+              ],
+              "location": "campaign:loc.harlan_feed",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.trip_cabin",
+              "offset": 75,
+              "duration": 20,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "payload": {
+                "from": "campaign:loc.harlan_feed",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.care",
+              "offset": 95,
+              "duration": 75,
+              "type": "care",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:char.daniel"
+              ],
+              "location": "case-001:loc.kessler_cabin",
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.trip_home",
+              "offset": 170,
+              "duration": 65,
+              "type": "trip",
+              "actors": [
+                "case-001:char.ruth",
+                "case-001:veh.ruth_car"
+              ],
+              "location": "case-001:loc.ruth_home",
+              "payload": {
+                "from": "case-001:loc.kessler_cabin",
+                "mode": "car"
+              },
+              "tags": [
+                "core"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d3.cr14_back",
+              "offset": 187,
+              "type": "vehicle_pass",
+              "actors": [
+                "case-001:veh.ruth_car",
+                "case-001:char.ruth"
+              ],
+              "location": "campaign:loc.cr14_junction",
+              "payload": {
+                "vehicle": "case-001:veh.ruth_car"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.location"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

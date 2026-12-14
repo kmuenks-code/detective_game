@@ -1,6 +1,6 @@
 import type { BakedCase } from "../../engine/bake/bake";
 import type { Origin } from "../../engine/load/case-package";
-import type { GameState } from "../../engine/runtime/game";
+import { makeRuntime, startGame, step, type GameState } from "../../engine/runtime/game";
 import { checkKnowledge } from "./knowledge";
 import { checkPhysical } from "./physical";
 import type { Finding } from "./types";
@@ -13,14 +13,33 @@ const byTimeThenId = (a: { t: number; id: string }, b: { t: number; id: string }
  * Repeat instances (`<template>.n<k>`) are reported where their template was authored.
  */
 export function validateRun(b: BakedCase, state: GameState): Finding[] {
+  const merged = withRunEvents(b, state);
+  return [...checkPhysical(merged), ...checkKnowledge(merged)];
+}
+
+/** The baked case with a run's appended events merged into its log (origins mapped to their templates). */
+export function withRunEvents(b: BakedCase, state: GameState): BakedCase {
   const appended = state.world.appendedEvents;
   const origins = new Map<string, Origin>(b.origins);
   for (const e of appended) {
     if (origins.has(e.id)) continue;
-    const m = /^(.*)\.n\d+$/.exec(e.id);
+    const m = /^(.*)\.[ns]\d+$/.exec(e.id);
     const o = m ? b.origins.get(m[1]!) : undefined;
     if (o) origins.set(e.id, o);
   }
-  const merged: BakedCase = { ...b, origins, events: [...b.events, ...appended].sort(byTimeThenId) };
-  return [...checkPhysical(merged), ...checkKnowledge(merged)];
+  return { ...b, origins, events: [...b.events, ...appended].sort(byTimeThenId) };
+}
+
+/**
+ * The baseline run: the case played with no player actions until it ends (the time limit or a
+ * terminal outcome). It is what the world does by itself: scheduled changes and time-triggered
+ * rules. `case:check` validates its log, so events that scheduled changes append after T0 (and
+ * the knowledge they carry) are checked like baked ones.
+ */
+export function baselineRun(b: BakedCase): GameState {
+  const rt = makeRuntime(b);
+  const s = startGame(rt);
+  const r = step(rt, s, { type: "wait", minutes: b.manifest.timeLimit });
+  if (!r.ok) throw new Error(`Baseline run failed: ${r.errors.join("; ")}`);
+  return r.state;
 }

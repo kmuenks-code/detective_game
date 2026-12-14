@@ -1,0 +1,5 @@
+{
+  "overrides": [
+    { "rule": "retention.cctv_town_square", "value": 10080, "reason": "The town square camera records to the council's server, which keeps a week." }
+  ]
+}

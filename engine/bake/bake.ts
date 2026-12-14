@@ -12,6 +12,7 @@ import { effectiveNoise } from "../model/world-rules";
 import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { traceKnowledge } from "./knowledge";
+import { expandSeries } from "./series";
 
 /**
  * Bake the world (DESIGN §4): authored events + background generators → one world event log.
@@ -25,6 +26,8 @@ import { traceKnowledge } from "./knowledge";
 export interface BakeInfo {
   seed: string;
   authoredEvents: number;
+  /** Events made from event series (counted apart from authoredEvents). */
+  seriesEvents: number;
   generatedEvents: number;
   generatedEntities: number;
   /** Per generator id. */
@@ -44,6 +47,8 @@ export interface BakedCase extends Omit<LoadedCase, "events" | "entities"> {
   origins: ReadonlyMap<string, Origin>;
   /** Generated id → the id of the generator that made it. */
   generatedBy: ReadonlyMap<string, string>;
+  /** Series occurrence id (`<template>.s<k>`) → its template id. */
+  seriesTemplateOf: ReadonlyMap<string, string>;
   /** knowledgeKey(character, fact) → the earliest time the character could know it. */
   knownFrom: ReadonlyMap<string, GameTime>;
   bake: BakeInfo;
@@ -69,6 +74,13 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   const generated: { entities: Entity[]; events: WorldEvent[] } = { entities: [], events: [] };
   const stats: Record<string, GeneratorStats> = {};
   const generatedBy = new Map<string, string>();
+
+  // Event series first: they are ground truth, written once and repeated.
+  const series = expandSeries(c.series, anchor, rng);
+  for (const [id, tpl] of series.templateOf) {
+    const o = c.origins.get(tpl);
+    if (o) origins.set(id, o);
+  }
 
   for (const type of GENERATOR_ORDER) {
     const configs = c.generators.filter((g): g is GeneratorConfig => g.type === type);
@@ -96,7 +108,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     Object.assign(stats, out.stats);
   }
 
-  const events = [...c.events, ...generated.events].sort(byTimeThenId);
+  const events = [...c.events, ...series.events, ...generated.events].sort(byTimeThenId);
   const { knownFrom } = traceKnowledge(events, c.characters);
 
   const baked: BakedCase = {
@@ -106,10 +118,12 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     events,
     origins,
     generatedBy,
+    seriesTemplateOf: series.templateOf,
     knownFrom,
     bake: {
       seed,
       authoredEvents: c.events.length,
+      seriesEvents: series.events.length,
       generatedEvents: generated.events.length,
       generatedEntities: generated.entities.length,
       generators: stats,

@@ -1,0 +1,13 @@
+{
+  "entities": [
+    { "id": "campaign:loc.town_hall", "kind": "location", "attrs": { "name": "Town hall" } },
+    { "id": "campaign:loc.town_square", "kind": "location", "attrs": { "name": "Town square" } },
+    {
+      "id": "campaign:src.square_camera",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "retention": "cctv_town_square" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.town_square" }]
+    }
+  ],
+  "travel": [{ "between": ["campaign:loc.town_hall", "campaign:loc.town_square"], "minutes": "5m" }]
+}

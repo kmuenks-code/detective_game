@@ -1,0 +1,23 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.cody",
+      "entries": [
+        {
+          "factId": "case-001:fact.car_staged",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_confronted",
+            "lieWith": "case-001:fact.lie_cody_home_saturday",
+            "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }]
+          }
+        },
+        { "factId": "case-001:fact.abduction", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
+        { "factId": "case-001:fact.location", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
+        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
+        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
+        { "factId": "case-001:fact.hiding_plan", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } }
+      ]
+    }
+  ]
+}

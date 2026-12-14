@@ -34,6 +34,7 @@ export const ID_KINDS = [
   "flag",
   "topic",
   "gen",
+  "series",
 ] as const;
 export type IdKind = (typeof ID_KINDS)[number];
 
@@ -112,6 +113,8 @@ export const TopicId = idOfKinds(["topic"]).brand<"TopicId">();
 export type TopicId = z.infer<typeof TopicId>;
 export const GenId = idOfKinds(["gen"]).brand<"GenId">();
 export type GenId = z.infer<typeof GenId>;
+export const SeriesId = idOfKinds(["series"]).brand<"SeriesId">();
+export type SeriesId = z.infer<typeof SeriesId>;
 export const VehId = idOfKinds(["veh"]).brand<"VehId">();
 export type VehId = z.infer<typeof VehId>;
 

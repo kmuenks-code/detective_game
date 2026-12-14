@@ -1,0 +1,19 @@
+{
+  "overrides": [
+    {
+      "rule": "retention.cctv_linden_court",
+      "value": 2880,
+      "reason": "The Linden Court landlord's cheap DVR keeps only 48 hours of footage."
+    },
+    {
+      "rule": "retention.cctv_depot",
+      "value": 20160,
+      "reason": "OPEN (3b report): the bible gives the depot CCTV 14-day retention but no in-world reason."
+    },
+    {
+      "rule": "retention.plate_reader_depot",
+      "value": 20160,
+      "reason": "OPEN (3b report): the bible gives the depot lot plate reader 14-day retention but no in-world reason."
+    }
+  ]
+}

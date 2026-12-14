@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "toy_town",
+  "name": "Toy Town (test fixture)",
+  "description": "A shared setting for loader tests: a town hall, a square with a camera, and the road between them."
+}

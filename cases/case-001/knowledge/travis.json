@@ -1,0 +1,12 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.travis",
+      "entries": [
+        { "factId": "case-001:fact.apartment_search", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never" } }
+      ]
+    }
+  ]
+}

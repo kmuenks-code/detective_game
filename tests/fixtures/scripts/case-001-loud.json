@@ -1,0 +1,7 @@
+{
+  "description": "Loud run: an early media appeal (+2 suspicion). Stage 1 fires at once, Travis tails Ruth on her Day 2 run, strike near T+40; the early appeal also brings Lyle's tip on Day 2. (Wade isn't known at T0, so he can't be interviewed yet.)",
+  "commands": [
+    { "type": "act", "action": "campaign:act.media_appeal" },
+    { "type": "wait", "minutes": 4320 }
+  ]
+}

@@ -11,6 +11,7 @@
           "events": [
             {
               "id": "case-000:evt.van_towed_to_impound",
+              "duration": 25,
               "type": "entity_relocated",
               "actors": ["case-000:veh.van"],
               "location": "case-000:loc.impound_lot",

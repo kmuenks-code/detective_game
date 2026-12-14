@@ -1,0 +1,12 @@
+{
+  "knowledge": [
+    {
+      "character": "case-001:char.erin",
+      "entries": [
+        { "factId": "case-001:fact.daniel_missed_dinner", "belief": "true", "disclosure": { "default": "volunteer" } },
+        { "factId": "case-001:fact.envelope_given", "belief": "true", "disclosure": { "default": "if_asked" } },
+        { "factId": "case-001:fact.daniel_maya_breakup", "belief": "true", "disclosure": { "default": "volunteer" } }
+      ]
+    }
+  ]
+}

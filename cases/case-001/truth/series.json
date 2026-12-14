@@ -1,0 +1,96 @@
+{
+  "series": [
+    {
+      "id": "case-001:series.forged_fills",
+      "description": "Ruth fills forged Voss prescriptions about twice a week (bible: Months -14 to 0). Wade's tow drivers pick up at the drive-thru as patients, drive back past the Route 9 reader, and Wade banks the cash the next day. Weekdays and times are chosen (3b report): Saturday 14:00 and Tuesday 16:20, matching the two pickups Daniel watched. Days -8 and -5 are authored as single events.",
+      "recurrence": {
+        "from": "D-424 00:00",
+        "to": "D-1 00:00",
+        "weekly": [
+          { "weekday": 6, "time": "14:00" },
+          { "weekday": 2, "time": "16:20" }
+        ],
+        "jitter": "25m",
+        "except": [
+          { "from": "D-8 00:00", "to": "D-7 00:00" },
+          { "from": "D-5 00:00", "to": "D-4 00:00" }
+        ]
+      },
+      "slots": {
+        "pickup": {
+          "order": "cycle",
+          "values": [
+            { "driver": "case-001:char.travis", "truck": "case-001:veh.travis_truck" },
+            { "driver": "case-001:char.driver_a", "truck": "case-001:veh.driver_a_truck" },
+            { "driver": "case-001:char.driver_b", "truck": "case-001:veh.driver_b_truck" }
+          ]
+        }
+      },
+      "events": [
+        {
+          "id": "case-001:evt.forged_fill",
+          "type": "dispense",
+          "actors": ["case-001:char.ruth"],
+          "location": "campaign:loc.hollis_drug",
+          "payload": { "prescriber": "Dr. Alan Voss", "drug": "opioid", "payment": "cash", "pickup": "drive-thru" },
+          "tags": ["conspiracy"],
+          "facts": ["case-001:fact.scheme"]
+        },
+        {
+          "id": "case-001:evt.forged_pickup",
+          "offset": "20m",
+          "duration": "3m",
+          "type": "pickup",
+          "actors": ["$pickup.driver", "$pickup.truck"],
+          "location": "campaign:loc.hollis_drug_drive_thru",
+          "tags": ["conspiracy"],
+          "facts": ["case-001:fact.wade_ring", "case-001:fact.scheme"]
+        },
+        {
+          "id": "case-001:evt.forged_pickup_route9",
+          "offset": "35m",
+          "type": "vehicle_pass",
+          "actors": ["$pickup.truck", "$pickup.driver"],
+          "location": "campaign:loc.route9",
+          "payload": { "vehicle": "$pickup.truck" },
+          "tags": ["conspiracy"],
+          "facts": ["case-001:fact.wade_ring"]
+        },
+        {
+          "id": "case-001:evt.pruitt_cash_deposit",
+          "offset": "18h",
+          "type": "cash_deposit",
+          "actors": ["case-001:char.wade", "case-001:acct.pruitt_business"],
+          "tags": ["conspiracy"],
+          "facts": ["case-001:fact.wade_ring"]
+        }
+      ]
+    },
+    {
+      "id": "case-001:series.gary_shrink",
+      "description": "Gary's monthly inventory report and the shrink adjustment he makes to hit targets (bible: red herring 2). Monthly cadence and 09:00 are chosen (3b report).",
+      "recurrence": { "from": "D-180 09:00", "to": "D0 00:00", "every": "30d" },
+      "events": [
+        {
+          "id": "case-001:evt.inventory_report",
+          "duration": "20m",
+          "type": "inventory_report",
+          "actors": ["case-001:char.gary"],
+          "location": "campaign:loc.hollis_drug",
+          "tags": ["red_herring"],
+          "facts": ["case-001:fact.inventory_gaps"]
+        },
+        {
+          "id": "case-001:evt.shrink_adjustment",
+          "offset": "30m",
+          "type": "shrink_adjustment",
+          "actors": ["case-001:char.gary"],
+          "location": "campaign:loc.hollis_drug",
+          "payload": { "departments": ["cosmetics", "general merchandise"] },
+          "tags": ["red_herring"],
+          "facts": ["case-001:fact.gary_fudges_shrink", "case-001:fact.gary_unrelated"]
+        }
+      ]
+    }
+  ]
+}
