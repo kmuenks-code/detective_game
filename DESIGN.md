@@ -187,6 +187,8 @@ interface EvidenceItem {
 }
 
 // ---------- Actions ----------
+// Standard actions are defined once by a subsystem or the campaign, not per case.
+// timeCost and processingTime default from world-rules.json (§11.2).
 interface ActionDef {
   id: ID;
   label: string;
@@ -438,19 +440,29 @@ Each milestone should end with something runnable and with tests.
 1. **Schemas and seed RNG.** Zod schemas for entities, events, facts, characters, evidence, actions, outcomes, and the `Condition` language (including counters and entity location). Load a tiny toy case (`case-000`).
 2. **Case compiler v0.** Authored events + one background generator (vehicle traffic past cameras) → baked event log. Validation script.
 3. **Clock, actions and world reactions.** Time costs, travel, async inbox, scheduled world changes (including entity relocation), case counters, and behavior rules triggered by actions, times and counter thresholds.
+   - **Standard actions are defined once, not per case.** Interview, visit, travel and records requests live at campaign or subsystem level. Their time costs and processing times come from `world-rules.json`, and whether a source still exists comes from its attributes plus world rules (e.g. footage availability from the camera's retention), not a hand-written deadline. A case authors only actions that are truly unique to it, and overrides a cost only with an in-world reason.
+   - **Repeatable rules get unique event ids.** Events appended by a rule that can fire more than once get ids from a template (rule id + firing count), so a second firing never collides with the first.
    - **3b. Case 001 truth stress test.** Translate the bible's characters, locations and ground-truth timeline into `cases/case-001/truth/` and `world/` as data. It only needs to compile and pass the validators (physical consistency, knowledge consistency, provenance). Report any plot holes the validators find so the bible can be fixed. No interview text, generators or UI yet.
+     - **Decide first: shared setting package.** Before Case 001's locations are written into the case, decide whether the town (locations, travel table, background fleet, recurring characters) lives in a shared `campaign:` package with the same folder layout as a case, loaded before it (§11.3, §11.4). A later case in the same town would then extend it instead of copying it.
 4. **Two subsystems end to end:** CCTV and vehicle registration/plate readers (they share `vehicle_pass` events), with a minimal UI to request, browse, filter, and sort. This proves the subsystem-registry pattern.
+   - **Subsystem contract.** Define one `SubsystemDef` interface, shaped like the generator registry: the event types it projects, the entity attributes and link types it reads, its standard actions, its resolver, its consent rules, its evidence fields and viewer columns, and its own load-time checks. Load checks move out of the single integrity file into the subsystem that owns them.
+   - **Checked vocabulary.** Event types, entity attributes (per kind and source type) and link types (`covers`, `registered_to`, …) are registered by the subsystems that use them. An unknown name is an error, or a warning when no subsystem reads it, so a typo can't silently hide evidence. Attribute names now hard-coded in generators and validators (`plate`, `bodyType`, `payload.from`) move into the registry. Overrides must be tied to the entity they apply to (e.g. a camera names its retention override).
+   - **Typed evidence.** Each subsystem defines the fields of its evidence and how the viewer shows them, so the same kind of evidence looks the same in every case with no case-specific UI code.
+   - **Authored data matches evidence by content, never by id.** Evidence ids exist only at runtime, so conditions in case data (`hasEvidence`) refer to what evidence shows (subsystem, subject, time), and a literal evidence id is a load error.
+   - **Second toy case.** Add `cases/case-002/`: small, in different data, using only existing mechanisms. From here on it loads, bakes and validates in the test suite at every milestone, so case-specific code is caught as soon as it appears.
 5. **Evidence browser and cross-reference** across categories.
 6. **Timeline workspace** with four lanes and evidence links.
 7. **Interviews:** topic-based, with stance, confrontation and topic-specific disclosures.
-8. **Remaining Tier 1 subsystems:** phone records, location data, police records, public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization.
+8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, police records, public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization.
 9. **Board and notebook.**
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
-12. **Proof of reusability:** expand "Case 000" into a small playable case in different data that runs with zero engine changes.
+12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.
 
 Don't build progression, physical forensics depth, or visuals until milestone 11 plays well.
+
+**Reusability check at every milestone.** A new case should need new data, not new code. A new *subsystem* or *generator* may need code, written once and generic. Each milestone's summary says whether anything it added is case-specific, and the second toy case must keep passing.
 
 ---
 
@@ -493,7 +505,8 @@ A case is a self-contained data folder that the engine loads with no code change
   text/             interview snippets, document text, post text, debrief hints
 ```
 
-- **Subsystems are plugins.** Each evidence category registers itself (schema, resolver, actions, UI viewer, consent rules) in a registry. A manifest lists which subsystems the case uses. A future subsystem is added once and is then available to every case.
+- **Subsystems are plugins.** Each evidence category registers itself (event types, entity attributes and link types it reads, evidence fields, resolver, standard actions, UI viewer, consent rules, load checks) in a registry. A manifest lists which subsystems the case uses. A future subsystem is added once and is then available to every case.
+- **Case data uses checked names.** Event types, attributes and link types come from the registries, and standard actions and their costs come from subsystems and world rules. A case adds data in those formats. It doesn't redefine shared actions or invent names the engine can't check.
 - **Authoring tools are part of the engine.** The compiler, the consistency validator, the solvability checker and the god-mode debugger are what make authoring case 2–7 fast. Treat them as product features for the author, not throwaway scripts.
 - Keep a **case-authoring guide** (`docs/CASE_AUTHORING.md`) that grows as the engine grows. It describes every field, condition type, counter, behavior rule and generator, with a worked toy example.
 
