@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Session } from "../../engine/public";
 import { ActionPanel } from "./ActionPanel";
 import { EvidenceBrowser } from "./EvidenceBrowser";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
+import { Interviews } from "./Interviews";
 import { KnownEntities } from "./KnownEntities";
 import { People } from "./People";
 import { Timeline } from "./Timeline";
@@ -15,6 +16,7 @@ const WORKSPACES = [
   { id: "evidence", label: "Evidence" },
   { id: "timeline", label: "Timeline" },
   { id: "people", label: "People" },
+  { id: "interviews", label: "Interviews" },
   { id: "known", label: "Known" },
 ] as const;
 type Workspace = (typeof WORKSPACES)[number]["id"];
@@ -26,7 +28,16 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [person, setPerson] = useState<string | null>(null);
-  const [view, setView] = useState<Workspace>("evidence");
+  // Starting an interview, or coming back to one, brings it up.
+  const talkingSeq = player.interviews.find((i) => i.endedAt === undefined)?.seq;
+  const [view, setView] = useState<Workspace>(talkingSeq === undefined ? "evidence" : "interviews");
+  useEffect(() => {
+    if (talkingSeq !== undefined) setView("interviews");
+  }, [talkingSeq]);
+  const openPerson = (id: string) => {
+    setPerson(id);
+    setView("people");
+  };
   const showEvidence = (f: Filter, open?: string | null) => {
     setFilter(f);
     if (open !== undefined) setSelected(open);
@@ -38,7 +49,7 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   };
   const showRecords = (label: string, ids: readonly string[]) => showEvidence({ ...EMPTY_FILTER, only: { label, ids } }, ids.length === 1 ? ids[0]! : null);
   const people = session.people().length;
-  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, people, known: player.knownEntities.length - people };
+  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, people, interviews: player.interviews.length, known: player.knownEntities.length - people };
   const count = (id: Workspace) => (counts[id] === undefined ? "" : ` (${counts[id]})`);
 
   return (
@@ -113,10 +124,8 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
                 const e = player.timeline.find((x) => x.id === id);
                 if (e) editEntry(startEditing(draftOf(e), e.id));
               }}
-              onOpenPerson={(id) => {
-                setPerson(id);
-                setView("people");
-              }}
+              onOpenPerson={openPerson}
+              onShownTo={() => setView("interviews")}
             />
           </div>
           <div role="tabpanel" aria-labelledby="ws-timeline" hidden={view !== "timeline"}>
@@ -130,6 +139,9 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
           </div>
           <div role="tabpanel" aria-labelledby="ws-people" hidden={view !== "people"}>
             <People session={session} player={player} selected={person} setSelected={setPerson} onShowRecords={showRecords} onInvolving={(id) => showEvidence(pivotOn(id))} />
+          </div>
+          <div role="tabpanel" aria-labelledby="ws-interviews" hidden={view !== "interviews"}>
+            <Interviews session={session} player={player} onShowRecords={showRecords} onOpenPerson={openPerson} />
           </div>
           <div role="tabpanel" aria-labelledby="ws-known" hidden={view !== "known"}>
             <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} />

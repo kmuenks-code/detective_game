@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { Condition } from "./condition";
-import { CharId, EntityId, FactId, LocId, SubsystemId, TopicId } from "./ids";
+import { CharId, EntityId, FactId, LocId, SubsystemId } from "./ids";
 import { entityBaseShape } from "./entity";
+import { InterviewProfile, TopicMatch } from "./interview";
 
 export const CaseRole = z.enum([
   "victim",
@@ -22,12 +23,15 @@ export type Belief = z.infer<typeof Belief>;
 
 export const Disclosure = z.strictObject({
   default: DisclosureLevel,
-  /** Any of these unlocks disclosure (evidence presented, stance, time elapsed...). */
+  /**
+   * Any of these unlocks disclosure (evidence, stance, time elapsed...). `hasEvidenceMatching` here
+   * means a record the player has *shown* this character, not one they merely hold.
+   */
   unlockedBy: z.array(Condition).optional(),
   /** A false fact the character asserts instead, until the truth is unlocked. */
   lieWith: FactId.optional(),
-  /** Only disclosed when asked about one of these topics (interview semantics: milestone 7). */
-  topics: z.array(TopicId).min(1).optional(),
+  /** Only these questions reach it. Without them, open questions about what the fact is `about` do. */
+  topics: z.array(TopicMatch).min(1).optional(),
 });
 export type Disclosure = z.infer<typeof Disclosure>;
 
@@ -103,6 +107,8 @@ export const Character = z.strictObject({
   caseRole: CaseRole,
   knowledge: z.array(KnowledgeEntry).default([]),
   consentAuthority: z.array(ConsentAuthority).default([]),
+  /** How they take to being interviewed, where it differs from world rules. */
+  interview: InterviewProfile.optional(),
 });
 export type Character = z.infer<typeof Character>;
 

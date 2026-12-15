@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { ActId, CaseNamespace, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId } from "./ids";
+import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId } from "./ids";
 import { EvidenceHidden, EvidenceView } from "./evidence";
+import { InterviewMemory, InterviewRecord } from "./interview";
 import { WorldEvent } from "./event";
 import { AuthorizationKind } from "./legal";
 import { SavedQuery } from "./query";
@@ -51,6 +52,8 @@ export const WorldRuntime = z.strictObject({
   scheduleShifts: z.record(SchedId, z.number().int()),
   /** Hidden provenance of every evidence item handed to the player. */
   evidenceProvenance: z.record(EvId, EvidenceHidden),
+  /** Everyone the player has interviewed: their stance, what they were shown and what they told (milestone 7). */
+  interviews: z.record(CharId, InterviewMemory).default({}),
 });
 export type WorldRuntime = z.infer<typeof WorldRuntime>;
 
@@ -68,6 +71,10 @@ export const ActionResultCode = z.enum([
   "ok",
   /** On-site action: the target was no longer there when the player arrived. */
   "not_there",
+  /** Interviews: the person couldn't be reached. Conditions (`actionTaken`) don't count it. */
+  "unreachable",
+  /** Interviews: the person wouldn't talk. */
+  "refused",
 ]);
 export type ActionResultCode = z.infer<typeof ActionResultCode>;
 
@@ -165,6 +172,8 @@ export const PlayerState = z.strictObject({
   timeline: z.array(TimelineEntry).default([]),
   /** The player's notes on people and things they know (milestone 6.5). Workspace only. */
   entityNotes: z.record(EntityId, z.string()).default({}),
+  /** Every interview so far, in order. One without `endedAt` is still going on (milestone 7). */
+  interviews: z.array(InterviewRecord).default([]),
   // board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;

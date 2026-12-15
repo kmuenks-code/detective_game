@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { ActId, CtrId, EntityId, EvtId, FactId, FlagId, LocId, RuleId, Slug, SubsystemId } from "./ids";
+import { ActId, CharId, CtrId, EntityId, EvtId, FactId, FlagId, LocId, RuleId, Slug, SubsystemId } from "./ids";
 import { Duration, GameTime } from "./time";
 import { LegalBasis } from "./legal";
+import { StanceAxis } from "./stance";
 
 /**
  * The Condition language: a small, data-only predicate language used by action prerequisites,
@@ -77,6 +78,17 @@ export const ActionMatch = z.strictObject({
 }).refine(noMixedWindow.check, noMixedWindow.message);
 export type ActionMatch = z.infer<typeof ActionMatch>;
 
+/** How a character feels about the player (DESIGN §6.4): one axis, 0 to 3, at least or below a level. */
+export const StanceTest = z
+  .strictObject({
+    character: CharId,
+    axis: StanceAxis,
+    atLeast: z.number().int().min(0).optional(),
+    below: z.number().int().min(1).optional(),
+  })
+  .refine((s) => s.atLeast !== undefined || s.below !== undefined, { message: "Give atLeast, below or both" });
+export type StanceTest = z.infer<typeof StanceTest>;
+
 const CounterTest = z.tuple([CtrId, z.number().int()]);
 
 /** Operator → operand schema for every non-recursive form. */
@@ -93,6 +105,7 @@ const LEAF_OPERANDS = {
   actionTaken: z.union([ActId, ActionMatch]),
   entityAt: z.tuple([EntityId, LocId]),
   campaignFlag: FlagId,
+  stance: StanceTest,
 } as const;
 
 type LeafOperands = typeof LEAF_OPERANDS;

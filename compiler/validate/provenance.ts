@@ -14,7 +14,7 @@ const CHECK = "provenance";
  * every evidence item the player holds:
  *   - it derives from at least one event, and each exists (baked, or appended during the run)
  *   - no derived event happened after the request that produced it (records can't hold the future)
- *   - the request it names is in the action log
+ *   - the request it names is in the action log (or is the interview going on now, logged when it ends)
  *   - its subsystem's own check passes (the event was at a place the source covers, inside the
  *     requested window and not yet overwritten, and is something the source records)
  * `b` is the baked case with the run's appended events merged in (`withRunEvents`).
@@ -45,9 +45,14 @@ export function checkProvenance(b: BakedCase, state: GameState): Finding[] {
     }
     const events = hidden.derivedFrom.map((id) => byId.get(id)!);
     const request = hidden.requestSeq === undefined ? undefined : state.player.log[hidden.requestSeq];
-    if (hidden.requestSeq !== undefined && !request) fail(`names request #${hidden.requestSeq}, which isn't in the action log`);
+    const ongoing = state.player.interviews.some((i) => i.seq === hidden.requestSeq && i.endedAt === undefined);
+    if (hidden.requestSeq !== undefined && !request && !ongoing) fail(`names request #${hidden.requestSeq}, which isn't in the action log`);
     if (request) {
       for (const e of events) if (e.t > request.at) fail(`derives from ${e.id} at ${e.t}, after the request at ${request.at}`);
+    }
+    // A record may support fewer facts than its events established, never others.
+    for (const f of hidden.supports ?? []) {
+      if (!events.some((e) => e.facts.includes(f) || e.conveys.includes(f))) fail(`supports "${f}", which none of its events established or conveyed`);
     }
     const def = subsystemDef(view.category);
     if (!def) {

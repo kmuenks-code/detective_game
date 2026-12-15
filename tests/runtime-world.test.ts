@@ -60,15 +60,15 @@ describe("scheduled changes", () => {
 describe("behavior rules", () => {
   it("fire when their trigger becomes true, and effects land after the delay", () => {
     const s = run(toyRuntime(), [I(`${NS}:char.employee`), WAIT(120)]);
-    expect(firedTimes(s, rule("employee_moves_van"))).toEqual([30]);
+    expect(firedTimes(s, rule("employee_moves_van"))).toEqual([15]);
     const move = s.world.appendedEvents.find((e) => e.id === `${NS}:evt.employee_moves_van`)!;
-    expect([move.t, move.tEnd]).toEqual([90, 115]);
+    expect([move.t, move.tEnd]).toEqual([75, 100]);
   });
 
   it("once-rules fire once; repeatable rules fire on every rising edge", () => {
     const s = run(toyRuntime(), readScript("case-000-slow"));
-    expect(firedTimes(s, rule("employee_alarmed_by_interview"))).toEqual([30]);
-    expect(firedTimes(s, rule("employee_calls_owner"))).toEqual([30, 60]);
+    expect(firedTimes(s, rule("employee_alarmed_by_interview"))).toEqual([15]);
+    expect(firedTimes(s, rule("employee_calls_owner"))).toEqual([15, 30]);
     expect(s.world.counters[ALERT]).toBe(1);
   });
 
@@ -76,8 +76,8 @@ describe("behavior rules", () => {
     const s = run(toyRuntime(), readScript("case-000-slow"));
     const calls = s.world.appendedEvents.filter((e) => e.type === "call").map((e) => [e.id, e.t]);
     expect(calls).toEqual([
-      [`${NS}:evt.employee_calls_owner.n1`, 50],
-      [`${NS}:evt.employee_calls_owner.n2`, 80],
+      [`${NS}:evt.employee_calls_owner.n1`, 35],
+      [`${NS}:evt.employee_calls_owner.n2`, 50],
     ]);
   });
 
@@ -86,7 +86,7 @@ describe("behavior rules", () => {
       rules: [{ id: rule("heard_a_call"), trigger: { eventOccurred: `${NS}:evt.employee_calls_owner` }, effects: [{ type: "adjustCounter", counter: ALERT, delta: 1 }] }],
     });
     const s = run(toyRuntime(raw), [I(`${NS}:char.employee`), WAIT(30)]);
-    expect(firedTimes(s, rule("heard_a_call"))).toEqual([50]);
+    expect(firedTimes(s, rule("heard_a_call"))).toEqual([35]);
   });
 
   it("withinLast: 0 counts each action once, and counters clamp at their bounds", () => {

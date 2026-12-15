@@ -59,6 +59,11 @@ export const PERSON_SECTIONS = [
       { id: "contacts", label: "Police contacts" },
     ],
   },
+  {
+    id: "said",
+    label: "What they told you",
+    fields: [{ id: "statements", label: "Statements" }],
+  },
 ] as const;
 
 export type PersonFieldId = (typeof PERSON_SECTIONS)[number]["fields"][number]["id"];

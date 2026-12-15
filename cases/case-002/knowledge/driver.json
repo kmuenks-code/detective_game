@@ -9,6 +9,12 @@
           "disclosure": {
             "default": "if_confronted",
             "lieWith": "case-002:fact.driver_home_all_evening",
+            "topics": [
+              { "topic": "campaign:topic.whereabouts", "window": { "from": "D-1 20:00", "to": "D-1 23:00" } },
+              { "topic": "campaign:topic.about", "subject": "case-002:char.driver" },
+              { "topic": "campaign:topic.about", "subject": "case-002:veh.pickup" },
+              { "topic": "campaign:topic.about", "subject": "case-002:loc.county_road_7" }
+            ],
             "unlockedBy": [
               {
                 "hasEvidenceMatching": {

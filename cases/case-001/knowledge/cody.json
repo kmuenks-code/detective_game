@@ -8,15 +8,105 @@
           "belief": "true",
           "disclosure": {
             "default": "if_confronted",
+            "topics": [
+              { "topic": "campaign:topic.whereabouts", "window": { "from": "D-1 22:30", "to": "D0 01:00" } },
+              { "topic": "campaign:topic.about", "subject": "case-001:char.cody" },
+              { "topic": "campaign:topic.about", "subject": "case-001:veh.cody_car" },
+              { "topic": "campaign:topic.about", "subject": "case-001:veh.daniel_car" },
+              { "topic": "campaign:topic.about", "subject": "campaign:loc.bus_depot" },
+              { "topic": "campaign:topic.about", "subject": "campaign:loc.bus_depot_lot" }
+            ],
             "lieWith": "case-001:fact.lie_cody_home_saturday",
-            "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }]
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
           }
         },
-        { "factId": "case-001:fact.abduction", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
-        { "factId": "case-001:fact.location", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
-        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
-        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } },
-        { "factId": "case-001:fact.hiding_plan", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }] } }
+        {
+          "factId": "case-001:fact.abduction",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.last_contact", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.about", "subject": "campaign:loc.hollis_drug_dock" },
+              { "topic": "campaign:topic.about", "subject": "campaign:loc.hollis_drug" }
+            ],
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.location",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.about", "subject": "case-001:loc.kessler_cabin" }
+            ],
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.coercion",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.wade" },
+              { "topic": "campaign:topic.relationship", "subject": "case-001:char.wade" },
+              { "topic": "campaign:topic.about", "subject": "campaign:org.pruitt_towing" }
+            ],
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.wade_threat",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.wade" },
+              { "topic": "campaign:topic.about", "subject": "case-001:char.daniel" }
+            ],
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.hiding_plan",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.ruth" },
+              { "topic": "campaign:topic.about", "subject": "case-001:loc.kessler_cabin" }
+            ],
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } }
+            ]
+          }
+        }
       ]
     }
   ]

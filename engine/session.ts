@@ -8,7 +8,8 @@ import type { EntityKind } from "./model/ids";
 import { CaseSave, migrateSave, type PlayerState, type QueryValues, type TimeWindow } from "./model/state";
 import type { GameTime } from "./model/time";
 import type { AuthorizationKind } from "./model/legal";
-import { act, availableActions, fromSave, makeRuntime, SaveError, startGame, step, toSave, type ActionOffer, type ActionResult, type GameState, type Runtime } from "./runtime/game";
+import { act, availableActions, fromSave, interviewQuestions, makeRuntime, SaveError, startGame, step, toSave, type ActionOffer, type ActionResult, type GameState, type QuestionOffer, type Runtime } from "./runtime/game";
+import type { Command, WorkspaceCommand } from "./runtime/commands";
 import type { EvidenceView } from "./model/evidence";
 import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
 import type { TimelineEntry, TimelineEntryInput } from "./model/timeline";
@@ -77,6 +78,15 @@ export interface ActInput {
   window?: TimeWindow;
   query?: QueryValues;
   authorization?: AuthorizationKind;
+}
+
+/** A question for the person being interviewed (see `interviewQuestions`). */
+export interface AskInput {
+  topic: string;
+  subject?: string;
+  window?: TimeWindow;
+  /** Ask harder. */
+  press?: boolean;
 }
 
 export type SessionStep = { ok: true; result?: ActionResult } | { ok: false; errors: string[] };
@@ -179,6 +189,30 @@ export class Session {
     if (!r.ok) return { ok: false, errors: r.errors };
     this.#commit(r.state);
     return { ok: true };
+  }
+
+  // ---------- Interviews (milestone 7) ----------
+
+  /**
+   * The questions the player can ask now. They depend only on what the player knows and has done,
+   * never on who is being interviewed. Transcripts are in `player().interviews`; the one without an
+   * `endedAt` is going on now. Start one with `act`.
+   */
+  interviewQuestions(): QuestionOffer[] {
+    return interviewQuestions(this.#rt, this.#state);
+  }
+
+  ask(q: AskInput): SessionStep {
+    return this.#step({ type: "interview_ask", press: false, ...q } as Command);
+  }
+
+  /** Shows a held record to the person being interviewed. */
+  showRecord(evidenceId: string): SessionStep {
+    return this.#step({ type: "interview_present", evidence: evidenceId } as Command);
+  }
+
+  endInterview(): SessionStep {
+    return this.#step({ type: "interview_end" });
   }
 
   /** A known entity's card, or undefined for one the player doesn't know. */
@@ -377,11 +411,15 @@ export class Session {
     return parseGameTime(s.trim(), this.#anchor);
   }
 
-  #workspace(cmd: Parameters<typeof step>[2]): SessionStep {
+  #step(cmd: Command): SessionStep {
     const r = step(this.#rt, this.#state, cmd);
     if (!r.ok) return { ok: false, errors: r.errors };
     this.#commit(r.state);
-    return { ok: true };
+    return { ok: true, ...(r.result ? { result: jsonClone(r.result) } : {}) };
+  }
+
+  #workspace(cmd: WorkspaceCommand): SessionStep {
+    return this.#step(cmd);
   }
 
   #records(): EvidenceView[] {

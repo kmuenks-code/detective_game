@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Slug, SubsystemId } from "./ids";
+import { InterviewRules } from "./interview";
 import { AuthorizationKind } from "./legal";
 import { OffenseDisposition, OffenseLevel } from "./offense";
 import { Duration, GameTime } from "./time";
@@ -169,6 +170,8 @@ export const WorldRules = z.strictObject({
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
   licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600 }),
+  /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
+  interviews: InterviewRules.optional(),
 });
 export type WorldRules = z.infer<typeof WorldRules>;
 

@@ -39,12 +39,12 @@ cases/<case-id>/
   manifest.json          id, title, briefing, time limit, subsystems, counters, noise, outcomes, campaign links
   world/                 { "entities": [...], "characters": [...], "travel": [...] }
   truth/                 { "events": [...], "series": [...], "facts": [...] }
-  knowledge/             { "knowledge": [ { "character": ..., "entries": [...] } ] }
+  knowledge/             { "knowledge": [ { "character": ..., "entries": [...] } ], "topics": [...] }
   behaviors/             { "rules": [...], "schedule": [...] }
   actions/               { "actions": [...] }   only actions unique to this case (§7.4)
   overrides/             { "overrides": [...] }
   generators/            { "generators": [...] }
-  text/                  (loaded from milestone 7; files here are listed as "not loaded yet")
+  text/                  { "interviews": [...] }   what people say (§18.4)
 ```
 
 - Every data file is a JSON object. Its keys are the collections its folder may hold, and each value is an array. Split collections across as many files as you like: all `.json` files in a folder, subfolders included, are merged in path order.
@@ -76,7 +76,7 @@ Every id is namespaced: `<namespace>:<kind>.<slug>`.
 | `obj` | object | `sched` | scheduled change |
 | `social` | social media account | `ctr` | case counter |
 | `prop` | property | `flag` | campaign flag |
-| `src` | record source (camera, plate reader, records system) | `topic` | interview topic (milestone 7) |
+| `src` | record source (camera, plate reader, records system) | `topic` | interview question (§18.1) |
 | | | `gen` | background generator (§11) |
 | | | `series` | event series (§6.4) |
 
@@ -191,6 +191,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `caseRole` | `victim` `perpetrator` `conspirator` `witness` `beneficiary` `bystander` `red_herring` | hidden |
 | `knowledge` | KnowledgeEntry[] | may also (or instead) be written in `knowledge/` (§6) |
 | `consentAuthority` | `{ subsystem, sourceIds[] }[]` | records this character may lawfully consent to release (DESIGN §6.3). Consent from anyone else yields `improper` evidence (milestone 8) |
+| `interview` | `{ stance?, refuses?, unreachable? }`, optional | how they take to being interviewed, where it differs from world rules (§18.3) |
 
 Behavior rules are not part of the character. They live in `behaviors/` and name the character as `owner`.
 
@@ -241,6 +242,7 @@ settings/<setting-id>/
 | `statement` | string | for assessment and debugging, never shown as a clue |
 | `truth` | boolean | `false` facts exist so characters can assert them (lies, mistaken beliefs) |
 | `importance` | `critical` `supporting` `minor` `none` | |
+| `about` | entity ids, default none | who and what it concerns. "What can you tell me about …?" reaches the fact through these (§18.1). Hidden from the player |
 
 ### 6.2 World events
 
@@ -306,19 +308,19 @@ Knowledge can sit inline on a character or in `knowledge/` files (one entry per 
 |---|---|---|
 | `factId` | `fact` id | a character has at most one entry per fact |
 | `belief` | `true` `false` `distorted` `uncertain` | |
-| `distortion` | JSON object, optional | how the memory is off, e.g. `{ "timeOffsetMinutes": 20 }` (an honest mistake) |
-| `disclosure.default` | `volunteer` `if_asked` `if_pressed` `if_confronted` `never` | |
-| `disclosure.unlockedBy` | Condition[], optional | any one of these unlocks the truth |
+| `distortion` | JSON object, optional | how the memory is off (an honest mistake). `timeOffsetMinutes` and `dayOffset` change the time a statement gives; anything else is a note for whoever writes the line (§18.4) |
+| `disclosure.default` | `volunteer` `if_asked` `if_pressed` `if_confronted` `never` | what each one takes: §18.2 |
+| `disclosure.unlockedBy` | Condition[], optional | any one of these unlocks the truth. Evidence here means a record **shown to this character** (§18.2) |
 | `disclosure.lieWith` | `fact` id, optional | a **false** fact asserted instead until unlocked (a deliberate lie to the player; counts against `noise.deliberateLies`) |
 | `asserts` | boolean, optional | an **in-world lie**: the character made up this false fact and tells it to other characters as true (a cover story told to an accomplice). Needs `belief: "false"` and a false fact. Needs no source; lets the character `conveys` it. Not counted against `noise.deliberateLies` |
-| `disclosure.topics` | `topic` ids, optional | only disclosed when asked about one of these topics. Interview semantics: milestone 7 |
+| `disclosure.topics` | list, optional | only these questions reach it: `topic` ids, or `{ topic, subject?, window? }` (§18.1). Without it, open questions about what the fact is `about` do |
 
 **Every knowledge entry needs a source in the event log** (knowledge consistency, §12). A character has a fact from the earliest of:
 
 - an event that establishes it (`facts`) with the character among its `actors` (they took part or saw it), or
 - an event that `conveys` it with the character among its actors, where another actor already had it or is lying with it.
 
-A false fact can only arrive through `conveys`. A `lieWith` or `asserts` fact needs no source: the liar asserts it without believing it. In Case 001, Ruth `asserts` the payoff story and conveys it to Wade on a call; Wade then believes it (`belief: "true"`), sourced by that call. The bake records each entry's earliest time (`knownFrom`); interviews (milestone 7) use it so a character never discloses something before it happened.
+A false fact can only arrive through `conveys`. A `lieWith` or `asserts` fact needs no source: the liar asserts it without believing it. In Case 001, Ruth `asserts` the payoff story and conveys it to Wade on a call; Wade then believes it (`belief: "true"`), sourced by that call. The bake records each entry's earliest time (`knownFrom`); in an interview, a character never tells something before they learned it.
 
 In case-000, the owner's secret `owner_behind_on_rent` is sourced by a `letter_received` event a week before T0.
 
@@ -417,7 +419,7 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | Id | Subsystem | Target | Time |
 |---|---|---|---|
 | `campaign:act.visit` | `field` | a location (on site) | travel + `actionTimes.visit` |
-| `campaign:act.interview` | `interviews` | a character | `actionTimes.interview` |
+| `campaign:act.interview` | `interviews` | a character | `actionTimes.interview`, then `interview_question` for each question or record shown (§18) |
 | `campaign:act.request_footage` | `cctv` | a source with `sourceType: cctv`; takes a time `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.cctv` |
 | `campaign:act.pull_plate_reads` | `vehicles` | a source with `sourceType: plate_reader`; a `window` | `actionTimes.request_filing`, results after `requestTimes.plate_reader` |
 | `campaign:act.search_plate_reads` | `vehicles` | none; a `window` and query `plate` (a pattern, §14.3, and an optional `state`); searches every reader | as above |
@@ -484,6 +486,8 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 { "type": "timeline_delete", "id": "t1" }
 ```
 
+Interviews have their own commands: `interview_ask`, `interview_present` and `interview_end` (§18.6).
+
 `save_query`, `delete_query` (milestone 5) and the `timeline_*` commands (milestone 6) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
 
 **An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox.
@@ -536,6 +540,7 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `travel.defaultMinutes` | travel time when no distance-table entry exists |
 | `reliability` | `{ sourceType: 0–1 }` |
 | `reliabilityBands` | how the UI words a record's reliability: `[{ "min": 0.95, "label": "high" }, …]`; a record gets the label of the highest band it reaches (milestone 5, **provisional** wording) |
+| `interviews` | standard questions, starting stance and what moves it, how people round times, and general lines for anyone (§18). The same for every case: it can't be overridden |
 | `noise` | default noise budget (DESIGN §6.0). A case's `manifest.noise` values take precedence; `backgroundVolume` merges per subsystem |
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
 | `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face), `mergeWithinMinutes` (sightings this close are one record, §14.2) |
@@ -573,6 +578,7 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 | `ruleFired` | `rule` id, or `{ id, before?, after?, withinLast? }` | the rule has fired, optionally within the window |
 | `actionTaken` | `act` id, or `{ id, target?, before?, after?, withinLast?, minCount? }` | the player completed the action (against `target`, within the window, at least `minCount` times; default 1) |
 | `entityAt` | `[entity id, loc id]` | the entity is currently at the location (after relocations) |
+| `stance` | `{ character, axis, atLeast?, below? }` | how that character feels about the player (§18.3): `axis` is `cooperation`, `nervousness` or `trust`, 0 to 3 |
 | `campaignFlag` | `campaign:flag.*` (must be imported) | the flag was set by an earlier case. Always false in a standalone case |
 | `all` | Condition[] (≥ 1) | every condition holds |
 | `any` | Condition[] (≥ 1) | at least one holds |
@@ -580,8 +586,8 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 
 **Evidence is matched by what it shows**, never by id: evidence ids exist only once records are pulled (`hasEvidence` was removed at milestone 4 and is a load error). Fields:
 
-- `establishesFact`: it derives from an event that establishes the fact. `derivedFromEvent`: from that event (or an instance of that template).
-- `category` (subsystem) and `subtype` (`vehicle`, `person`, `gap`, `read`, `registration`).
+- `establishesFact`: it derives from an event that establishes the fact. A statement counts only for the fact it tells, if that is true (§18.5). `derivedFromEvent`: from that event (or an instance of that template).
+- `category` (subsystem) and `subtype` (`vehicle`, `person`, `gap`, `read`, `registration`, `statement`).
 - `source`: the camera, reader or vehicle record it came from.
 - `shows`: it **identifies** that entity: a legible full plate (the vehicle), a recognized face (the person), a registration (the vehicle and its owner). A partial plate or an unnamed figure shows nobody.
 - `eventTime: { after?, before? }`: what it records happened in that window (`after` inclusive, `before` exclusive).
@@ -607,7 +613,6 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 
 Not yet expressible (planned):
 
-- interview-stance thresholds (milestone 7, likely per-character stance counters)
 - conditions on submitted findings (milestone 10)
 
 ---
@@ -686,7 +691,7 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 - Registered event types have valid payloads, payload ids resolve, and movement types have a `location` (§6.2). `conveys` names facts.
 - Travel entries name two different locations, each pair once.
 - Generator configs reference real locations and listed subsystems, name a traffic profile that exists in world rules, and the case has `t0Calendar`.
-- `ev` ids in conditions aren't checked yet (evidence ids are created at runtime), and neither are `topic` ids (interviews, milestone 7).
+- `ev` ids in conditions aren't checked yet (evidence ids are created at runtime).
 - Milestone 3:
   - Standard actions (`campaign:act.*`) exist in `rules/actions.json` and belong to a listed subsystem. A case doesn't redefine one.
   - `{ "rule": key }` times name keys that exist in the effective world rules, and every `resolve` key is a registered resolver.
@@ -712,6 +717,11 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - `recordsAtStart` names authored events at or before T0 that a listed subsystem keeps a record of.
   - A character's `weightKg` comes with a `heightCm` and fits their `build` (§17.1).
   - A case that lists `driver_licenses` has exactly one `license_registry` source, and one that lists `police_records` exactly one `police_records` source.
+- Milestone 7 (interviews, §18):
+  - Every topic id resolves: a standard question, or one the case defines. A `subject` is of a kind its topic takes, and a `window` is only on a topic that asks for one.
+  - Interview text is written once per character, for knowledge they have or a lie they tell. Every token means something, and no character is named without one.
+  - `{time}` and `{day}` aren't used in a lie, an opening or a general line.
+  - **Warnings:** a fact no question can reach; facts someone can tell that have no lines yet.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -730,7 +740,7 @@ Still to come: evidence-level contradictions, red-herring fairness, solvability 
 
 ### 12.3 Runs (milestone 3, `case:run`)
 
-**Baseline run (milestone 3b).** `case:check` also plays the case with no player actions until it ends (the time limit or a terminal outcome), and runs the physical and knowledge validators on that run's log: the baked log plus what the world appends by itself (scheduled changes, time-triggered rules). So knowledge that a scheduled event brings after T0 (Lyle learns of the propane order on Ruth's Day 1 supply run) has its source, and the appended events are checked for physics too.
+**Baseline run (milestone 3b).** `case:check` also plays the case with no player actions until it ends (the time limit or a terminal outcome), and runs the physical and knowledge validators on that run's log: the baked log plus what the world appends by itself (scheduled changes, time-triggered rules). So knowledge that a scheduled event brings after T0 (Lyle learns of the propane order on Ruth's Day 1 supply run) has its source, and the appended events are checked for physics too. If a run ends before that source happens, or its rule never fires, it isn't an error: the character simply doesn't know yet.
 
 Events that rules and scheduled changes append during a game are checked like baked ones: `case:run` reruns the physical and knowledge validators on the baked log plus everything the run appended.
 
@@ -907,7 +917,7 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 `Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's localStorage, one per case) and never reads it: it holds the hidden world runtime.
 
 - A save is a `CaseSave` (`engine/model/state.ts`), **schema version 2**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
-- `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
+- `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
 - Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
@@ -957,3 +967,147 @@ Date old events with the day notation (`"D-2204 23:40"`). Tag an offense that ha
 - Each value links to its records. Records that agree share one value; records that differ each show theirs.
 - A check that found nothing shows as "Nothing on file (checked D1 09:10)" while the field is empty.
 - Notes are the player's own, take no game time and are kept in the save. In a script: `{ "type": "set_note", "entity": "case-000:char.owner", "text": "…" }`.
+
+---
+
+## 18. Interviews (milestone 7)
+
+The player starts an interview from the People desk, asks questions, presses, shows records, and ends it. What a person says comes from their **knowledge** (§6.3), the **question**, their **stance**, and the lines written in `text/`. Nothing in an interview is chosen at random.
+
+| Step | Time (`actionTimes`) |
+|---|---|
+| Opening: the greeting, and what they volunteer | `interview` (15 min) |
+| Each question, pressed or not, and each record shown | `interview_question` (5 min) |
+| An attempt that fails (not reached, or refused) | `interview_attempt` (10 min) |
+
+Interviews need no travel. Any other action, or waiting, ends an open interview first. The action log gets its entry when the interview **ends**, so a rule on `actionTaken` with `campaign:act.interview` reacts then, not at the start.
+
+### 18.1 Questions
+
+Standard questions are in world rules (`interviews.topics`) and are the same in every case:
+
+| Topic | Asks about |
+|---|---|
+| `campaign:topic.about` | anything known: a person, place, vehicle, phone, object or organization. **Open**: it reaches every fact that is `about` the subject |
+| `campaign:topic.relationship`, `last_contact`, `state_of_mind`, `left_anything` | a person |
+| `campaign:topic.whereabouts` | a time window |
+
+A case adds its own in a `knowledge/` file:
+
+```json
+{ "topics": [{ "id": "case-000:topic.van_direction", "label": "Which way the van went", "ask": "Which way did the van go?",
+  "availableWhen": [{ "knowsEntity": "case-000:loc.main_street" }] }] }
+```
+
+| Field | Notes |
+|---|---|
+| `label` | in the question list |
+| `ask` | the question as asked. `{subject}` if it has a `subject`; `{from}` and `{to}` if it has a `window` |
+| `subject` | the kinds of thing the player can pick, from what they know |
+| `window` | `true` if the player gives a time window |
+| `open` | `true` to reach every fact `about` the subject |
+| `availableWhen` | conditions, all required. Once they hold, the question is offered for **everyone** |
+
+The list depends only on what the player knows, never on who is being interviewed. Word a label so that it gives nothing away, because the player sees it before anyone answers.
+
+**What reaches a fact.** With `disclosure.topics`, only those questions: a topic id, or `{ topic, subject?, window? }`, where the asked window must overlap the given one. Without `topics`, open questions about anything in the fact's `about` (or in its lie's `about`). `case:check` warns about a fact no question can reach.
+
+### 18.2 What they say
+
+| `disclosure.default` | Told when |
+|---|---|
+| `volunteer` | at the start, or when asked |
+| `if_asked` | a question reaches it |
+| `if_pressed` | a question reaches it and the player presses, or trust is at least `stance.openFrom` |
+| `if_confronted` | a record that satisfies `unlockedBy` is **shown**: they tell it at once |
+| `never` | a question reaches it after `unlockedBy` holds. Without `unlockedBy`, never |
+
+- **`unlockedBy` inside an interview looks at what this person was shown.** `hasEvidenceMatching` there means a record the player showed *them*, not one the player holds. Other conditions work as usual.
+- **Be careful with `establishesFact` in an unlock.** It accepts any record of any event behind the fact. If a suspect should break only on a record of *their* car, name the events (`derivedFromEvent`) or what the record identifies (`shows`).
+- While it is locked, an entry with `lieWith` gives the lie. A locked `if_pressed` or `if_confronted` entry without one gives a dodge ("I'd rather not get into that."). A locked `never` entry sounds exactly like not knowing.
+- Nobody tells what they haven't learned yet: the fact needs its source in the log by then.
+- Asked again about something they told, they repeat it. That brings no new record.
+- **No lines, no statement.** A fact without text is never told: the person answers as if they didn't know. `case:check` lists who still needs lines.
+
+### 18.3 Stance
+
+Each person has **cooperation**, **nervousness** and **trust**, 0 to 3. The player never sees numbers, only wording. World rules (`interviews.stance`) set the start, the limits and what changes them:
+
+| What happens | Effect (provisional) |
+|---|---|
+| The player presses | cooperation −1, nervousness +1, trust −1 |
+| A question is repeated and brings nothing new | cooperation −1 |
+| A record breaks a lie they told | nervousness +1 |
+| The player ends an interview without having pressed | trust +1 |
+
+Below `guardedBelow` cooperation they volunteer nothing, and tell `volunteer` and `if_asked` facts only when pressed. At 0 they end the interview. The next one starts with a little cooperation back, never at 0, so nobody is locked out for good.
+
+A character can differ, under `interview` in `world/`:
+
+| Field | Notes |
+|---|---|
+| `stance` | any of the three starting values |
+| `refuses` | `true`, or conditions (any one). They won't talk. This counts as `actionTaken` |
+| `unreachable` | `true`, or conditions (any one): missing, held somewhere. This does **not** count as `actionTaken` |
+
+**Being elsewhere is automatic.** If the log, or a scheduled change or reaction about to happen, has the person at a place during the next stretch of talk, the player can't reach them, or they have to leave midway. The player isn't told why or where. So mind long events after T0: a work shift logged as one event makes that person unreachable for all of it.
+
+### 18.4 Lines
+
+`text/` files hold `{ "interviews": [...] }`, one entry per character:
+
+```json
+{
+  "character": "case-000:char.neighbor",
+  "note": "for authors; never shown",
+  "opening": "Evening. What's going on?",
+  "evasive": ["I'd rather not say."],
+  "unknown": ["Couldn't tell you."],
+  "statements": [
+    { "factId": "case-000:fact.neighbor_saw_van", "text": "I saw {case-000:veh.van|the bakery's van} go by, around {time}." }
+  ]
+}
+```
+
+Write a statement for each fact they can tell and for each lie. `opening` greets the player; `evasive` and `unknown` replace the general lines from world rules.
+
+A `text` can be a list of variants: the first whose `when` holds is used, and the last has none.
+
+```json
+"text": [
+  { "when": { "stance": { "character": "case-000:char.employee", "axis": "nervousness", "atLeast": 2 } }, "text": "Oh no. All right. I took it." },
+  { "text": "All right. I took it." }
+]
+```
+
+| Token | Prints | Also |
+|---|---|---|
+| `{<entity id>}` | its name | the player learns that it exists, and the statement mentions it |
+| `{<entity id>\|words}` | these words | same |
+| `{time}` | when the speaker remembers it, rounded to `interviews.timeRounding` | becomes the statement's time |
+| `{day}` | the weekday they remember (needs `t0Calendar`) | |
+
+- `{time}` and `{day}` come from the event the speaker has the fact from, moved by `distortion.timeOffsetMinutes` and `distortion.dayOffset`. That is usually the **earliest** event that gave them the fact, which may be an hour before the moment you have in mind: leave the time out if it would mislead. Lies can't use them.
+- Other distortions (a wrong color, a wrong count) have to be written into the line.
+- **A character's name must be a token**, or `case:check` fails. Their own name is fine.
+- **An entity token gives away everything public about it.** Naming a vehicle hands the player its plate. Use plain words when the speaker can't identify it, such as a witness who saw "a green pickup".
+
+### 18.5 Statements as records
+
+Each fact told becomes a record: category `interviews`, subtype `statement`, with the speaker, the question, the words, and the people and things mentioned. It can be filtered, put on the timeline, and shown to someone else. The speaker's page lists it under "What they told you".
+
+- A true statement supports **its own fact only**, not everything behind the event the speaker saw. So several minor statements don't add up to a critical fact by themselves.
+- A lie supports nothing. Truths, mistakes and lies look alike and carry the same reliability (`reliability.witness`).
+- It derives from an `interview` event the engine adds to the log, plus the event the speaker learned the fact from.
+
+### 18.6 In scripts
+
+```json
+{ "type": "act", "action": "campaign:act.interview", "target": "case-000:char.employee" }
+{ "type": "interview_ask", "topic": "campaign:topic.whereabouts", "window": { "from": -480, "to": -360 }, "press": true }
+{ "type": "interview_ask", "topic": "campaign:topic.about", "subject": "case-000:veh.van" }
+{ "type": "interview_present", "evidence": "case-000:ev.r2_1" }
+{ "type": "interview_end" }
+```
+
+`case:run` prints the dialogue. With `--god` it also prints stance.

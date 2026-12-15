@@ -8,10 +8,24 @@
           "belief": "true",
           "disclosure": {
             "default": "if_confronted",
+            "topics": [
+              { "topic": "campaign:topic.about", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.last_contact", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.state_of_mind", "subject": "case-001:char.daniel" },
+              { "topic": "campaign:topic.about", "subject": "campaign:loc.hollis_drug_dock" }
+            ],
             "lieWith": "case-001:fact.lie_daniel_quit_and_left",
             "unlockedBy": [
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.car_staged" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.abduction" } }
             ]
           }
         },
@@ -21,8 +35,16 @@
           "disclosure": {
             "default": "never",
             "unlockedBy": [
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.car_staged" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.abduction" } }
             ]
           }
         },
@@ -32,8 +54,16 @@
           "disclosure": {
             "default": "never",
             "unlockedBy": [
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.car_staged" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.abduction" } }
             ]
           }
         },
@@ -43,15 +73,71 @@
           "disclosure": {
             "default": "never",
             "unlockedBy": [
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } },
-              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.car_staged" } }
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_in" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.cody_depot_approach_out" } },
+              { "hasEvidenceMatching": { "subtype": "person", "derivedFromEvent": "case-001:evt.hooded_driver" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.car_staged" } },
+              { "hasEvidenceMatching": { "category": "interviews", "source": "case-001:char.cody", "establishesFact": "case-001:fact.abduction" } }
             ]
           }
         },
-        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
-        { "factId": "case-001:fact.coercion", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
-        { "factId": "case-001:fact.blackmail", "belief": "true", "disclosure": { "default": "never", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.blackmail" } }] } },
-        { "factId": "case-001:fact.wade_threat", "belief": "true", "disclosure": { "default": "if_confronted", "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_threat" } }] } },
+        {
+          "factId": "case-001:fact.wade_ring",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.coercion",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.blackmail",
+          "belief": "true",
+          "disclosure": {
+            "default": "never",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.blackmail" } }
+            ]
+          }
+        },
+        {
+          "factId": "case-001:fact.wade_threat",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_confronted",
+            "unlockedBy": [
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.wade_sends_travis" } },
+              { "hasEvidenceMatching": { "establishesFact": "case-001:fact.apartment_search" } },
+              { "hasEvidenceMatching": { "category": "interviews", "derivedFromEvent": "case-001:evt.neighbor_sees_tow_man" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d2.cr14" } },
+              { "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.tail_d3.cr14" } }
+            ]
+          }
+        },
         { "factId": "case-001:fact.hiding_plan", "belief": "true", "disclosure": { "default": "never" } },
         { "factId": "case-001:fact.daniel_took_payoff", "belief": "false", "asserts": true, "disclosure": { "default": "never" } }
       ]

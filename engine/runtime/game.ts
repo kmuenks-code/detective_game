@@ -7,8 +7,10 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { checkEntry, nextEntryId, normalizeEntry, withoutEntry } from "../player/timeline";
-import { Command, WORKSPACE_COMMANDS, type ActCommand, type WorkspaceCommand } from "./commands";
+import { Command, INTERVIEW_COMMANDS, WORKSPACE_COMMANDS, type ActCommand, type InterviewCommand, type WorkspaceCommand } from "./commands";
+import { checkInterview, converse, endByPlayer, offeredTopics, openInterview, subjectsFor } from "./conversation";
 import { knownContext } from "./known";
+import { INTERVIEW_TIMES } from "../subsystems/interviews";
 import { querySpec, subsystemDef } from "../subsystems/registry";
 import type { QueryField } from "../subsystems/types";
 import { resolverTable, type Resolver } from "./resolvers";
@@ -93,6 +95,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     savedQueries: [],
     timeline: [],
     entityNotes: {},
+    interviews: [],
   };
   const state: GameState = {
     caseId: b.manifest.id,
@@ -109,6 +112,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
       entityLocations,
       scheduleShifts: {},
       evidenceProvenance: {},
+      interviews: {},
     },
     player,
   };
@@ -129,6 +133,17 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   if (state.player.ended) return { ok: false, state, errors: ["The case is over"] };
 
   const s = sim(rt, state);
+  if (isInterviewCommand(cmd)) {
+    const errors = checkInterview(s, cmd);
+    if (errors.length) return { ok: false, state, errors };
+    converse(s, cmd);
+    return { ok: true, state: s.s, ...(s.lastResult ? { result: s.lastResult } : {}) };
+  }
+  // Doing anything else ends an interview first, with whatever people do about it.
+  if (openInterview(s)) {
+    endByPlayer(s);
+    if (s.ended) return { ok: true, state: s.s };
+  }
   if (cmd.type === "act") {
     const errors = s.check(cmd);
     if (errors.length) return { ok: false, state, errors };
@@ -143,6 +158,10 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   if (!Number.isFinite(next)) return { ok: false, state, errors: ["Nothing is on its way to the inbox"] };
   s.advance(next);
   return { ok: true, state: s.s };
+}
+
+function isInterviewCommand(cmd: Command): cmd is InterviewCommand {
+  return INTERVIEW_COMMANDS.includes(cmd.type);
 }
 
 function isWorkspace(cmd: Command): cmd is WorkspaceCommand {
@@ -237,6 +256,34 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
   return offers;
 }
 
+/** A question the player can ask, as the UI shows it. */
+export interface QuestionOffer {
+  topic: string;
+  label: string;
+  /** Known people and things it can be about (absent if it takes no subject). */
+  subjects?: EntityId[];
+  needsWindow: boolean;
+  /** Player time. */
+  minutes: number;
+}
+
+/**
+ * The questions the player can ask in an interview now. They depend on what the player knows and
+ * has done, never on who is asked, so the list says nothing about who knows what.
+ */
+export function interviewQuestions(rt: Runtime, state: GameState): QuestionOffer[] {
+  if (state.player.ended || !rt.baked.worldRules.interviews) return [];
+  const s = sim(rt, state);
+  const minutes = s.timeOf({ rule: INTERVIEW_TIMES.question }, rt.baked.worldRules.actionTimes);
+  return offeredTopics(s).map((t) => ({
+    topic: t.id,
+    label: t.label,
+    ...(t.subject ? { subjects: subjectsFor(s, t) } : {}),
+    needsWindow: t.window,
+    minutes,
+  }));
+}
+
 /** Same seed + same commands = same hash (DESIGN §10, determinism). Covers world and player state. */
 export function gameHash(state: GameState): string {
   return stateHash(state);
@@ -246,7 +293,8 @@ const fingerprints = new WeakMap<BakedCase, string>();
 
 /**
  * A hash of everything about the baked case a game depends on: manifest, world rules, entities,
- * facts, the event log, behavior rules, schedule, actions, outcomes and travel. A save records it,
+ * facts, the event log, behavior rules, schedule, actions, outcomes, travel, questions and
+ * interview text. A save records it,
  * so a save made before the case data changed is refused rather than continued in another world.
  * (The bake hash covers only the log and generated entities.)
  */
@@ -265,6 +313,8 @@ export function caseFingerprint(baked: BakedCase): string {
       actions: values(baked.actions),
       outcomes: baked.outcomes,
       travel: baked.travel,
+      topics: baked.topics,
+      interviewText: values(baked.interviewText),
     });
     fingerprints.set(baked, f);
   }

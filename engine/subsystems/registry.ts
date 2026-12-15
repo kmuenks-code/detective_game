@@ -1,7 +1,8 @@
 import type { Resolver } from "../runtime/resolvers";
 import { CCTV_SUBSYSTEM } from "./cctv";
 import { DESKS } from "./desks";
-import { FIELD, INTERVIEWS, MEDIA } from "./field";
+import { FIELD, MEDIA } from "./field";
+import { INTERVIEWS } from "./interviews";
 import { LICENSES_SUBSYSTEM } from "./licenses";
 import { POLICE_SUBSYSTEM } from "./police";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";

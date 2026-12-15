@@ -14,7 +14,7 @@ describe("run provenance", () => {
 
   it("every toy script's evidence traces back to events the source could record", () => {
     expect(held.length).toBeGreaterThan(5);
-    for (const name of ["case-000-loud", "case-000-quiet", "case-000-slow"]) {
+    for (const name of ["case-000-loud", "case-000-quiet", "case-000-slow", "case-000-interviews"]) {
       const s = run(rt, readScript(name));
       expect(validateRun(rt.baked, s).filter((f) => f.check === "provenance")).toEqual([]);
     }

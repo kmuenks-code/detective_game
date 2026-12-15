@@ -91,7 +91,7 @@ export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES,
   const findings = validateCase(baked);
   const errors: LoadError[] = findings.filter((f) => f.severity === "error");
   const warnings: Finding[] = [
-    ...loaded.warnings.map((w) => ({ ...w, severity: "warning" as const, check: "vocabulary" })),
+    ...loaded.warnings.map((w) => ({ ...w, severity: "warning" as const, check: "load" })),
     ...findings.filter((f) => f.severity === "warning"),
   ];
 
@@ -170,6 +170,8 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
     ["overrides", b.overrides.length],
     ["travel entries", b.travel.length],
     ["generators", b.generators.length],
+    ["questions", b.topics.length],
+    ["interview texts", b.interviewText.size],
   ];
   const lines = [`✓ ${caseDir}: ${b.manifest.id} "${b.manifest.title}" is valid`];
   if (b.setting) lines.push(`  setting             ${b.setting.id} "${b.setting.name}"`);
@@ -196,7 +198,6 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
     for (const [owner, names] of awaiting) lines.push(`    ${owner}: ${names.join(", ")}`);
   }
   if (opts.seeds) lines.push(`  ${opts.seeds} other seed${opts.seeds === 1 ? "" : "s"} baked and validated`);
-  if (b.skipped.length) lines.push(`  not loaded yet:    ${b.skipped.join(", ")}`);
   lines.push(...warningLines(warnings));
   if (opts.copresence) lines.push(...copresenceLines(b));
   if (written) lines.push(`  wrote ${written}`);

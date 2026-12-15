@@ -4,7 +4,7 @@
       "character": "case-001:char.erin",
       "entries": [
         { "factId": "case-001:fact.daniel_missed_dinner", "belief": "true", "disclosure": { "default": "volunteer" } },
-        { "factId": "case-001:fact.envelope_given", "belief": "true", "disclosure": { "default": "if_asked" } },
+        { "factId": "case-001:fact.envelope_given", "belief": "true", "disclosure": { "default": "if_asked", "topics": [{"topic": "campaign:topic.left_anything", "subject": "case-001:char.daniel"}, {"topic": "campaign:topic.state_of_mind", "subject": "case-001:char.daniel"}, {"topic": "campaign:topic.about", "subject": "case-001:obj.envelope"}] } },
         { "factId": "case-001:fact.daniel_maya_breakup", "belief": "true", "disclosure": { "default": "volunteer" } }
       ]
     }

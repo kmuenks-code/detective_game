@@ -5,7 +5,7 @@ import type { SubsystemDef } from "./types";
 
 /**
  * Visiting a place shows the player what is there now: sources (cameras, readers) that cover it,
- * and things (vehicles, objects) currently at it. People are not placed until interviews (M7).
+ * and things (vehicles, objects) currently at it. People aren't shown: the player meets them in interviews.
  *
  * Places nest with `part_of` (the pharmacy is part of the store). A visit also reveals the place's
  * parts, at any depth, and the places it is part of, plus the sources covering any of them: walking
@@ -61,16 +61,6 @@ export const FIELD: SubsystemDef = {
   desk: "field",
   vocabulary: { owner: "field" },
   resolvers: { visit },
-  evidence: {},
-};
-
-/** Interviews (topics, stance, disclosure) are milestone 7. For now an interview only takes time. */
-export const INTERVIEWS: SubsystemDef = {
-  id: "interviews",
-  label: "Interviews",
-  desk: "people",
-  vocabulary: { owner: "interviews" },
-  resolvers: { interview: () => ({ evidence: [], reveals: [] }) },
   evidence: {},
 };
 

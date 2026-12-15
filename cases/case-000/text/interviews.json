@@ -1,0 +1,31 @@
+{
+  "interviews": [
+    {
+      "character": "case-000:char.owner",
+      "opening": "You're here about the van. Talk to {case-000:char.neighbor|the neighbor across the road}, they see everything.",
+      "statements": [{ "factId": "case-000:fact.owner_behind_on_rent", "text": "Fine. I'm two months behind on the rent. That has nothing to do with the van." }]
+    },
+    {
+      "character": "case-000:char.neighbor",
+      "statements": [
+        { "factId": "case-000:fact.neighbor_saw_van", "text": "I saw {case-000:veh.van|the bakery's van} go by on {case-000:loc.main_street|Main Street}, around {time}." },
+        { "factId": "case-000:fact.van_turned_toward_river", "text": "It went east, toward the river." }
+      ]
+    },
+    {
+      "character": "case-000:char.employee",
+      "evasive": ["I don't want to say.", "Do I have to answer that?"],
+      "statements": [
+        { "factId": "case-000:fact.employee_home_all_night", "text": "I was home all night. Ask anyone." },
+        {
+          "factId": "case-000:fact.employee_took_van",
+          "text": [
+            { "when": { "stance": { "character": "case-000:char.employee", "axis": "nervousness", "atLeast": 2 } }, "text": "Oh no. All right. I took {case-000:veh.van|the van}. It was around {time}." },
+            { "text": "All right. I took {case-000:veh.van|the van}. It was around {time}." }
+          ]
+        },
+        { "factId": "case-000:fact.van_at_river_lot", "text": "I left it at {case-000:loc.river_lot|the river parking lot}." }
+      ]
+    }
+  ]
+}

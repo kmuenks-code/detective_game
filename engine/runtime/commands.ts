@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActId, EntityId, EvId } from "../model/ids";
+import { ActId, EntityId, EvId, TopicId } from "../model/ids";
 import { AuthorizationKind } from "../model/legal";
 import { EvidenceQuery } from "../model/query";
 import { TimeWindow } from "../model/state";
@@ -31,6 +31,26 @@ export const WaitCommand = z.union([
 ]);
 export type WaitCommand = z.infer<typeof WaitCommand>;
 
+/**
+ * During an interview (an `act` with the interview action opens one). Any other action, or waiting,
+ * ends it first; workspace commands don't.
+ */
+export const InterviewAskCommand = z.strictObject({
+  type: z.literal("interview_ask"),
+  topic: TopicId,
+  /** For questions about someone or something the player knows. */
+  subject: EntityId.optional(),
+  /** For questions about a stretch of time. */
+  window: TimeWindow.optional(),
+  /** Ask harder: opens what they keep back, at a cost to how willing they are. */
+  press: z.boolean().default(false),
+});
+export const InterviewPresentCommand = z.strictObject({ type: z.literal("interview_present"), evidence: EvId });
+export const InterviewEndCommand = z.strictObject({ type: z.literal("interview_end") });
+
+export type InterviewCommand = z.infer<typeof InterviewAskCommand> | z.infer<typeof InterviewPresentCommand> | z.infer<typeof InterviewEndCommand>;
+export const INTERVIEW_COMMANDS: readonly string[] = ["interview_ask", "interview_present", "interview_end"] satisfies InterviewCommand["type"][];
+
 /** Saves an evidence-browser filter (workspace: no game time, not in the action log). */
 export const SaveQueryCommand = z.strictObject({ type: z.literal("save_query"), name: z.string().trim().min(1), query: EvidenceQuery });
 export type SaveQueryCommand = z.infer<typeof SaveQueryCommand>;
@@ -55,7 +75,19 @@ export type SetNoteCommand = z.infer<typeof SetNoteCommand>;
 export type WorkspaceCommand = SetNoteCommand | SaveQueryCommand | DeleteQueryCommand | TimelineAddCommand | TimelineEditCommand | TimelineDeleteCommand;
 export const WORKSPACE_COMMANDS: readonly string[] = ["set_note", "save_query", "delete_query", "timeline_add", "timeline_edit", "timeline_delete"] satisfies WorkspaceCommand["type"][];
 
-export const Command = z.union([ActCommand, WaitCommand, SetNoteCommand, SaveQueryCommand, DeleteQueryCommand, TimelineAddCommand, TimelineEditCommand, TimelineDeleteCommand]);
+export const Command = z.union([
+  ActCommand,
+  WaitCommand,
+  InterviewAskCommand,
+  InterviewPresentCommand,
+  InterviewEndCommand,
+  SetNoteCommand,
+  SaveQueryCommand,
+  DeleteQueryCommand,
+  TimelineAddCommand,
+  TimelineEditCommand,
+  TimelineDeleteCommand,
+]);
 export type Command = z.infer<typeof Command>;
 
 /** A replayable script (`case:run --script`). */

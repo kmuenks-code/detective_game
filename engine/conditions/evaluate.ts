@@ -1,5 +1,6 @@
 import type { ActionMatch, Condition, EvidenceMatch } from "../model/condition";
-import type { ActId, CtrId, EntityId, EvtId, FlagId, LocId, RuleId } from "../model/ids";
+import type { ActId, CharId, CtrId, EntityId, EvtId, FlagId, LocId, RuleId } from "../model/ids";
+import type { StanceAxis } from "../model/stance";
 import type { GameTime } from "../model/time";
 
 /**
@@ -21,6 +22,7 @@ export interface ConditionContext {
   actionTimes(id: ActId, target?: EntityId): readonly GameTime[];
   entityLocation(id: EntityId): LocId | undefined;
   campaignFlag(id: FlagId): boolean;
+  stance(id: CharId, axis: StanceAxis): number;
 }
 
 export interface HistoryWindow {
@@ -79,6 +81,12 @@ export function evaluate(cond: Condition, ctx: ConditionContext): boolean {
     return ctx.entityLocation(entity) === loc;
   }
   if ("campaignFlag" in cond) return ctx.campaignFlag(cond.campaignFlag);
+
+  if ("stance" in cond) {
+    const { character, axis, atLeast, below } = cond.stance;
+    const v = ctx.stance(character, axis);
+    return (atLeast === undefined || v >= atLeast) && (below === undefined || v < below);
+  }
 
   return assertNever(cond);
 }

@@ -5,6 +5,7 @@ import { Character, KnowledgeSet } from "../model/character";
 import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
+import { InterviewText, TopicDef } from "../model/interview";
 import { CaseManifest } from "../model/manifest";
 import { buildFor } from "../model/person";
 import type { PlatesConfig } from "../model/plates";
@@ -17,6 +18,8 @@ import { CampaignContext, emptyCampaignContext } from "../model/state";
 import { RuleOverride, WorldRules } from "../model/world-rules";
 import { formatPath, type DataPath, type LoadError, type Located } from "./errors";
 import { checkIntegrity } from "./integrity";
+import { INTERVIEW_RESOLVER, INTERVIEW_TIMES } from "../subsystems/interviews";
+import { checkInterviews } from "./interview-check";
 import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
@@ -33,13 +36,12 @@ import { anchorFrom, resolveTimeNotation } from "./time-notation";
  *
  *   world/       { entities: [...], characters: [...], travel: [...] }
  *   truth/       { events: [...], series: [...], facts: [...] }
- *   knowledge/   { knowledge: [...] }        (one entry per character)
+ *   knowledge/   { knowledge: [...], topics: [...] }   (one knowledge entry per character; the case's own questions)
  *   behaviors/   { rules: [...], schedule: [...] }
  *   actions/     { actions: [...] }
  *   overrides/   { overrides: [...] }
  *   generators/  { generators: [...] }
- *
- * `text/` is part of the package but is loaded from milestone 7 on.
+ *   text/        { interviews: [...] }       (one entry per character)
  */
 
 /** A raw JSON file. `path` is relative to the case root with forward slashes, e.g. `truth/events.json`. */
@@ -78,17 +80,20 @@ const COLLECTIONS = {
   overrides: RuleOverride,
   travel: TravelEntry,
   generators: GeneratorConfig,
+  topics: TopicDef,
+  interviews: InterviewText,
 } as const;
 type CollectionName = keyof typeof COLLECTIONS;
 
 const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
   world: ["entities", "characters", "travel"],
   truth: ["events", "series", "facts"],
-  knowledge: ["knowledge"],
+  knowledge: ["knowledge", "topics"],
   behaviors: ["rules", "schedule"],
   actions: ["actions"],
   overrides: ["overrides"],
   generators: ["generators"],
+  text: ["interviews"],
 };
 
 /** What a setting package may hold: shared places and things, roads, and world-rule overrides. */
@@ -96,9 +101,6 @@ const SETTING_FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
   world: ["entities", "travel"],
   overrides: ["overrides"],
 };
-
-/** Package folders whose contents later milestones load. Present files are listed as skipped. */
-const DEFERRED_FOLDERS = new Set(["text"]);
 
 export type ParsedCollections = {
   [K in CollectionName]: Located<z.output<(typeof COLLECTIONS)[K]>>[];
@@ -157,8 +159,10 @@ export interface LoadedCase {
   setting?: SettingManifest | undefined;
   /** Plate states (from the setting, else the case). Authored vehicles without plateState already have `home`. */
   plates?: PlatesConfig | undefined;
-  /** Files present in folders that this milestone doesn't load yet. */
-  skipped: readonly string[];
+  /** Every question the player can ask: the standard ones (world rules), then the case's own. */
+  topics: readonly TopicDef[];
+  /** How characters talk, by character id. */
+  interviewText: ReadonlyMap<string, InterviewText>;
   /** Problems that don't stop the case from loading (e.g. a subsystem the data needs isn't listed). */
   warnings: readonly LoadError[];
   /** Registered names the case uses, by owning subsystem (see vocabulary-check.ts). */
@@ -257,24 +261,18 @@ export function buildCase(
   if (!campaignResult.success) errors.push(...issuesToErrors("<campaign context>", [], campaignResult.error));
 
   const collections = Object.fromEntries(Object.keys(COLLECTIONS).map((k) => [k, []])) as unknown as ParsedCollections;
-  const skipped: string[] = [];
 
   const parseFiles = (list: readonly RawFile[], folders: Readonly<Record<string, readonly CollectionName[]>>, root: string | undefined) => {
     const files = [...list].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     for (const file of files) {
       const shown = root ? `${root}/${file.path}` : file.path;
       const folder = file.path.split("/")[0]!;
-      if (!root && DEFERRED_FOLDERS.has(folder)) {
-        skipped.push(file.path);
-        continue;
-      }
       const allowed = folders[folder];
       if (!allowed || !file.path.includes("/")) {
-        const known = root ? Object.keys(folders) : [...Object.keys(folders), ...DEFERRED_FOLDERS];
         errors.push({
           file: shown,
           path: "",
-          message: `Not part of the ${root ? "setting" : "case"} package. Data files go in: ${known.join(", ")}`,
+          message: `Not part of the ${root ? "setting" : "case"} package. Data files go in: ${Object.keys(folders).join(", ")}`,
         });
         continue;
       }
@@ -339,9 +337,10 @@ export function buildCase(
   }
 
   const parsed: ParsedCase = { manifest: manifestResult.data, setting, collections, campaign: campaignResult.data, standardActions };
-  errors.push(...checkIntegrity(parsed));
+  errors.push(...checkIntegrity(parsed, new Set(worldRules.interviews?.topics.map((t) => t.id as string))));
   const vocabulary = checkVocabulary(parsed);
   errors.push(...vocabulary.errors);
+  const warnings = [...vocabulary.warnings];
 
   const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides, parsed.setting?.root);
   errors.push(...overrideErrors);
@@ -351,10 +350,13 @@ export function buildCase(
       generatorDef(g.type).checkRules(g, effectiveRules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
     }
     errors.push(...checkRuleKeys(parsed, effectiveRules));
+    const interviews = checkInterviews(parsed, effectiveRules.interviews);
+    errors.push(...interviews.errors);
+    warnings.push(...interviews.warnings);
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, case: { ...assemble(parsed, effectiveRules, skipped), warnings: vocabulary.warnings, vocabularyUse: vocabulary.use } };
+  return { ok: true, case: { ...assemble(parsed, effectiveRules), warnings, vocabularyUse: vocabulary.use } };
 }
 
 /**
@@ -382,6 +384,13 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
     if (!r) errors.push({ file, path: formatPath([...path, "resolve"]), message: `No resolver "${a.resolve}" is registered` });
     else if (r.subsystem !== a.subsystem) {
       errors.push({ file, path: formatPath([...path, "resolve"]), message: `Resolver "${a.resolve}" belongs to subsystem "${r.subsystem}", not "${a.subsystem}"` });
+    }
+    if (a.resolve === INTERVIEW_RESOLVER && (a.target?.kinds as readonly string[] | undefined)?.includes("character")) {
+      const bad = [a.onSite && "onSite", a.params.window && "params.window", a.params.query !== undefined && "params.query", a.authorization && "authorization", a.processingTime !== undefined && "processingTime"].filter((x) => typeof x === "string");
+      if (bad.length) errors.push({ file, path: formatPath(path), message: `An interview is a conversation: the action can't have ${bad.join(", ")}` });
+      for (const k of Object.values(INTERVIEW_TIMES)) {
+        if (rules.actionTimes[k] === undefined) errors.push({ file, path: formatPath([...path, "resolve"]), message: `World rules have no actionTimes.${k}, which interviews need` });
+      }
     }
     if (a.params.query !== undefined && !querySpec(a.subsystem, a.params.query)) {
       errors.push({ file, path: formatPath([...path, "params", "query"]), message: `Subsystem "${a.subsystem}" registers no query "${a.params.query}"` });
@@ -443,7 +452,7 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
   return errors;
 }
 
-function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[]): Omit<LoadedCase, "warnings" | "vocabularyUse"> {
+function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, "warnings" | "vocabularyUse"> {
   const c = parsed.collections;
 
   const knowledgeByChar = new Map<string, Character["knowledge"]>();
@@ -473,7 +482,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
 
   const origins = new Map<string, Origin>();
   const at = (file: string, path: DataPath): Origin => ({ file, path: formatPath(path) });
-  for (const name of ["entities", "characters", "events", "series", "facts", "rules", "schedule", "actions", "generators"] as const) {
+  for (const name of ["entities", "characters", "events", "series", "facts", "rules", "schedule", "actions", "generators", "topics"] as const) {
     for (const l of c[name]) origins.set(l.value.id, at(l.file, l.path));
   }
   for (const l of c.series) l.value.events.forEach((t, j) => origins.set(t.id, at(l.file, [...l.path, "events", j])));
@@ -515,6 +524,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     campaign: parsed.campaign,
     setting: parsed.setting?.manifest,
     plates,
-    skipped,
+    topics: parsed.manifest.subsystems.includes("interviews" as never) ? [...(worldRules.interviews?.topics ?? []), ...c.topics.map((l) => l.value)] : [],
+    interviewText: new Map(c.interviews.map((l) => [l.value.character as string, l.value])),
   };
 }

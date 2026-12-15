@@ -347,6 +347,7 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
 - The response comes from the character's `KnowledgeEntry` × disclosure rules × current **stance** (cooperation, nervousness, trust). Contradicting a lie with evidence can unlock the truth or a new lie.
 - Some disclosures depend on asking the right kind of question (e.g. a relative only mentions an item they were given if asked whether the missing person left anything with anyone). Express these as topic-specific disclosure conditions, not special code.
 - Responses are **authored text snippets keyed by fact + stance**, with templated fallbacks ("I don't know anything about that.").
+- **How it was built (milestone 7).** An interview takes a base time plus a few minutes per question or record shown, and needs no travel. Someone the event log has elsewhere can't be reached, and the player isn't told why. The questions offered are the same for everyone and depend only on what the player knows. Each fact told is filed as a statement that supports only that fact, and nothing marks a statement as true or false. A second lie after the first is exposed isn't built: no case needs it yet. Details: `docs/CASE_AUTHORING.md` §18.
 - **Optional later:** use an LLM to vary phrasing *only*, constrained to the facts selected by the engine. The LLM must never introduce new facts. Treat this as polish, not foundation.
 
 ### 6.5 Query and cross-reference

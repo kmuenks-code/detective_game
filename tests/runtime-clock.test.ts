@@ -52,7 +52,7 @@ describe("action costs and travel", () => {
   });
 
   it("untargeted and off-site actions cost only their time", () => {
-    expect(run(rt, [I(`${NS}:char.owner`)]).player.clock).toBe(30);
+    expect(run(rt, [I(`${NS}:char.owner`)]).player.clock).toBe(15);
   });
 
   it("a case can override an action time with an in-world reason", () => {
