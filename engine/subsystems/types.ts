@@ -33,6 +33,8 @@ export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | "heig
  *           against known entities whose identifier attribute has the same format (see AttrDef.identifier)
  *   entity  an entity id, or an array of them, that the record names. Only entities the player
  *           knows by then (the engine checks); the UI shows their labels
+ *   name    a person's name as written in a record. Only text: it doesn't make anyone known. Matched
+ *           against known characters' names, and never proof of who it is (people share names)
  *   height  centimeters; shown in feet and inches too, with the word a camera would use
  *   weight  kilograms; shown in pounds too
  */
@@ -46,6 +48,8 @@ export interface ColumnSpec {
    * that column has a value, a known entity matches only if its qualifier agrees (AttrDef.qualifiedBy).
    */
   qualifier?: string;
+  /** For an `entity` column: it names someone in passing (an employer), which doesn't make the record about them in court. */
+  aside?: boolean;
 }
 
 /**
@@ -71,6 +75,8 @@ export interface EvidenceSpec {
   data: z.ZodType;
   /** Columns the evidence browser shows, in order. Source and event time are always shown. */
   columns: readonly ColumnSpec[];
+  /** A plain lookup (a registration, a license): it says who someone is, so it can't be cited as grounds. */
+  reference?: boolean;
   /** The people a record describes, and which fields of their page it fills. */
   about?: readonly AboutPerson[];
 }
@@ -152,6 +158,4 @@ export interface SubsystemDef {
    * page can say so ("nothing on file") instead of leaving them blank.
    */
   personChecks?: Readonly<Record<string, readonly PersonFieldId[]>>;
-  /** Who may consent to release this subsystem's records (legal process, milestone 8). */
-  consent?: undefined;
 }

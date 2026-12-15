@@ -49,7 +49,7 @@ export const VEHICLES_VOCABULARY: Vocabulary = {
     },
   ],
   links: {
-    [REGISTERED_TO]: { from: ["vehicle"], to: ["character", "organization"], doc: "The registered owner. Registration lookups return it." },
+    [REGISTERED_TO]: { from: ["vehicle"], to: ["character", "organization"], connects: true, doc: "The registered owner. Registration lookups return it." },
     [LISTED_DRIVER]: {
       from: ["vehicle"],
       to: ["character"],

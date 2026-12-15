@@ -28,7 +28,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 6): the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 8a): the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -111,7 +111,7 @@ Debug output writes times as offsets from T0: `T-0d 06:55` is 6 h 55 min before 
 | `"T±<n>d HH:MM"` | an offset from T0, the same form debug output prints | `"T+2d 09:30"` is `3450` |
 | `"<n>d <n>h <n>m"` | a duration; any parts, in that order; may be negative where a value can (`shiftScheduled.by`) | `"1h 50m"`, `"30d"`, `"-2h"` |
 
-- Time keys: `t`, `tEnd`, `at`, `timeBefore`, `timeAfter`, `before`, `after`, and `from` / `to` in windows. Duration keys: `offset`, `duration`, `delay`, `withinLast`, `timeLimit`, `by`, `minutes`, `jitter`, `every`.
+- Time keys: `t`, `tEnd`, `at`, `timeBefore`, `timeAfter`, `before`, `after`, `since`, `until`, `absentFrom` (generators, §11.2), and `from` / `to` in windows. Duration keys: `offset`, `duration`, `delay`, `withinLast`, `timeLimit`, `by`, `minutes`, `jitter`, `every`.
 - Nothing inside `payload`, `attrs`, `distortion` or `routine` is converted.
 - A malformed string, or a day form without the manifest fields, is an error at its path. Numbers keep working.
 
@@ -139,6 +139,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `counters` | CounterDef[] | see §8 |
 | `noise` | NoiseSettings | overrides world-rules noise defaults (§9) |
 | `outcomes` | OutcomeDef[] (≥ 1) | see §7.5 |
+| `exigency` | `{ subject, when? }[]`, optional | who is in danger, and while what holds: what makes an emergency claim justified (§19.4) |
 | `campaign.imports` | `campaign:flag.*`[] | flags this case may read with `campaignFlag` |
 | `campaign.exports` | `campaign:flag.*`[] | flags this case may set at the end (milestone 13) |
 
@@ -164,6 +165,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `kind` | `location` `vehicle` `phone` `account` `organization` `object` `social_account` `property` `source` | characters go in `characters` |
 | `attrs` | JSON object, default `{}` | only **registered** attributes for the entity's kind (§14.1): plate, color, address, camera quality... A typo is a load error |
 | `links` | `{ rel, to }[]`, default `[]` | `rel` is a registered link type (`owned_by`, `employed_by`, `covers`, `registered_to`...) joining the kinds it is registered for; `to` must exist |
+| `consentAuthority` | `{ subsystem, sourceIds[] }[]`, optional | organizations only: the records it releases when asked in writing (§19.2). It wants a court order for any other |
 | `initialLocation` | `loc` id, optional | where a movable entity is **at T0**. Afterwards it changes only through relocation effects (§7.3); conditions test it with `entityAt` |
 
 **Vehicle attributes.** `plate`, `plateState`, `color`, `bodyType` (`sedan`, `pickup`, `van`, `tow_truck`...), `make` and `registeredSince` (a GameTime), the same keys generated vehicles get, so cameras, plate readers and registration lookups treat authored and background vehicles alike. `plateState` is the issuing state as a USPS code (`"OH"`, `"PA"`; the 50 states and DC). Leave it out for a local vehicle: the loader fills in the home state (`plates.home` of the setting or case, §4, §5.4). Give it only for an out-of-state plate. A plate is unique **within its state** across all vehicles, generated ones included: `TOY-001` may exist in Ohio and Pennsylvania, but not twice in Ohio. A `registered_to` link (to a character or organization) makes a registration record (§14.4).
@@ -190,7 +192,8 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `secrets` | `{ factId, relatedToCase, protectiveness }[]` | `protectiveness` 0–1 |
 | `caseRole` | `victim` `perpetrator` `conspirator` `witness` `beneficiary` `bystander` `red_herring` | hidden |
 | `knowledge` | KnowledgeEntry[] | may also (or instead) be written in `knowledge/` (§6) |
-| `consentAuthority` | `{ subsystem, sourceIds[] }[]` | records this character may lawfully consent to release (DESIGN §6.3). Consent from anyone else yields `improper` evidence (milestone 8) |
+| `consentAuthority` | `{ subsystem, sourceIds[] }[]` | records this character may lawfully consent to release (§19.2). An optional `when` (conditions, all of them) says what it takes before they agree |
+| `offers` | same shape, optional | records they would hand over although they have **no** authority to (§19.2). Naming one they do have authority over is a load error |
 | `interview` | `{ stance?, refuses?, unreachable? }`, optional | how they take to being interviewed, where it differs from world rules (§18.3) |
 
 Behavior rules are not part of the character. They live in `behaviors/` and name the character as `owner`.
@@ -425,6 +428,9 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.search_plate_reads` | `vehicles` | none; a `window` and query `plate` (a pattern, §14.3, and an optional `state`); searches every reader | as above |
 | `campaign:act.registration_lookup` | `vehicles` | none; query `registration` (`plate?`, `state?`, `bodyType?`, `color?`, `make?`: a plate or a make is required) | `actionTimes.registration_lookup`, immediate |
 | `campaign:act.vehicles_by_owner` | `vehicles` | a known character or organization: vehicles registered to it, or listing it as a driver | `actionTimes.registration_lookup`, immediate |
+| `campaign:act.find_person` | `driver_licenses` | none; query `person_name` (`name`, with `*` for any letters): the licenses of people with that name, who become known. More than `licenses.maxResults` matches return only `too_many_matches` | `actionTimes.license_lookup`, immediate |
+| `campaign:act.request_business_records` | `business_records` | a source with `sourceType: business_records`; a `window` and query `record_type` (one kind, or any); consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.business_records` |
+| `campaign:act.request_access_log` | `access_logs` | a source with `sourceType: access_log`; a `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.access_log` |
 | `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
 
 **Desks.** The UI groups actions by desk, the office the player goes to: Field, People, Vehicles / DMV, Cameras, Phones & Digital, Records, Business & Financial, Public (§14.6). An action's desk is its subsystem's, so case data never names a desk, and a case-local action sits on the desk of the subsystem it names.
@@ -448,10 +454,10 @@ Their times come from world rules (§9), so the same action costs the same in ev
 | `params.window` | boolean, default `false` | the player gives a time window `{ from, to }` (e.g. hours of footage). It can't reach past the moment of the request |
 | `params.query` | slug, optional | the player fills in a query registered by the action's subsystem (`plate`, `registration`, §14). It is validated before the action is taken |
 | `prerequisites` | Condition[] | all must hold for the action to be offered |
-| `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`). Justification is graded from milestone 8 |
+| `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`), unless the target is a source marked `release: "open"` (§19). `justification`: extra conditions a court wants the cited records to meet |
 | `availability` | Condition[] | e.g. an entity at a reachable location. Don't hand-write retention deadlines: a records request already knows how long its source keeps records |
 | `effects` | `{ counter, delta }[]` | unconditional counter changes (case-local actions only). Use a behavior rule for conditional ones |
-| `resolve` | slug | resolver key, registered by the action's own subsystem: `visit` (field), `interview` (interviews), `media_appeal` (media), `cctv_pull` (cctv), `plate_reader_pull`, `plate_reader_search`, `registration_lookup`, `registration_by_owner` (vehicles). Unknown keys, or a key of another subsystem, are a load error |
+| `resolve` | slug | resolver key, registered by the action's own subsystem: `visit` (field), `interview` (interviews), `media_appeal` (media), `cctv_pull` (cctv), `plate_reader_pull`, `plate_reader_search`, `registration_lookup`, `registration_by_owner` (vehicles), `license_by_name` (driver_licenses), `business_records`, `access_log`. Unknown keys, or a key of another subsystem, are a load error |
 
 **Resolvers** turn a completed action into what the player gets: evidence records (§14), entities revealed, and **result notes** (codes the UI words: `overwritten`, `too_many_matches`, `no_records`). `visit` reveals the things currently there, the place's parts and the place it is part of (`part_of` between locations, any depth), and the sources covering any of them: a visit to a store reveals its pharmacy and the camera over it. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: records older than that were overwritten before the player asked, and the result carries an `overwritten` note. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
 
@@ -475,7 +481,11 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 
 ```json
 { "type": "act", "action": "campaign:act.request_footage", "target": "case-000:src.main_st_camera",
-  "window": { "from": -480, "to": -360 }, "authorization": "consent", "citations": [] }
+  "window": { "from": -480, "to": -360 } }
+{ "type": "act", "action": "campaign:act.request_footage", "target": "case-000:src.bakery_camera",
+  "window": { "from": -480, "to": -360 }, "authorization": "consent", "consentFrom": "case-000:char.owner" }
+{ "type": "act", "action": "campaign:act.request_access_log", "target": "case-000:src.bakery_alarm",
+  "window": { "from": -480, "to": -360 }, "authorization": "subpoena", "citations": ["case-000:ev.r3_1"] }
 { "type": "wait", "minutes": 240 }
 { "type": "wait", "until": "inbox" }
 { "type": "save_query", "name": "The van", "query": { "involving": ["case-000:veh.van"] } }
@@ -490,7 +500,7 @@ Interviews have their own commands: `interview_ask`, `interview_present` and `in
 
 `save_query`, `delete_query` (milestone 5) and the `timeline_*` commands (milestone 6) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
 
-**An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox.
+**An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox. One that a court or an organization must allow first waits for the answer, which arrives in the inbox too (§19).
 
 **Time jumps** between the moments anything can change: the times named in conditions, event times, scheduled changes, delayed effects, inbox arrivals, the player's arrival and completion, and the time limit. Nothing is missed in between: a rule with `timeAfter: 300` fires at exactly T+300 even if the player is mid-drive.
 
@@ -534,9 +544,9 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | Section | Meaning |
 |---|---|
 | `retention` | `{ sourceType: minutes }`: how long each source type keeps records |
-| `requestTimes` | `{ requestType: minutes }`: how long records requests take |
+| `requestTimes` | `{ requestType: minutes }`: how long records requests take, and how long a court (`subpoena`, `warrant`) or an organization (`organization_consent`) takes to answer |
 | `actionTimes` | `{ actionKind: minutes }`: player time for each kind of action (`visit` is time on site; travel comes from the travel table). Standard actions read these through `{ "rule": key }` |
-| `legal.justification` | `{ subpoena / warrant / ...: { minCitations } }` |
+| `legal.justification` | `{ subpoena / warrant: { minCitations } }`: how many cited records must count (§19.3) |
 | `travel.defaultMinutes` | travel time when no distance-table entry exists |
 | `reliability` | `{ sourceType: 0–1 }` |
 | `reliabilityBands` | how the UI words a record's reliability: `[{ "min": 0.95, "label": "high" }, …]`; a record gets the label of the highest band it reaches (milestone 5, **provisional** wording) |
@@ -545,9 +555,10 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
 | `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face), `mergeWithinMinutes` (sightings this close are one record, §14.2) |
 | `registration` | `maxResults` (a lookup matching more returns only a `too_many_matches` note), `defaultSince` (when a derived registration dates from) |
-| `licenses` | `minAge` (who has a driver's license) and `issuedAt` (when derived licenses date from), §17.2 |
+| `licenses` | `minAge` (who has a driver's license) and `issuedAt` (when derived licenses date from), §17.2; `maxResults` (a search by name) |
 | `background.people` | what background people look like and where they live: `heightCm` bands (`{ from, to, weight }`), relative `builds` and `streets` for addresses (§17.1). **Placeholder catalog** |
 | `background.offenses` | old minor offenses of background people: `share` of people with one, `maxYearsAgo`, and a `catalog` of `{ charge, level, disposition, weight }` (§17.3). **Placeholder catalog** |
+| `background.dispensing` | ordinary prescriptions (§11.3): `drugs` (`{ drug, quantities, weight }`), `payments` and `pickups` (`{ value, weight }`). **Placeholder catalog** |
 | `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
 
@@ -661,6 +672,52 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 - **Plate states.** Each generated vehicle's plate is from the home state, or, for a `plates.outOfState.share` of them, from one of the listed states by weight (§4, §5.4). States come from their own random stream (`vehicle_state`), so changing the out-of-state mix never moves a plate, body type, color or pass. A `vehicle_traffic` generator needs `plates` (in the setting or case); without it the case doesn't load.
 - **Owners.** With world rules `background.names`, each generated vehicle is registered to a generated background person (`char.gen.NNNN`, caseRole `bystander`, a name from the catalog), drawn from its own random stream (`vehicle_owners`), so adding names never moves a pass.
 
+### 11.2 `staff_activity`
+
+A workplace's ordinary weeks: who was scheduled, who badged in and out, who logged in, who opened and closed. Each line of `shifts` is one person's regular shift.
+
+```json
+{
+  "id": "case-000:gen.bakery_staff",
+  "type": "staff_activity",
+  "location": "case-000:loc.bakery",
+  "window": { "from": "D-14 00:00", "to": "D2 07:00" },
+  "shifts": [
+    { "who": "case-000:char.owner", "role": "baker", "days": [1, 2, 3, 4, 5, 6], "from": "05:00", "to": "14:00", "opens": true },
+    { "who": "case-000:char.employee", "role": "driver", "days": [1, 2, 3, 4, 5, 6], "from": "08:00", "to": "16:00", "closes": true, "absentFrom": "D0 00:00" }
+  ]
+}
+```
+
+| Shift field | Notes |
+|---|---|
+| `who` | a character. Without it, an employee who is only a name, the same one every week |
+| `role` | as the schedule puts it ("cashier") |
+| `days`, `from`, `to` | weekdays (0 = Sunday) and clock times. A shift can't run past midnight |
+| `since`, `until` | only days from, or before, this time |
+| `absentFrom` | from then on they are still scheduled but don't show up |
+| `badge`, `login` | badge in and out; a login to that system (a slug) as they start |
+| `opens`, `closes` | disarm the alarm before the shift; arm it after |
+
+- **The authored log wins.** A character does nothing here while an authored event has them elsewhere. They badge out only after the last thing the log has them do there that evening. An evening whose last alarm event is authored isn't closed twice.
+- **From T0 on, records still name characters, but the events don't place them**, because what they do then depends on the player. Keep scheduled hours clear of anything a reaction may have them do: a record of them at work during it would be a contradiction.
+- **Write story events as the same kinds of record.** An authored late badge-out only looks ordinary if every other day has one too. A test checks that authored and generated rows of a kind fill the same columns.
+
+### 11.3 `dispensing`
+
+A pharmacy's ordinary prescriptions.
+
+| Field | Notes |
+|---|---|
+| `location`, `window` | the pharmacy, and for how long |
+| `role` | whose shifts fill prescriptions (default `pharmacist`) |
+| `perDay` | prescriptions on an average day |
+| `patients`, `prescribers` | how many different ones. They are names only, never people in the case |
+
+- Each patient keeps the same prescriber, drug, quantity and way of paying, and comes back.
+- **The schedule decides** when the pharmacy is open and who fills: the `shift` events with that `role` at that place. So the log and the schedule always agree. Without such shifts there are no prescriptions.
+- Use drug names from the `background.dispensing` catalog in authored `dispense` events, or they stand out.
+
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
 ---
@@ -676,7 +733,7 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - links and `initialLocation`
   - `profile.job` and routine locations
   - secret and knowledge facts, `lieWith`
-  - consent sources
+  - consent sources and offers (and that each source keeps records for the subsystem named)
   - rule owners
   - effect counters, entities, locations and schedule targets
   - every id inside every condition
@@ -722,6 +779,11 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - Interview text is written once per character, for knowledge they have or a lie they tell. Every token means something, and no character is named without one.
   - `{time}` and `{day}` aren't used in a lie, an opening or a general line.
   - **Warnings:** a fact no question can reach; facts someone can tell that have no lines yet.
+- Milestone 8a (§19, §20):
+  - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
+  - The answer times an action's `authorization` needs are in world rules.
+  - A `business_records` source has `keeps`, and an `access_log` source has `systems`.
+  - Characters named in payloads (`patient`, `employee`, `user`, ...) exist.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -782,13 +844,13 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | Kind of name | Where it's used | Examples (owner) |
 |---|---|---|
 | event type | `events[].type`, series and appended-event templates | `meeting`, `trip`, `source_outage` (core); `vehicle_pass`, `vehicle_registration` (vehicles); `call` (phone); `tip_call` (tips) |
-| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `weightKg`, `build`, `homeAddress`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `plateState`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
+| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `weightKg`, `build`, `homeAddress`, `sourceType`, `retention`, `release` (core); `keeps` (business_records); `systems` (access_logs); `quality` for `cctv` sources (cctv); `plate`, `plateState`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `field`, `interviews`, `media`. The others (`phone`, `location_data`, `public_records`, `business_records`, `access_logs`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`phone`, `location_data`, `public_records`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
-**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
+**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
 
 An identifier can be **qualified** by another public attribute that scopes it (`qualifiedBy`): a plate is unique only within its state, so `plate` is qualified by `plateState`. A record column names its qualifier column (`qualifier: "state"`). When the record has a value there, a known entity matches only if its qualifier agrees: "everything involving this Ohio car" skips a Pennsylvania plate with the same number. A record with no qualifier value (a partly read camera plate) still matches on the plate alone.
 
@@ -835,7 +897,7 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 | `cameras` | Cameras | `cctv` |
 | `phones` | Phones & Digital | milestone 8: `phone`, `location_data`, `social` |
 | `records` | Records | `police_records`; milestone 8: `public_records`, `institutional` |
-| `business` | Business & Financial | milestone 8: `business_records`, `access_logs`, `financial`, `travel` |
+| `business` | Business & Financial | `business_records`, `access_logs`; later `financial`, `travel` |
 | `public` | Public | `media`; later `tips` |
 
 A new subsystem picks its desk in its `SubsystemDef`; the registry rejects an unknown desk. Offers carry `desk`, and `Session.caseInfo().desks` lists the case's desks in order. Waiting is a command, not an action, and sits under the desks.
@@ -914,11 +976,11 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 
 ### 16.3 Saves
 
-`Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's localStorage, one per case) and never reads it: it holds the hidden world runtime.
+`Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's IndexedDB, one per case, because a long case is too big for localStorage; saves found there are moved over) and never reads it: it holds the hidden world runtime.
 
-- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 2**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 3**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
 - `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
-- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. A new version adds a step to `MIGRATIONS`.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
 ---
@@ -1111,3 +1173,77 @@ Each fact told becomes a record: category `interviews`, subtype `statement`, wit
 ```
 
 `case:run` prints the dialogue. With `--god` it also prints stance.
+
+---
+
+## 19. The legal process (milestone 8a)
+
+An action with `authorization` needs a legal basis. The player picks one of those open to them for the chosen target. Nothing here is written per case except who may, or would, hand over what.
+
+### 19.1 Which sources need it
+
+`attrs.release` on a source: `"consent"` (the default) or `"open"`, for a keeper who gives records to the police freely. An open source needs no basis, and its records say `none`.
+
+### 19.2 Consent
+
+| Asked | How | Answer |
+|---|---|---|
+| a person | in an interview, with the standard question `campaign:topic.consent` about a source the player knows | at once |
+| an organization | by request: "ask the organization" on the action itself. Offered for known organizations that own the source (`owned_by`), and those they are `part_of` | after `requestTimes.organization_consent` |
+
+- **A person agrees** to what is in their `consentAuthority` or their `offers`, unless their cooperation is too low or a `when` doesn't hold yet. In a `when`, evidence means records the player **showed them**. For anything else they say it isn't theirs to give.
+- **An organization agrees** to what is in its `consentAuthority`, and otherwise wants a court order.
+- **`offers` is the trap.** The records arrive as usual and show who consented. Nothing says that the person had no authority. Conditions see those records as `improper`, so a finding that lists the bases it accepts (`legalBasisIn`) won't count them.
+- **Lines:** `"consents": [{ "source": "…", "text": "…" }]` in their interview text (§18.4), else the general lines `agrees`, `declines` and `not_theirs`.
+
+### 19.3 Subpoenas and warrants
+
+The player cites records they hold. The court answers after `requestTimes.subpoena` or `.warrant`, and only then does the records' own `processingTime` start. Two checks, in this order:
+
+1. **Grounds.** At least `legal.justification.<kind>.minCitations` of the cited records must count. Plain lookups (registrations, licenses) don't. An action's `justification` conditions must hold for the cited records too. Otherwise: `insufficient`.
+2. **Connection.** That many must also be about the target, or about something tied to it through links marked `connects` in the vocabulary (its owner, the place it covers, the whole that place is part of, what belongs to them). Employment doesn't connect, and neither does a mention in passing. Otherwise: `unconnected`.
+
+Only ties the player knows about count, so a refusal never hints at a hidden one. A refusal gives the reason above and costs the time. Until the answer is due, the player sees only when it is due.
+
+### 19.4 Emergencies
+
+`exigent` works at once. It is justified if the target is tied to someone in `manifest.exigency` while that entry's `when` holds:
+
+```json
+"exigency": [{ "subject": "case-000:char.owner", "when": [{ "timeBefore": 2880 }] }]
+```
+
+An unjustified claim works too, but its records are `improper`, like consent without authority. No standard action uses it before slice 8b.
+
+### 19.5 For subsystem authors
+
+- `reference: true` on an evidence spec: a plain lookup, never grounds.
+- `aside: true` on a column: it names something the record isn't about (who reported it, an employer).
+- `connects: true` on a link type: what belongs together for a court.
+
+---
+
+## 20. Business records and access logs (milestone 8a)
+
+### 20.1 Business records (`business_records`)
+
+A source lists the kinds it keeps in `attrs.keeps`. It has them for events **at the places it `covers`** and for events **its owner is an actor of** (a phone order, an email).
+
+| Kind | Event | Payload |
+|---|---|---|
+| `dispensing` | `dispense` | `patient`, `prescriber`, `drug`, `quantity`, `payment` (`insurance` `cash` `card`), `pickup` (`counter` `drive_thru` `delivery`), `pharmacist?` |
+| `shift` | `shift` | `employee`, `role`. As scheduled, from `t` to `tEnd`: it places nobody |
+| `inventory_report`, `shrink_adjustment` | same name | `departments[]` |
+| `maintenance_ticket` | same name | `item`, `status` (`open` `in_progress` `closed`) |
+| `order` | `order` | `item`, `customer`, `deliverTo?` |
+| `email` | `email` | `to`, `subject`, `body?`. Sent by the first character actor. The business keeps it if its organization is an actor |
+
+**People are names here.** In these payloads a person is a character id, or plain text for someone who isn't in the case. The record shows the name either way, and nobody becomes known from it: otherwise one log would add hundreds of strangers to the player's lists. The player finds someone with "Find a person by name". After that, the record matches them.
+
+Give a source its own retention with `attrs.retention` where the business keeps that kind for a different time (`staff_schedule`).
+
+### 20.2 Access logs (`access_logs`)
+
+One event type, `access`, with `{ system, action, user? }`: an alarm disarmed, a badge swiped, a login. An `access_log` source lists its `attrs.systems` and has every `access` event of those systems at the places it covers. The log shows `user`, or else the first character among the actors. A `source_outage` shows as a gap, as it does for cameras.
+
+A log says whose **code** was used. If someone used another person's code, make the doer the actor and name the other in `user`.

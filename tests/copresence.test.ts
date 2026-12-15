@@ -56,6 +56,6 @@ describe("co-presence report", () => {
     );
     const r = buildCase(raw, loadWorldRules(), undefined, loadStandardActions());
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors.map((e) => `${e.path}: ${e.message}`)).toContain("events[8].unseen[0]: case-000:char.owner is an actor of this event, so it can't also be unseen");
+    if (!r.ok) expect(r.errors.map((e) => `${e.path}: ${e.message}`)).toContain("events[10].unseen[0]: case-000:char.owner is an actor of this event, so it can't also be unseen");
   });
 });

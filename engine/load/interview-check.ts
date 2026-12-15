@@ -57,6 +57,7 @@ export function checkInterviews(parsed: ParsedCase, rules: InterviewRules | unde
         const kind = m.subject === undefined ? undefined : kinds.get(m.subject);
         if (m.subject !== undefined && !t.subject) err(file, [...at, "subject"], `"${m.topic}" asks about no subject`);
         else if (kind !== undefined && !(t.subject as readonly string[]).includes(kind)) err(file, [...at, "subject"], `"${m.topic}" can't be asked about a ${kind} (only: ${t.subject!.join(", ")})`);
+        if (t.consent) err(file, at, `"${m.topic}" asks for consent, which consentAuthority and offers answer, not knowledge`);
         if (m.window !== undefined && !t.window) err(file, [...at, "window"], `"${m.topic}" asks about no time window`);
       });
       const opens = k.disclosure.default !== "never" || k.disclosure.unlockedBy !== undefined || k.disclosure.lieWith !== undefined;
@@ -104,6 +105,12 @@ export function checkInterviews(parsed: ParsedCase, rules: InterviewRules | unde
     seen.add(who);
     if (t.opening !== undefined) wording(who, t.opening, file, [...path, "opening"], { when: false });
     (["evasive", "unknown"] as const).forEach((pool) => t[pool]?.forEach((line, i) => wording(who, line, file, [...path, pool, i], { when: false })));
+    const gives = characters.get(who);
+    const mayGive = new Set<string>([...(gives?.consentAuthority ?? []), ...(gives?.offers ?? [])].flatMap((a) => a.sourceIds));
+    t.consents?.forEach((s, i) => {
+      if (!mayGive.has(s.source)) err(file, [...path, "consents", i, "source"], `${who} never hands over "${s.source}": it is in neither their consentAuthority nor their offers`);
+      wording(who, s.text, file, [...path, "consents", i, "text"], { when: false });
+    });
     const entries = knowledge.get(who) ?? [];
     t.statements.forEach((s, i) => {
       const at = [...path, "statements", i];

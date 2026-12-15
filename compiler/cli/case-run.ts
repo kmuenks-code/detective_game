@@ -50,7 +50,7 @@ function describe(c: Command): string {
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
   if (c.window) parts.push(`[${t(c.window.from)} … ${t(c.window.to)}]`);
-  if (c.authorization) parts.push(`(${c.authorization})`);
+  if (c.authorization) parts.push(`(${c.authorization}${c.consentFrom ? ` from ${c.consentFrom}` : ""}${c.citations.length ? `, citing ${c.citations.join(", ")}` : ""})`);
   return parts.join(" ");
 }
 
@@ -80,7 +80,7 @@ function playerDiff(prev: GameState, next: GameState): string[] {
   const learned = next.player.knownEntities.filter((id) => !known.has(id));
   if (learned.length) out.push(`learned      ${learned.join(", ")}`);
   for (const item of next.player.inbox.slice(prev.player.inbox.length)) {
-    out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)`);
+    out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)${item.notes.map((n) => `; ${n.code}${n.code === "denied" ? ` (${n.reason})` : ""}`).join("")}`);
   }
   // What was said. The record an interview goes on in is the last one, or the one before a new one.
   next.player.interviews.forEach((i, n) => {

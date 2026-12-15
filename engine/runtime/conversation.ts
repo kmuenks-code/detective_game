@@ -16,6 +16,7 @@ import { evidenceSpec } from "../subsystems/registry";
 import type { ActCommand, InterviewCommand } from "./commands";
 import * as talk from "./interview";
 import { entityLabel, playerTimeFormatter } from "./known";
+import { giveConsent, hasConsented, takesConsent } from "./legal";
 import type { EvidenceDraft } from "./resolvers";
 import type { Sim } from "./sim";
 
@@ -55,7 +56,10 @@ export function offeredTopics(sim: Sim): TopicDef[] {
 
 /** What the player knows that a question can be about. */
 export function subjectsFor(sim: Sim, t: TopicDef): EntityId[] {
-  return sim.s.player.knownEntities.filter((id) => (t.subject as readonly string[] | undefined)?.includes(sim.b.entities.get(id)?.kind ?? ""));
+  return sim.s.player.knownEntities.filter((id) => {
+    const e = sim.b.entities.get(id);
+    return e !== undefined && (t.subject as readonly string[] | undefined)?.includes(e.kind) === true && (!t.consent || takesConsent(sim, e));
+  });
 }
 
 const applies = (sim: Sim, when: AlwaysOrWhen | undefined) => when === true || (when !== undefined && when.some((c) => sim.holds(c)));
@@ -178,6 +182,19 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
     (x) => x.kind === kind && x.topic === cmd.topic && x.subject === cmd.subject && x.window?.from === cmd.window?.from && x.window?.to === cmd.window?.to,
   );
 
+  const { stance } = t.speaker.rules;
+
+  if (topic.consent) {
+    const source = cmd.subject!;
+    const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press);
+    if (what === "agrees") giveConsent(sim, rec.character, source);
+    const own = what === "agrees" ? t.own(t.speaker.text?.consents?.find((c) => c.source === source)?.text) : undefined;
+    t.record({ kind, question: words, topic: cmd.topic, subject: source }, [own ?? t.generic(what)], []);
+    if (cmd.press) t.move(stance.press);
+    if (asked && what !== "agrees") t.move(stance.repeat);
+    return t.finishIfFedUp();
+  }
+
   const a = talk.answer(t.speaker, { topic, subject: cmd.subject, window: cmd.window, press: cmd.press });
   const said = t.file(a.tell, words);
   const lines = [...said.lines];
@@ -189,7 +206,6 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
     lines,
     said.ids,
   );
-  const { stance } = t.speaker.rules;
   if (cmd.press) t.move(stance.press);
   if (asked && a.tell.length === 0) t.move(stance.repeat);
   t.finishIfFedUp();

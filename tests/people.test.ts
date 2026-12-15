@@ -217,7 +217,7 @@ describe("case 001: who is the driver at the depot?", () => {
     expect(s.act({ action: "campaign:act.search_plate_reads", query: { plate: "HKM-3082" }, window: { from: from - 1440, to: from + 60 } }).ok).toBe(true);
     if (s.player().pendingRequests.length) s.wait("inbox");
     check(s, "visit", "campaign:loc.bus_depot_lot");
-    expect(s.act({ action: "campaign:act.request_footage", target: "campaign:src.depot_cam", window: { from, to: from + 15 }, authorization: "subpoena" }).ok).toBe(true);
+    expect(s.act({ action: "campaign:act.request_footage", target: "campaign:src.depot_cam", window: { from, to: from + 15 } }).ok).toBe(true);
     expect(s.wait("inbox").ok).toBe(true);
     const p = s.player();
     const driver = Object.values(p.evidence).find((e) => e.item.subtype === "person")!.item;

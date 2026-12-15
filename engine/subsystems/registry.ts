@@ -1,4 +1,6 @@
 import type { Resolver } from "../runtime/resolvers";
+import { ACCESS_LOGS_SUBSYSTEM } from "./access-logs";
+import { BUSINESS_RECORDS_SUBSYSTEM } from "./business-records";
 import { CCTV_SUBSYSTEM } from "./cctv";
 import { DESKS } from "./desks";
 import { FIELD, MEDIA } from "./field";
@@ -14,7 +16,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */

@@ -67,6 +67,23 @@
       "tags": ["core"]
     },
     {
+      "id": "case-000:evt.phone_order",
+      "t": -1200,
+      "type": "order",
+      "actors": ["case-000:org.bakery"],
+      "payload": { "item": "two dozen rolls", "customer": "case-000:char.neighbor", "deliverTo": "Main Street" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.alarm_off_at_night",
+      "t": -417,
+      "type": "access",
+      "actors": ["case-000:char.employee"],
+      "location": "case-000:loc.bakery",
+      "payload": { "system": "alarm", "action": "disarm" },
+      "tags": ["core"]
+    },
+    {
       "id": "case-000:evt.case_reported",
       "t": 0,
       "type": "report_filed",

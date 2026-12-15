@@ -46,10 +46,10 @@ export const Recurrence = z
   .refine((r) => (r.weekly === undefined) !== (r.every === undefined), { message: "Give exactly one of weekly or every" });
 export type Recurrence = z.infer<typeof Recurrence>;
 
-/** Values a slot takes, one per occurrence: in turn (`cycle`), or picked at random (seeded). */
+/** Values a slot takes, one per occurrence: in turn (`cycle`), or picked at random (seeded). Text and numbers are for payloads only. */
 export const Slot = z.strictObject({
   order: z.enum(["cycle", "random"]).default("cycle"),
-  values: z.array(z.record(Slug, EntityId)).min(1),
+  values: z.array(z.record(Slug, z.union([EntityId, z.string().min(1), z.number()]))).min(1),
 });
 export type Slot = z.infer<typeof Slot>;
 
@@ -84,8 +84,8 @@ export function seriesInstanceId(templateId: string, k: number): string {
   return `${templateId}.s${k}`;
 }
 
-/** The value of each slot for one occurrence: slot → field → entity id. */
-export type SlotValues = Readonly<Record<string, Readonly<Record<string, string>>>>;
+/** The value of each slot for one occurrence: slot → field → an entity id, text or a number. */
+export type SlotValues = Readonly<Record<string, Readonly<Record<string, string | number>>>>;
 
 /** Replaces every `"$slot.field"` string (deep) with its value; unknown references are left as they are. */
 export function substituteSlots<T>(value: T, values: SlotValues): T {

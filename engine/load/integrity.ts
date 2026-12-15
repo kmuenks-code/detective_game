@@ -1,6 +1,7 @@
 import { collectRefs } from "../conditions/refs";
 import type { Condition } from "../model/condition";
 import type { Effect } from "../model/effect";
+import type { ConsentAuthority } from "../model/entity";
 import type { EventTemplate, WorldEvent } from "../model/event";
 import { eventTypeDef } from "../model/event-types";
 import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
@@ -9,6 +10,7 @@ import { travelPairKey } from "../model/travel";
 import { generatorDef } from "../generators/registry";
 import { isInstanceOf, isRepeatInstanceOf } from "../model/repeat-ids";
 import { slotRefs, substituteSlots } from "../model/series";
+import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
 import { wordingConditions } from "./interview-check";
@@ -236,12 +238,30 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
       }
     });
 
+  const sourceTypes = new Map(c.entities.filter((l) => l.value.kind === "source").map((l) => [l.value.id as string, l.value.attrs["sourceType"]]));
+  const consents = (list: readonly ConsentAuthority[] | undefined, file: string, path: DataPath) =>
+    list?.forEach((a, i) => {
+      // A setting's businesses may keep records a case doesn't use.
+      if (!inSetting(file)) subsystem(a.subsystem, file, [...path, i, "subsystem"]);
+      a.sourceIds.forEach((s, j) => {
+        ref(s, file, [...path, i, "sourceIds", j]);
+        const owner = SOURCE_TYPE_REGISTRY.get(String(sourceTypes.get(s)))?.owner;
+        if (owner !== undefined && owner !== a.subsystem) err(file, [...path, i, "subsystem"], `"${s}" keeps records for "${owner}", not "${a.subsystem}"`);
+      });
+      conds(a.when, file, [...path, i, "when"]);
+    });
+
   // ---------- Walk everything ----------
 
   for (const { value: e, file, path } of c.entities) {
     e.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
     if (e.initialLocation) ref(e.initialLocation, file, [...path, "initialLocation"]);
+    consents(e.consentAuthority, file, [...path, "consentAuthority"]);
   }
+  manifest.exigency?.forEach((x, i) => {
+    ref(x.subject, MANIFEST, ["exigency", i, "subject"]);
+    conds(x.when, MANIFEST, ["exigency", i, "when"]);
+  });
 
   const travelSeen = new Map<string, string>();
   for (const { value: t, file, path } of c.travel) {
@@ -305,10 +325,14 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, file, [...path, "knowledge", i]));
     alwaysOrWhen(ch.interview?.refuses, file, [...path, "interview", "refuses"]);
     alwaysOrWhen(ch.interview?.unreachable, file, [...path, "interview", "unreachable"]);
-    ch.consentAuthority.forEach((a, i) => {
-      subsystem(a.subsystem, file, [...path, "consentAuthority", i, "subsystem"]);
-      a.sourceIds.forEach((s, j) => ref(s, file, [...path, "consentAuthority", i, "sourceIds", j]));
-    });
+    consents(ch.consentAuthority, file, [...path, "consentAuthority"]);
+    consents(ch.offers, file, [...path, "offers"]);
+    const own = new Set<string>(ch.consentAuthority.flatMap((a) => a.sourceIds));
+    ch.offers?.forEach((a, i) =>
+      a.sourceIds.forEach((s, j) => {
+        if (own.has(s)) err(file, [...path, "offers", i, "sourceIds", j], `${ch.id} has authority over "${s}" (consentAuthority): \`offers\` is for what isn't theirs to give`);
+      }),
+    );
   }
 
   for (const { value: ks, file, path } of c.knowledge) {
@@ -324,6 +348,13 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     t.statements.forEach((s, i) => {
       ref(s.factId, file, [...path, "statements", i, "factId"]);
       for (const w of wordingConditions(s.text)) cond(w.condition, file, [...path, "statements", i, "text", ...w.path]);
+    });
+  }
+
+  for (const { value: t, file, path } of c.interviews) {
+    t.consents?.forEach((s, i) => {
+      ref(s.source, file, [...path, "consents", i, "source"]);
+      for (const w of wordingConditions(s.text)) cond(w.condition, file, [...path, "consents", i, "text", ...w.path]);
     });
   }
 
@@ -347,6 +378,9 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
             if (v[r.field] === undefined) {
               refsOk = false;
               err(file, [...path, "slots", r.slot, "values", k], `"$${r.slot}.${r.field}" is used, but this value has no "${r.field}"`);
+            } else if (r.path[0] !== "payload" && !parseId(String(v[r.field]))) {
+              refsOk = false;
+              err(file, [...path, "slots", r.slot, "values", k, r.field], `"$${r.slot}.${r.field}" is used in ${String(r.path[0])}, so it must be an entity id`);
             }
           });
         }

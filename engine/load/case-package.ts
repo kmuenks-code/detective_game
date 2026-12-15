@@ -6,6 +6,7 @@ import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
 import { InterviewText, TopicDef } from "../model/interview";
+import { DECISION_TIMES } from "../model/legal";
 import { CaseManifest } from "../model/manifest";
 import { buildFor } from "../model/person";
 import type { PlatesConfig } from "../model/plates";
@@ -379,6 +380,12 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
     }
     if (a.processingTime !== undefined && typeof a.processingTime !== "number" && rules.requestTimes[a.processingTime.rule] === undefined) {
       errors.push({ file, path: formatPath([...path, "processingTime", "rule"]), message: `World rules have no requestTimes.${a.processingTime.rule}` });
+    }
+    for (const kind of a.authorization?.kinds ?? []) {
+      const key = kind === "consent" ? DECISION_TIMES.organization : kind === "subpoena" || kind === "warrant" ? DECISION_TIMES[kind] : undefined;
+      if (key !== undefined && rules.requestTimes[key] === undefined) {
+        errors.push({ file, path: formatPath([...path, "authorization", "kinds"]), message: `World rules have no requestTimes.${key}, which "${kind}" needs` });
+      }
     }
     const r = SUBSYSTEM_RESOLVERS[a.resolve];
     if (!r) errors.push({ file, path: formatPath([...path, "resolve"]), message: `No resolver "${a.resolve}" is registered` });

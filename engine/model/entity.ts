@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ENTITY_ID_KIND, ENTITY_KINDS, EntityId, LocId, Slug, parseId } from "./ids";
+import { Condition } from "./condition";
+import { ENTITY_ID_KIND, ENTITY_KINDS, EntityId, LocId, Slug, SubsystemId, parseId } from "./ids";
 
 export const EntityKind = z.enum(ENTITY_KINDS);
 export type EntityKind = z.infer<typeof EntityKind>;
@@ -11,6 +12,18 @@ export type Attrs = z.infer<typeof Attrs>;
 /** A typed relationship to another entity: `owns`, `employs`, `sibling_of`, `located_at`... */
 export const Link = z.strictObject({ rel: Slug, to: EntityId });
 export type Link = z.infer<typeof Link>;
+
+/** Records someone can release by consenting. */
+export const ConsentAuthority = z.strictObject({
+  subsystem: SubsystemId,
+  sourceIds: z.array(EntityId).min(1),
+  /**
+   * People: all must hold before they agree (evidence means records shown to them). Until then they
+   * refuse. Says nothing about their authority.
+   */
+  when: z.array(Condition).min(1).optional(),
+});
+export type ConsentAuthority = z.infer<typeof ConsentAuthority>;
 
 /** Fields shared by every entity, characters included. */
 export const entityBaseShape = {
@@ -43,6 +56,16 @@ export const Entity = z
     id: EntityId,
     kind: EntityKind.exclude(["character"]),
     ...entityBaseShape,
+    /** Organizations: the records the organization releases when the police ask it. It wants a court order for any other. */
+    consentAuthority: z.array(ConsentAuthority).min(1).optional(),
   })
-  .superRefine((e, ctx) => checkIdMatchesKind(e.id, e.kind, ctx));
+  .superRefine((e, ctx) => {
+    checkIdMatchesKind(e.id, e.kind, ctx);
+    if (!e.consentAuthority) return;
+    const bad = (path: PropertyKey[], message: string) => ctx.addIssue({ code: "custom", path: ["consentAuthority", ...path], message, input: e.consentAuthority });
+    if (e.kind !== "organization") bad([], "Only characters and organizations can consent to anything");
+    e.consentAuthority.forEach((a, i) => {
+      if (a.when) bad([i, "when"], "An organization answers a written request: `when` is for people");
+    });
+  });
 export type Entity = z.infer<typeof Entity>;

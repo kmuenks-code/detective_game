@@ -7,7 +7,7 @@
   "t0Calendar": "2026-03-10T07:00",
   "seed": "case-000",
   "plates": { "home": "OH" },
-  "subsystems": ["interviews", "cctv", "vehicles", "driver_licenses", "police_records", "media", "field"],
+  "subsystems": ["interviews", "cctv", "vehicles", "driver_licenses", "police_records", "business_records", "access_logs", "media", "field"],
   "startLocation": "case-000:loc.station",
   "knownAtStart": [
     "case-000:loc.bakery",

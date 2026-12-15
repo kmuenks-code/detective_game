@@ -1,0 +1,57 @@
+{
+  "generators": [
+    {
+      "id": "case-001:gen.hollis_staff",
+      "type": "staff_activity",
+      "description": "DRAFT schedule (milestone 8a report). Fits the bible: Daniel closes from his promotion on, Kendra closes with him on Days -8 and -6 only, and he is due in at 11:00 on Day 0.",
+      "location": "campaign:loc.hollis_drug",
+      "window": {"from": "D-425 00:00", "to": "D4 08:00"},
+      "shifts": [
+        {"who": "case-001:char.gary", "role": "store manager", "days": [1, 2, 3, 4, 5], "from": "08:00", "to": "17:00", "badge": true, "opens": true},
+        {"who": "case-001:char.gary", "role": "store manager", "days": [0], "from": "10:00", "to": "18:00", "badge": true, "opens": true},
+        {"who": "case-001:char.daniel", "role": "sales associate", "days": [1, 2, 3, 4, 5], "from": "08:00", "to": "16:00", "until": "D-19 00:00", "badge": true, "login": "register"},
+        {"who": "case-001:char.daniel", "role": "assistant manager", "days": [1, 4, 5, 6], "from": "14:00", "to": "22:00", "since": "D-19 00:00", "absentFrom": "D0 00:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.daniel", "role": "assistant manager", "days": [0], "from": "11:00", "to": "19:00", "since": "D-19 00:00", "absentFrom": "D0 00:00", "badge": true, "login": "register", "closes": true},
+        {"role": "assistant manager", "days": [1, 4, 5, 6], "from": "14:00", "to": "22:00", "until": "D-19 00:00", "badge": true, "login": "register", "closes": true},
+        {"role": "assistant manager", "days": [0], "from": "11:00", "to": "19:00", "until": "D-19 00:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [2, 3], "from": "14:00", "to": "22:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [1, 6], "from": "14:00", "to": "22:00", "until": "D-19 00:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [1, 6], "from": "08:00", "to": "16:00", "since": "D-19 00:00", "until": "D-9 00:00", "badge": true, "login": "register", "opens": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [6], "from": "14:00", "to": "22:00", "since": "D-9 00:00", "until": "D-7 00:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [1], "from": "14:00", "to": "22:00", "since": "D-9 00:00", "badge": true, "login": "register", "closes": true},
+        {"who": "case-001:char.kendra", "role": "shift lead", "days": [6], "from": "08:00", "to": "16:00", "since": "D-7 00:00", "badge": true, "login": "register", "opens": true},
+        {"role": "shift lead", "days": [6], "from": "08:00", "to": "16:00", "badge": true, "login": "register", "opens": true},
+        {"role": "shift lead", "days": [0, 4, 5], "from": "11:00", "to": "19:00", "badge": true, "login": "register", "closes": true},
+        {"role": "cashier", "days": [1, 2, 3, 4, 5], "from": "08:00", "to": "16:00", "badge": true, "login": "register"},
+        {"role": "cashier", "days": [1, 2, 3, 4, 5], "from": "14:00", "to": "22:00", "badge": true, "login": "register"},
+        {"role": "cashier", "days": [0, 6], "from": "11:00", "to": "19:00", "badge": true, "login": "register"},
+        {"role": "cashier", "days": [6], "from": "14:00", "to": "22:00", "badge": true, "login": "register", "closes": true}
+      ]
+    },
+    {
+      "id": "case-001:gen.hollis_pharmacists",
+      "type": "staff_activity",
+      "description": "DRAFT schedule (milestone 8a report). Ruth works the Saturday and Tuesday hours when the forged prescriptions are filled, and late on Thursdays (Day -3). From Day 1 she is down for short days, so that no record puts her at work during a supply run, even one she makes two hours early.",
+      "location": "campaign:loc.hollis_drug_pharmacy",
+      "window": {"from": "D-425 00:00", "to": "D4 08:00"},
+      "shifts": [
+        {"who": "case-001:char.ruth", "role": "pharmacist", "days": [1, 2, 5, 6], "from": "09:00", "to": "17:00", "until": "D1 00:00", "badge": true, "login": "dispensing"},
+        {"who": "case-001:char.ruth", "role": "pharmacist", "days": [1, 2, 5, 6], "from": "09:00", "to": "14:00", "since": "D1 00:00", "badge": true, "login": "dispensing"},
+        {"who": "case-001:char.ruth", "role": "pharmacist", "days": [4], "from": "13:00", "to": "21:00", "badge": true, "login": "dispensing"},
+        {"role": "pharmacist", "days": [1, 2, 3, 5], "from": "13:00", "to": "21:00", "badge": true, "login": "dispensing"},
+        {"role": "pharmacist", "days": [3, 4], "from": "09:00", "to": "17:00", "badge": true, "login": "dispensing"},
+        {"role": "pharmacist", "days": [0], "from": "11:00", "to": "17:00", "badge": true, "login": "dispensing"}
+      ]
+    },
+    {
+      "id": "case-001:gen.hollis_dispensing",
+      "type": "dispensing",
+      "description": "The pharmacy's ordinary controlled-drug prescriptions, about 5,000 in 14 months (milestone 8a report).",
+      "location": "campaign:loc.hollis_drug_pharmacy",
+      "window": {"from": "D-425 00:00", "to": "D4 08:00"},
+      "perDay": 12,
+      "patients": 320,
+      "prescribers": 14
+    }
+  ]
+}

@@ -28,7 +28,7 @@ describe("UI smoke test", () => {
 
     // Actions sit on desks, in a fixed order; a case shows only the desks its subsystems use.
     const desks = within(screen.getByRole("tablist", { name: "Desks" })).getAllByRole("tab");
-    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Public"]);
+    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Business & Financial", "Public"]);
     expect(screen.getByRole("tab", { name: "Field" }).getAttribute("aria-selected")).toBe("true");
 
     action(/^Visit/);
@@ -42,7 +42,6 @@ describe("UI smoke test", () => {
     const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
     type("From", "D-1 23:00", act);
     type("To", "D0 01:00", act);
-    select("Legal basis", /consent/);
     expect(screen.getByText(/^Takes .*; results 2 h 00 min later/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Request camera footage .*results 2 h 00 min later/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
@@ -190,7 +189,6 @@ describe("UI smoke test", () => {
     select("Target", /main st camera/);
     type("From", "D-1 23:00", act);
     type("To", "D0 01:00", act);
-    select("Legal basis", /consent/);
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
 
@@ -238,6 +236,56 @@ describe("UI smoke test", () => {
     expect(said).toMatch(/I took the van/);
   });
 
+  it("asks an owner for consent, then cites a record in a subpoena for what they keep", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
+    const basis = () => [...(within(act).getByLabelText("Legal basis", { exact: false, selector: "select" }) as HTMLSelectElement).options].map((o) => o.textContent);
+    action(/^Visit/);
+    select("Target", /^Bakery/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+
+    // Nobody has agreed yet: ask the bakery, or a court.
+    tab("Cameras");
+    action(/^Request camera footage/);
+    expect(basis()).toEqual(["Consent: ask The Bakery (answer in 4 h 00 min)", "Subpoena (answer in 4 h 00 min)"]);
+
+    tab("People");
+    action(/^Interview/);
+    select("Target", /Toy Owner/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    select("Question", /Consent/);
+    select("About", /camera/);
+    fireEvent.click(screen.getByRole("button", { name: /^Ask/ }));
+    fireEvent.click(screen.getByRole("button", { name: "End the interview" }));
+
+    tab("Cameras");
+    action(/^Request camera footage/);
+    expect(basis()[0]).toBe("Consent: Toy Owner agreed");
+    type("From", "D-1 23:00", act);
+    type("To", "D0 01:00", act);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+    tab("Evidence");
+    const evidence = screen.getByRole("heading", { name: "Evidence" }).parentElement!;
+    fireEvent.click(within(within(evidence).getByRole("table")).getAllByRole("row")[1]!);
+    expect(within(screen.getByRole("complementary", { name: "Record" })).getByText(/consent: Toy Owner agreed/)).toBeTruthy();
+
+    // A subpoena cites a record; the answer comes before the records do.
+    tab("Business & Financial");
+    action(/^Request access log/);
+    select("Legal basis", /^Subpoena/);
+    fireEvent.click(within(screen.getByRole("list", { name: "Records to cite" })).getAllByRole("button", { name: "Cite" })[0]!);
+    expect(within(screen.getByRole("list", { name: "Cited records" })).getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    expect(screen.getByRole("status").textContent).toMatch(/The court will answer by/);
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+    const inbox = screen.getByRole("heading", { name: "Inbox" }).parentElement!;
+    expect(inbox.textContent).toMatch(/Records due at/);
+    expect(inbox.textContent).toMatch(/The court granted it\. The records will arrive at/);
+  });
+
   it("keeps a timeline from records, shows a conflict side by side, and resumes it from the autosave", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
@@ -251,7 +299,6 @@ describe("UI smoke test", () => {
     const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
     type("From", "D-1 23:00", act);
     type("To", "D0 01:00", act);
-    select("Legal basis", /consent/);
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
 
@@ -297,7 +344,7 @@ describe("UI smoke test", () => {
     // Close and come back: the picker offers the saved game, and the timeline is still there.
     const clock = screen.getByLabelText("Clock").textContent!;
     fireEvent.click(screen.getByRole("button", { name: "Close case" }));
-    expect(screen.getByText(new RegExp(`in progress, ${clock}`))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`in progress, ${clock}`))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
     await screen.findByLabelText("Clock");
     expect(screen.getByLabelText("Clock").textContent).toBe(clock);
@@ -305,7 +352,7 @@ describe("UI smoke test", () => {
 
     // Starting over asks first, then replaces the save.
     fireEvent.click(screen.getByRole("button", { name: "Close case" }));
-    fireEvent.click(screen.getByRole("button", { name: "start over" }));
+    fireEvent.click(await screen.findByRole("button", { name: "start over" }));
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     await screen.findByLabelText("Clock");
     expect(screen.getByLabelText("Clock").textContent).toBe("D0 07:00");

@@ -17,7 +17,9 @@ export const ActCommand = z.strictObject({
   window: TimeWindow.optional(),
   /** The legal basis the player invokes, for actions that need one. */
   authorization: AuthorizationKind.optional(),
-  /** Evidence cited as justification (graded from milestone 8). */
+  /** For consent: the person who agreed to it, or the organization to ask. */
+  consentFrom: EntityId.optional(),
+  /** Records cited as grounds for a subpoena or warrant. */
   citations: z.array(EvId).default([]),
   /** For actions with a query (a plate search...): the query's fields. */
   query: z.record(z.string(), z.json()).optional(),

@@ -93,7 +93,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     if (configs.length === 0) continue;
     let out;
     try {
-      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, rules: c.worldRules, noise, travel, anchor, entities, plates: c.plates });
+      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, rules: c.worldRules, noise, travel, anchor, entities, events: [...c.events, ...series.events, ...generated.events], plates: c.plates });
     } catch (e) {
       if (e instanceof GenerationError) {
         const o = c.origins.get(e.generatorId);

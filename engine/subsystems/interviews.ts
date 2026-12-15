@@ -41,7 +41,7 @@ export const INTERVIEWS: SubsystemDef = {
       label: "Statement",
       data: Statement,
       columns: [
-        { key: "speaker", label: "Said by", format: "entity" },
+        { key: "speaker", label: "Said by", format: "entity", aside: true },
         { key: "statement", label: "Statement", format: "text" },
         { key: "question", label: "Asked", format: "text" },
         { key: "mentions", label: "Mentions", format: "entity" },

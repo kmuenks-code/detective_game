@@ -59,10 +59,10 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
   };
 }
 
-/** An entity's public identifier attributes (a vehicle's plate), for cross-referencing records. */
+/** An entity's public identifiers (a vehicle's plate, a person's name), for cross-referencing records. */
 function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
   const st = e.attrs["sourceType"];
-  const out: KnownEntity["identifiers"][number][] = [];
+  const out: KnownEntity["identifiers"][number][] = e.kind === "character" ? [{ format: "name", value: (e as Character).name }] : [];
   for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
     const v = e.attrs[a.def.name];
     if (!a.def.identifier || !a.def.public || typeof v !== "string") continue;

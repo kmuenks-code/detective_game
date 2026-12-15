@@ -298,6 +298,7 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
     },
     registration: {
       label: "Vehicle registration",
+      reference: true,
       data: Registration,
       columns: [
         { key: "plate", label: "Plate", format: "plate", qualifier: "state" },

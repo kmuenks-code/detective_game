@@ -14,12 +14,13 @@ import { cellText, cellValues, columnsOf, sortValue } from "./render";
  *   person  one of the people it identifies
  *   place   one of its places, or a place inside it the player knows of
  *   named   named in one of its `entity` columns (a registration's owner)
+ *   name    the record has their name in a name column: the same name, which needn't be the same person
  *   <format> its identifier fits one of the record's columns of that format (a known vehicle's
  *           plate against a plate read; `partial` when the record's plate is only partly read)
  * Matches say *how* a record involves the entity. They never say whether it matters.
  */
 
-export type MatchVia = "source" | "person" | "place" | "named" | "plate";
+export type MatchVia = "source" | "person" | "place" | "named" | "plate" | "name";
 
 export interface Match {
   entity: string;

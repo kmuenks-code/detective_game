@@ -1,13 +1,21 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background vehicle owners.",
+  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs.",
   "retention": {
     "cctv": 43200,
-    "plate_reader": 43200
+    "plate_reader": 43200,
+    "business_records": 1051200,
+    "access_log": 129600,
+    "staff_schedule": 129600
   },
   "requestTimes": {
     "cctv": 120,
-    "plate_reader": 60
+    "plate_reader": 60,
+    "business_records": 120,
+    "access_log": 60,
+    "subpoena": 240,
+    "warrant": 180,
+    "organization_consent": 240
   },
   "actionTimes": {
     "visit": 20,
@@ -35,6 +43,8 @@
     "registration": 0.99,
     "driver_licenses": 0.98,
     "police_records": 0.95,
+    "business_records": 0.95,
+    "access_log": 0.98,
     "witness": 0.7
   },
   "reliabilityBands": [
@@ -99,6 +109,18 @@
       },
       "left": {
         "calm": ["I'm sorry, I have to go. We can talk another time.", "I'm out of time. I have to be somewhere."]
+      },
+      "agrees": {
+        "calm": ["Fine by me. Take what you need.", "Sure. You can have it.", "Go ahead. I'll see that you get it."],
+        "nervous": ["Okay. If it helps. Take it.", "You can have it. I don't want any trouble."]
+      },
+      "declines": {
+        "calm": ["I'd rather not. Not without a court order.", "No. I'm not comfortable handing that over."],
+        "nervous": ["I don't think I should do that.", "No. Do I need a lawyer?"]
+      },
+      "not_theirs": {
+        "calm": ["That isn't mine to give.", "I have no say over that.", "You'd have to ask whoever runs it."],
+        "nervous": ["I can't do that. It isn't mine.", "That's not up to me."]
       }
     },
     "topics": [
@@ -113,7 +135,8 @@
       { "id": "campaign:topic.last_contact", "label": "Last contact with someone", "ask": "When did you last see or talk to {subject}?", "subject": ["character"] },
       { "id": "campaign:topic.state_of_mind", "label": "How someone seemed lately", "ask": "How has {subject} seemed to you lately?", "subject": ["character"] },
       { "id": "campaign:topic.left_anything", "label": "Anything someone left with them", "ask": "Did {subject} leave anything with you?", "subject": ["character"] },
-      { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true }
+      { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true },
+      { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source"], "consent": true }
     ]
   },
   "noise": {
@@ -123,6 +146,29 @@
     "maliciousTips": 0
   },
   "background": {
+    "dispensing": {
+      "drugs": [
+        { "drug": "hydrocodone-acetaminophen 5-325 mg", "quantities": [20, 30, 60], "weight": 22 },
+        { "drug": "oxycodone 5 mg", "quantities": [20, 30, 60], "weight": 10 },
+        { "drug": "oxycodone 30 mg", "quantities": [60, 90, 120], "weight": 4 },
+        { "drug": "tramadol 50 mg", "quantities": [30, 60], "weight": 14 },
+        { "drug": "alprazolam 0.5 mg", "quantities": [30, 60], "weight": 14 },
+        { "drug": "lorazepam 1 mg", "quantities": [30, 60], "weight": 9 },
+        { "drug": "zolpidem 10 mg", "quantities": [30], "weight": 10 },
+        { "drug": "dextroamphetamine-amphetamine 20 mg", "quantities": [30, 60], "weight": 12 },
+        { "drug": "methylphenidate 18 mg", "quantities": [30], "weight": 5 }
+      ],
+      "payments": [
+        { "value": "insurance", "weight": 80 },
+        { "value": "card", "weight": 10 },
+        { "value": "cash", "weight": 10 }
+      ],
+      "pickups": [
+        { "value": "counter", "weight": 62 },
+        { "value": "drive_thru", "weight": 33 },
+        { "value": "delivery", "weight": 5 }
+      ]
+    },
     "vehicles": {
       "bodyTypes": [
         { "value": "sedan", "weight": 38 },

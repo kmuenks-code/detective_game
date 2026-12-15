@@ -14,6 +14,7 @@ const passesOf = (b: BakedCase, gen: string) => b.events.filter((e) => b.generat
 /** Expected passes over a generator's window, from the profile (what the sampler aims for). */
 function expectedPasses(b: BakedCase, gen: string, volume = 1): number {
   const g = b.generators.find((x) => x.id === gen)!;
+  if (g.type !== "vehicle_traffic") throw new Error(`${gen} makes no traffic`);
   const profile = loadWorldRules().background.trafficProfiles[g.profile]!;
   const anchor = parseT0Calendar(b.manifest.t0Calendar!);
   let sum = 0;
@@ -93,7 +94,7 @@ describe("vehicle_traffic", () => {
       const seen = new Map<string, Set<string>>();
       const count = new Map<string, number>();
       for (const e of b.events) {
-        if (!b.generatedBy.has(e.id)) continue;
+        if (e.type !== "vehicle_pass" || !b.generatedBy.has(e.id)) continue;
         const v = e.actors[0]!;
         count.set(v, (count.get(v) ?? 0) + 1);
         seen.set(v, (seen.get(v) ?? new Set()).add(e.location!));

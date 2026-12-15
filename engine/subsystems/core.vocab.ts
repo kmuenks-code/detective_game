@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ENTITY_KINDS, EntityId, LocId, Slug } from "../model/ids";
+import { RELEASE, RELEASE_ATTR } from "../model/legal";
 import { BUILDS } from "../model/person";
 import { refIf, type EventTypeDef, type Vocabulary } from "./vocab-types";
 
@@ -35,16 +36,22 @@ export const CORE_VOCABULARY: Vocabulary = {
     { name: PERSON_ATTR.build, kinds: ["character"], schema: z.enum(BUILDS), doc: "Body build, as a camera or witness would describe it." },
     { name: PERSON_ATTR.address, kinds: ["character"], schema: text, doc: "Home address as official records give it." },
     { name: "sourceType", kinds: ["source"], schema: Slug, doc: "What kind of record source this is (cctv, plate_reader, ...). Must be a registered source type." },
+    {
+      name: RELEASE_ATTR,
+      kinds: ["source"],
+      schema: z.enum(RELEASE),
+      doc: "`open`: whoever keeps these records gives them to the police without more. `consent` (the default): someone must consent, or a court order them released. Only matters for records whose request needs a legal basis.",
+    },
     { name: "retention", kinds: ["source"], schema: Slug, doc: "World-rules retention key for this source (default: its sourceType). A key other than the default needs an override with an in-world reason." },
   ],
   links: {
-    [COVERS]: { from: ["source"], to: ["location"], doc: "A camera or reader records what happens at this place." },
+    [COVERS]: { from: ["source"], to: ["location"], connects: true, doc: "A camera or reader records what happens at this place." },
     [PART_OF]: { from: ["location", "organization"], to: ["location", "organization"], doc: "A smaller place inside a larger one; a branch of an organization." },
-    located_at: { from: ["organization", "object", "property"], to: ["location"], doc: "Where an organization or thing is." },
-    owned_by: { from: ["phone", "object", "social_account", "property", "source", "vehicle"], to: ["character", "organization"], doc: "Who owns it." },
+    located_at: { from: ["organization", "object", "property"], to: ["location"], connects: true, doc: "Where an organization or thing is." },
+    owned_by: { from: ["phone", "object", "social_account", "property", "source", "vehicle"], to: ["character", "organization"], connects: true, doc: "Who owns it." },
     owns: { from: ["character", "organization"], to: ["organization", "property", "object"], doc: "Ownership seen from the owner." },
-    used_by: { from: ["phone", "vehicle", "object", "account", "social_account"], to: ["character"], doc: "Who uses it day to day (not necessarily the owner)." },
-    held_by: { from: ["account"], to: ["character", "organization"], doc: "The account holder." },
+    used_by: { from: ["phone", "vehicle", "object", "account", "social_account"], to: ["character"], connects: true, doc: "Who uses it day to day (not necessarily the owner)." },
+    held_by: { from: ["account"], to: ["character", "organization"], connects: true, doc: "The account holder." },
     employed_by: { from: ["character"], to: ["organization"], doc: "Works for." },
     manages: { from: ["character"], to: ["organization"], doc: "Manages (a store, a business)." },
     sibling_of: { from: ["character"], to: ["character"], doc: "Family." },

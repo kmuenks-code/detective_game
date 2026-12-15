@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { RawCaseFiles } from "../engine/load/case-package";
 import type { EvidenceView } from "../engine/model/evidence";
+import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
-import { fileData, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
+import { by, fileData, getConsent, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
 
 /** The CCTV subsystem's projection, on the toy case (cameras on Main Street and at the bakery). */
 
@@ -13,7 +14,7 @@ const BAKERY_CAM = `${NS}:src.bakery_camera`;
 const OWNER = `${NS}:char.owner`;
 const NEIGHBOR = `${NS}:char.neighbor`;
 const request = (target: string, from: number, to: number) =>
-  ({ type: "act", action: "campaign:act.request_footage", target, window: { from, to }, authorization: "consent", citations: [] }) as never;
+  ({ type: "act", action: "campaign:act.request_footage", target, window: { from, to }, citations: [] }) as unknown as Command;
 
 /** Visits Main Street, requests its camera for [from, to], waits for the footage. */
 function footage(raw: RawCaseFiles, from: number, to: number): { s: GameState; items: EvidenceView[] } {
@@ -154,9 +155,9 @@ describe("CCTV", () => {
 
   it("footage older than the retention is gone: a note, not evidence", () => {
     const rt = toyRuntime();
-    const s = run(rt, [V(`${NS}:loc.bakery`), request(BAKERY_CAM, -4000, -1000), { type: "wait", until: "inbox" }]);
+    const s = run(rt, [V(`${NS}:loc.bakery`), ...getConsent(OWNER, BAKERY_CAM), { ...request(BAKERY_CAM, -4000, -1000), ...by(OWNER) }, { type: "wait", until: "inbox" }]);
     const item = s.player.inbox[0]!;
-    const requestedAt = s.player.log[1]!.at;
+    const requestedAt = s.player.log[2]!.at;
     expect(item.notes).toEqual([{ code: "overwritten", source: BAKERY_CAM, from: -4000, to: requestedAt - 2880 }]);
     for (const id of item.evidence) expect(s.player.evidence[id]!.item.eventTime!).toBeGreaterThanOrEqual(requestedAt - 2880);
   });

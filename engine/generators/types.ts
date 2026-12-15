@@ -44,6 +44,8 @@ export interface GeneratorContext {
   anchor: CalendarAnchor;
   /** Authored entities (and anything generated earlier in the bake). */
   entities: ReadonlyMap<string, Entity | Character>;
+  /** The log so far: authored events, series, and what earlier generators made. Background data must fit it. */
+  events: readonly WorldEvent[];
   /** Plate states (setting or case). The loader requires them when there is vehicle traffic. */
   plates: PlatesConfig | undefined;
 }

@@ -3,35 +3,36 @@
     {
       "id": "campaign:src.hollis_front_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Hollis Drug front camera: the entrance, sales floor and the street outside" },
+      "attrs": { "sourceType": "cctv", "name": "Hollis Drug front camera", "description": "Hollis Drug front camera: the entrance, sales floor and the street outside" },
       "links": [{ "rel": "covers", "to": "campaign:loc.main_st" }, { "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_pharmacy_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Hollis Drug pharmacy-area camera" },
+      "attrs": { "sourceType": "cctv", "name": "Hollis Drug pharmacy camera", "description": "Hollis Drug pharmacy-area camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_drive_thru_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Hollis Drug drive-thru camera" },
+      "attrs": { "sourceType": "cctv", "name": "Hollis Drug drive-thru camera", "description": "Hollis Drug drive-thru camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_drive_thru" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_dock_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Hollis Drug rear loading dock camera" },
+      "attrs": { "sourceType": "cctv", "name": "Hollis Drug rear dock camera", "description": "Hollis Drug rear loading dock camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_dock" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
-    { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Alarm system: arm and disarm by user code" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Register and system logins" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_dispensing", "kind": "source", "attrs": { "sourceType": "business_records", "description": "Pharmacy dispensing log (controlled drugs)" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_store_records", "kind": "source", "attrs": { "sourceType": "business_records", "description": "Employee schedules, shrink and inventory reports, maintenance tickets" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "name": "Hollis Drug alarm and badge log", "description": "Alarm system: arm and disarm by user code, and staff badges", "systems": ["alarm", "badge"] }, "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "covers", "to": "campaign:loc.hollis_drug_dock" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "name": "Hollis Drug register and system logins", "description": "Register and system logins", "systems": ["register", "dispensing"] }, "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_dispensing", "kind": "source", "attrs": { "sourceType": "business_records", "name": "Hollis Drug dispensing log", "description": "Pharmacy dispensing log (controlled drugs)", "keeps": ["dispensing"] }, "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_store_records", "kind": "source", "attrs": { "sourceType": "business_records", "name": "Hollis Drug store records", "description": "Shrink and inventory reports, maintenance tickets, company email", "keeps": ["inventory_report", "shrink_adjustment", "maintenance_ticket", "email"] }, "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_schedules", "kind": "source", "attrs": { "sourceType": "business_records", "name": "Hollis Drug employee schedules", "description": "Employee schedules", "keeps": ["shift"], "retention": "staff_schedule" }, "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
     {
       "id": "campaign:src.depot_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "retention": "cctv_depot" },
+      "attrs": { "sourceType": "cctv", "retention": "cctv_depot", "release": "open" },
       "links": [{ "rel": "covers", "to": "campaign:loc.bus_depot_lot" }, { "rel": "covers", "to": "campaign:loc.bus_depot" }]
     },
     {
@@ -46,10 +47,10 @@
     {
       "id": "campaign:src.linden_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Linden Court landlord's building camera", "retention": "cctv_linden_court" },
+      "attrs": { "sourceType": "cctv", "description": "Linden Court landlord's building camera", "retention": "cctv_linden_court", "release": "open" },
       "links": [{ "rel": "covers", "to": "campaign:loc.linden_court" }]
     },
-    { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Harlan Farm and Feed store camera" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
+    { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Harlan Farm and Feed store camera", "release": "open" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
     { "id": "campaign:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" }, "links": [] },
     { "id": "campaign:src.license_registry", "kind": "source", "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" }, "links": [] },
     { "id": "campaign:src.police_records", "kind": "source", "attrs": { "sourceType": "police_records", "name": "Police records" }, "links": [] },

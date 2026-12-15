@@ -181,7 +181,8 @@ interface EvidenceItem {
   locations: ID[];
   data: Record<string, unknown>;// plate (maybe partial), confidence, image quality...
   reliability: number;          // 0–1, provenance-based. Shown to the player in qualitative form
-  legalBasis?: "none" | "consent" | "subpoena" | "warrant" | "exigent" | "improper";
+  legalBasis?: "none" | "consent" | "subpoena" | "warrant" | "exigent"; // as claimed; whether it holds is HIDDEN (§6.3)
+  consentBy?: ID;               // who consented, when the basis is consent
   derivedFrom: ID[];            // WorldEvent ids — HIDDEN from UI
   relevance: "direct" | "indirect" | "background" | "misleading"; // HIDDEN
 }
@@ -336,10 +337,16 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
 - **Levels:** none (public or voluntary) → consent → subpoena → search warrant → exigent circumstances. Each action declares which levels allow it.
 - **Requesting:** subpoenas and warrants take time to get and require the player to **cite evidence** as justification. The engine checks the citations against the action's justification conditions, which are data-defined per action type in world rules. Weak justification is denied, and the time spent is lost.
 - **Consent:** asking a character for consent goes through the interview and stance system. People who are hiding something tend to refuse, which is a signal in itself but not proof.
-- **Consent authority:** consent only counts from someone with authority over that record (`Character.consentAuthority`). A character may *offer* records they have no authority to release (e.g. a store manager offering pharmacy records that only the pharmacist-in-charge or corporate can release). Accepting produces evidence with `legalBasis: "improper"`. It's still true and still useful for guiding the investigation, but it can't support a finding.
+- **Consent authority:** consent only counts from someone with authority over that record (`Character.consentAuthority`). A character may *offer* records they have no authority to release (e.g. a store manager offering pharmacy records that only the pharmacist-in-charge or corporate can release). Accepting produces evidence that is improperly obtained. It's still true and still useful for guiding the investigation, but it can't support a finding.
 - **Exigent circumstances:** available in specific situations (e.g. an imminent threat to a missing person's life) for specific actions like phone pings, vehicle searches and emergency entry. Overusing it, or using it when the situation doesn't justify it, is flagged in the assessment.
 - **Admissibility:** every evidence item records its `legalBasis`. Improperly obtained evidence is still true, and the player can use it to guide the investigation, but the assessment won't count it as support for a finding. This produces the "right but can't prove it" outcome naturally.
 - All thresholds live in `world-rules.json` so players learn them across cases.
+- **How it was built (milestone 8a).** Four rules, decided 2026-12-15:
+  - *Court requests are judged by their connection to the target.* The cited records must visibly concern it, or something the player knows is tied to it. Plain lookups don't count. A refusal gives only a procedural reason.
+  - *Consent without authority carries no verdict.* The record shows who consented. That it was improper stays hidden until the debrief.
+  - *Consent has to be asked for*, of a person in an interview or of the organization, unless the source is marked open.
+  - *An unjustified emergency claim works*, but is secretly flagged and can't support a finding.
+  - Details: `docs/CASE_AUTHORING.md` §19.
 
 ### 6.4 Interviews (text-first, deterministic)
 
@@ -462,7 +469,13 @@ Each milestone should end with something runnable and with tests.
 6. **Timeline workspace** with four lanes and evidence links.
    - **6.5. People pages.** One page per known person (§6.6), and the records that fill it: the missing-person report held at the start, driver's licenses, and the police records about people. Every character, background people included, gets a full description at bake, so a blank never shows who matters.
 7. **Interviews:** topic-based, with stance, confrontation and topic-specific disclosures.
-8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, the rest of police records (incident reports, parking tickets, dispatch), public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization.
+8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, the rest of police records (incident reports, parking tickets, dispatch), public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization. Built in six slices, each runnable, tested and planned on its own:
+   - **8a (built).** Legal process, business records, access logs, finding a person by name, workplace and pharmacy generators.
+   - **8b.** Phone records and location data.
+   - **8c.** Financial, travel, institutional checks.
+   - **8d.** Public and court records, the rest of police records.
+   - **8e.** Social, tip line, canvass, media appeals.
+   - **8f.** Physical and lab, searches, emergency entry, and a generic arrest action. Ends with a walk through the whole evidence map of Case 001 and a scripted run from T0 to the rescue.
 9. **Board and notebook.**
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.

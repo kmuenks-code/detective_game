@@ -34,7 +34,7 @@
     {
       "id": "case-002:src.crossing_camera",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "quality": 0.45, "description": "Low-resolution county traffic camera at the crossing." },
+      "attrs": { "sourceType": "cctv", "quality": 0.45, "release": "open", "description": "Low-resolution county traffic camera at the crossing." },
       "links": [{ "rel": "covers", "to": "case-002:loc.crossing" }]
     },
     {

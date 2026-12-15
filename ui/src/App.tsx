@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { openCase, type LoadError, type Session } from "../../engine/public";
 import { listCases } from "./caseFiles";
 import { GameScreen } from "./GameScreen";
-import { discardSave, readSave, writeSave } from "./saves";
+import { autosaver, discardSave, listSaves, readSave, type SaveInfo } from "./saves";
 
 /**
  * Case picker, then one game screen. Each case autosaves to the browser on every change; the
@@ -15,27 +15,40 @@ export function App() {
   const [opening, setOpening] = useState<string | null>(null);
   const [confirmNew, setConfirmNew] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saves, setSaves] = useState<ReadonlyMap<string, SaveInfo>>(new Map());
 
   useEffect(() => {
     if (!session) return;
     const id = session.caseInfo().id;
-    const write = () => setSaveFailed(!writeSave(id, session.save(), { clock: session.formatTime(session.player().clock), savedAt: new Date().toISOString() }));
+    const write = autosaver(
+      id,
+      () => ({ blob: session.save(), info: { clock: session.formatTime(session.player().clock), savedAt: new Date().toISOString() } }),
+      (ok) => setSaveFailed(!ok),
+    );
     write();
     return session.subscribe(write);
   }, [session]);
 
+  useEffect(() => {
+    if (session) return;
+    let current = true;
+    void listSaves().then((found) => current && setSaves(found));
+    return () => {
+      current = false;
+    };
+  }, [session, errors]);
+
   if (session) return <GameScreen session={session} onClose={() => setSession(null)} saveFailed={saveFailed} />;
 
-  const saves = new Map(cases.map((c) => [c.id, readSave(c.id)]));
-
-  const open = (id: string, resume: boolean) => {
+  /** Opens a case: its saved game if there is one, unless starting over. */
+  const open = (id: string, startOver: boolean) => {
     const entry = cases.find((c) => c.id === id);
     if (!entry) return;
     setOpening(id);
     setConfirmNew(null);
     // Let the "Opening…" state paint before the bake blocks the main thread.
-    setTimeout(() => {
-      const save = resume ? readSave(id)?.blob : undefined;
+    setTimeout(async () => {
+      const save = startOver ? undefined : await readSave(id);
       const r = openCase(entry.files, save ? { save } : {});
       setOpening(null);
       if (r.ok) {
@@ -54,17 +67,17 @@ export function App() {
           const saved = saves.get(c.id);
           return (
             <li key={c.id}>
-              <button type="button" onClick={() => open(c.id, saved !== undefined)} disabled={opening !== null}>
+              <button type="button" onClick={() => open(c.id, false)} disabled={opening !== null}>
                 {c.title}
               </button>
               <span className="muted"> {c.id}</span>
               {saved && (
                 <>
-                  <span className="muted"> · in progress{saved.info.clock ? `, ${saved.info.clock}` : ""} </span>
+                  <span className="muted"> · in progress{saved.clock ? `, ${saved.clock}` : ""} </span>
                   {confirmNew === c.id ? (
                     <span className="confirm">
                       Start over? Your saved game will be replaced.{" "}
-                      <button type="button" onClick={() => open(c.id, false)} disabled={opening !== null}>
+                      <button type="button" onClick={() => open(c.id, true)} disabled={opening !== null}>
                         Start over
                       </button>{" "}
                       <button type="button" onClick={() => setConfirmNew(null)}>
@@ -101,8 +114,7 @@ export function App() {
             <button
               type="button"
               onClick={() => {
-                discardSave(errors.caseId);
-                setErrors(null);
+                void discardSave(errors.caseId).then(() => setErrors(null));
               }}
             >
               Discard the save

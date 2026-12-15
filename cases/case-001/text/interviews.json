@@ -2,12 +2,36 @@
   "interviews": [
     {
       "character": "case-001:char.erin",
-      "note": "DRAFT (milestone 7), for review. She volunteers the missed dinner and the breakup, and mentions the envelope only when asked what Daniel left with her, how he seemed, or about the envelope itself. 'Maybe he left over that' is her own theory (bible, cast table).",
-      "opening": "Thank you for coming. I've called him over and over. He doesn't pick up.",
+      "note": "DRAFT (milestone 7), for review. She volunteers the missed dinner and the breakup, and mentions the envelope only when asked what Daniel left with her, how he seemed, or about the envelope itself. 'Maybe he left over that' is her own theory (bible, cast table). Milestone 8a, DRAFT: her opening names Gary and Jonah, so the player learns they exist.",
+      "opening": "Thank you for coming. I've called him over and over. He doesn't pick up. His boss is {case-001:char.gary|Gary Holcomb}, at {campaign:org.hollis_drug|Hollis Drug}. And he's friends with {case-001:char.jonah|Jonah Reyes}, if you want someone who knows him.",
       "statements": [
         { "factId": "case-001:fact.daniel_missed_dinner", "text": "{case-001:char.daniel|Daniel} was supposed to come to dinner here on {day}. He never showed up, and he never called." },
         { "factId": "case-001:fact.daniel_maya_breakup", "text": "He and {case-001:char.maya|Maya} just broke up. He told me on {day}. Maybe he left over that. I don't know what to think." },
         { "factId": "case-001:fact.envelope_given", "text": "He gave me {case-001:obj.envelope|an envelope} on {day}. It was sealed. He said, \"Just hold this for me.\" I don't know what's in it." }
+      ]
+    },
+    {
+      "character": "case-001:char.gary",
+      "note": "DRAFT (milestone 8a), for review. His opening names Kendra and Ruth, so the player learns they exist. He may agree to the alarm log, the logins and the cameras. The dispensing log isn't his to give, but he offers it anyway (bible: he offers to 'just pull the pharmacy logs'); the records then show that he consented, and can't support a finding.",
+      "opening": "You're here about {case-001:char.daniel|Daniel}. {case-001:char.kendra|Kendra Shaw} is my shift lead, she works with him. {case-001:char.ruth|Ruth Kessler} runs the pharmacy.",
+      "consents": [
+        { "source": "campaign:src.hollis_alarm", "text": "The alarm log? Sure. That's mine to give. Take whatever you need." },
+        { "source": "campaign:src.hollis_dispensing", "text": "The pharmacy logs? I can just pull those for you. No need to make it complicated." }
+      ],
+      "statements": [
+        { "factId": "case-001:fact.daniel_promoted", "text": "I made {case-001:char.daniel|Daniel} assistant manager on {day}. He closes most nights now." },
+        { "factId": "case-001:fact.daniel_missed_shift", "text": "He was due in on {day} at eleven. He never came. I called him twice." },
+        { "factId": "case-001:fact.inventory_gaps", "text": "Our numbers are off, all right? Stock goes missing. Every store has that." },
+        { "factId": "case-001:fact.dock_camera_broken", "text": "The camera over {campaign:loc.hollis_drug_dock|the loading dock}? It's been broken for four months. I put in a ticket." },
+        { "factId": "case-001:fact.gary_fudges_shrink", "text": "Okay. I moved some numbers around in the shrink reports, so we'd hit our targets. Cosmetics, general merchandise. I never touched the drug counts." }
+      ]
+    },
+    {
+      "character": "case-001:char.voss",
+      "note": "DRAFT (milestone 8a), for review. Found by name once the dispensing log shows him. The bible has him on the phone from Florida; until phone interviews exist he is interviewed like anyone else.",
+      "statements": [
+        { "factId": "case-001:fact.voss_retired", "text": "I retired three years ago and moved to Florida." },
+        { "factId": "case-001:fact.voss_innocent", "text": "Prescriptions, in my name, in Bellwether? I didn't write them. I haven't written one since I retired." }
       ]
     },
     {

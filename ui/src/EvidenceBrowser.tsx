@@ -24,7 +24,7 @@ interface Props {
 const PAGE = 200;
 const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
 const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
-const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate" };
+const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", name: "same name" };
 
 /**
  * Every record the player holds, in one browser (DESIGN §6.5, §7): search across all kinds; filter

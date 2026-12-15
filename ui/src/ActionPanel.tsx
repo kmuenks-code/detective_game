@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { ActInput, ActionOffer, AuthorizationKind, PlayerState, QueryValues, ResultNote, Session } from "../../engine/public";
+import type { ActInput, ActionOffer, BasisOffer, PlayerState, QueryValues, ResultNote, Session } from "../../engine/public";
+import { RecordPicker, recordLine } from "./RecordPicker";
 import { formatDuration, labelOf } from "./useSession";
 
 /**
@@ -19,7 +20,8 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   const [target, setTarget] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [auth, setAuth] = useState("");
+  const [basisKey, setBasisKey] = useState("");
+  const [citations, setCitations] = useState<string[]>([]);
   const [query, setQuery] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ ok: boolean; lines: string[] } | null>(null);
 
@@ -27,13 +29,18 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   useEffect(() => {
     if (!offer) return;
     setTarget(offer.targets?.[0]?.id ?? "");
-    setAuth(offer.authorization?.[0] ?? "");
+    setBasisKey("");
+    setCitations([]);
     setQuery({});
     setFrom(session.formatTime(player.clock - 360));
     setTo(session.formatTime(player.clock));
   }, [actionId]);
 
-  const travel = offer?.targets?.find((t) => t.id === target)?.travelMinutes ?? 0;
+  const chosen = offer?.targets?.find((t) => t.id === target);
+  const travel = chosen?.travelMinutes ?? 0;
+  const bases = chosen?.bases ?? [];
+  const basis = bases.find((b) => keyOf(b) === basisKey) ?? bases[0];
+  const court = basis?.minCitations !== undefined;
 
   const submit = () => {
     if (!offer) return;
@@ -48,7 +55,9 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
       }
       input.window = { from: f, to: t };
     }
-    if (offer.authorization) input.authorization = auth as AuthorizationKind;
+    if (basis && basis.kind !== "none") input.authorization = basis.kind;
+    if (basis?.from !== undefined) input.consentFrom = basis.from;
+    if (court && citations.length > 0) input.citations = citations;
     if (offer.queryFields) {
       const q: QueryValues = {};
       for (const f of offer.queryFields) if (query[f.name]) q[f.name] = query[f.name]!;
@@ -63,10 +72,12 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
       if (res?.code === "not_there") lines.push("It wasn't there.");
       if (res?.code === "unreachable") lines.push(`You couldn't reach ${labelOf(session, target)}. Try again later.`);
       if (res?.code === "refused") lines.push(`${labelOf(session, target)} wouldn't talk to you.`);
-      if (res?.readyAt !== undefined) lines.push(`Results will arrive at ${session.formatTime(res.readyAt)}.`);
+      if (res?.awaiting) lines.push(`${res.awaiting === "court" ? "The court" : labelOf(session, basis?.from ?? "")} will answer by ${session.formatTime(res.readyAt!)}.`);
+      else if (res?.readyAt !== undefined) lines.push(`Results will arrive at ${session.formatTime(res.readyAt)}.`);
       else if (res && res.evidence.length && !talking) lines.push(`${res.evidence.length} record(s) received.`);
       for (const n of res?.notes ?? []) lines.push(noteText(session, n));
       setMessage({ ok: true, lines });
+      setCitations([]);
     }
   };
 
@@ -115,13 +126,14 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
 
         {offer && (
           <div className="action-form">
-            <OfferFields session={session} offer={offer} {...{ target, setTarget, from, setFrom, to, setTo, auth, setAuth, query, setQuery }} />
+            <OfferFields session={session} offer={offer} {...{ target, setTarget, from, setFrom, to, setTo, query, setQuery }} />
+            {offer.authorization && <Basis {...{ session, offer, bases, basis, setBasisKey, citations, setCitations }} />}
             <p className="cost">
               Takes {formatDuration(offer.timeCost + travel)}
               {travel ? ` (${formatDuration(travel)} travel)` : ""}
-              {offer.processingTime !== undefined ? `; results ${formatDuration(offer.processingTime)} later` : ""}
+              {offer.processingTime !== undefined ? `; results ${formatDuration(offer.processingTime)} later${basis?.minutes === undefined ? "" : ", once granted"}` : ""}
             </p>
-            <button type="button" onClick={submit}>
+            <button type="button" onClick={submit} disabled={offer.authorization !== undefined && basis === undefined}>
               Do it
             </button>
           </div>
@@ -166,8 +178,6 @@ interface FieldProps {
   setFrom: (v: string) => void;
   to: string;
   setTo: (v: string) => void;
-  auth: string;
-  setAuth: (v: string) => void;
   query: Record<string, string>;
   setQuery: (v: Record<string, string>) => void;
 }
@@ -199,18 +209,6 @@ function OfferFields(p: FieldProps) {
           </label>
         </>
       )}
-      {offer.authorization && (
-        <label>
-          Legal basis{" "}
-          <select value={p.auth} onChange={(e) => p.setAuth(e.target.value)}>
-            {offer.authorization.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {offer.queryFields?.map((f) => (
         <label key={f.name}>
           {f.label}
@@ -233,6 +231,92 @@ function OfferFields(p: FieldProps) {
   );
 }
 
+const keyOf = (b: BasisOffer) => `${b.kind}|${b.from ?? ""}`;
+
+function basisText(session: Session, b: BasisOffer): string {
+  const answer = b.minutes === undefined ? "" : ` (answer in ${formatDuration(b.minutes)})`;
+  switch (b.kind) {
+    case "none":
+      return "None needed";
+    case "consent":
+      return b.minutes === undefined ? `Consent: ${labelOf(session, b.from ?? "")} agreed` : `Consent: ask ${labelOf(session, b.from ?? "")}${answer}`;
+    case "subpoena":
+      return `Subpoena${answer}`;
+    case "warrant":
+      return `Search warrant${answer}`;
+    case "exigent":
+      return "Emergency: someone is in danger now";
+  }
+}
+
+interface BasisProps {
+  session: Session;
+  offer: ActionOffer;
+  bases: readonly BasisOffer[];
+  basis: BasisOffer | undefined;
+  setBasisKey: (k: string) => void;
+  citations: string[];
+  setCitations: (ids: string[]) => void;
+}
+
+/** What entitles the player to the records: only what is open to them now, and the records to cite to a court. */
+function Basis({ session, offer, bases, basis, setBasisKey, citations, setCitations }: BasisProps) {
+  const free = basis?.kind === "none";
+  const askSomeone = !free && offer.authorization!.includes("consent") && !bases.some((b) => b.kind === "consent" && b.minutes === undefined);
+  const toggle = (id: string) => setCitations(citations.includes(id) ? citations.filter((c) => c !== id) : [...citations, id]);
+  return (
+    <div className="basis">
+      {basis === undefined ? (
+        <p className="muted">You have no legal basis for this yet.</p>
+      ) : free ? (
+        <p className="muted">No legal basis needed: they give this to the police freely.</p>
+      ) : (
+        <label>
+          Legal basis{" "}
+          <select value={keyOf(basis)} onChange={(e) => setBasisKey(e.target.value)}>
+            {bases.map((b) => (
+              <option key={keyOf(b)} value={keyOf(b)}>
+                {basisText(session, b)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {askSomeone && <p className="muted">Someone may also agree to it in an interview: ask for their consent.</p>}
+      {basis?.minCitations !== undefined && (
+        <fieldset>
+          <legend>Records to cite</legend>
+          <p className="muted">
+            Cite at least {basis.minCitations} record(s) that connect this to your case. A plain lookup doesn't count.
+          </p>
+          {citations.length > 0 && (
+            <ul className="to-show" aria-label="Cited records">
+              {citations.map((id) => (
+                <li key={id}>
+                  <button type="button" onClick={() => toggle(id)}>
+                    Remove
+                  </button>{" "}
+                  {recordLine(session, id)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <RecordPicker
+            session={session}
+            findLabel="Find a record to cite"
+            listLabel="Records to cite"
+            control={(id) => (
+              <button type="button" disabled={citations.includes(id)} onClick={() => toggle(id)}>
+                {citations.includes(id) ? "Cited" : "Cite"}
+              </button>
+            )}
+          />
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 /** The cost line on an action card: time taken, plus travel or a wait for results. */
 function costHint(o: ActionOffer): string {
   const parts = [formatDuration(o.timeCost)];
@@ -240,6 +324,13 @@ function costHint(o: ActionOffer): string {
   if (o.processingTime !== undefined) parts.push(`· results ${formatDuration(o.processingTime)} later`);
   return parts.join(" ");
 }
+
+/** Why a request was refused: the procedure only, never what would have been found. */
+const DENIED = {
+  insufficient: "Denied: not enough records were cited that count as grounds.",
+  unconnected: "Denied: the records cited don't show a connection to what you asked for.",
+  declined: "They won't hand this over without a court order.",
+} as const;
 
 /** Result notes are codes; the wording is the UI's. */
 export function noteText(session: Session, n: ResultNote): string {
@@ -250,5 +341,11 @@ export function noteText(session: Session, n: ResultNote): string {
       return `${n.count} records match: too many to list (limit ${n.limit}). Narrow the search.`;
     case "no_records":
       return "No records found.";
+    case "granted": {
+      const who = n.by === "court" ? "The court granted it." : "They agreed.";
+      return n.readyAt === undefined ? who : `${who} The records will arrive at ${session.formatTime(n.readyAt)}.`;
+    }
+    case "denied":
+      return DENIED[n.reason];
   }
 }

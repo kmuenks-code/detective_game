@@ -18,7 +18,10 @@
       "knowledge": [
         { "factId": "case-000:fact.owner_behind_on_rent", "belief": "true", "disclosure": { "default": "if_pressed" } }
       ],
-      "consentAuthority": [{ "subsystem": "cctv", "sourceIds": ["case-000:src.bakery_camera"] }]
+      "consentAuthority": [
+        { "subsystem": "cctv", "sourceIds": ["case-000:src.bakery_camera"] },
+        { "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] }
+      ]
     },
     {
       "id": "case-000:char.employee",
@@ -28,7 +31,8 @@
       "initialLocation": "case-000:loc.employee_home",
       "profile": { "age": 24, "job": "case-000:org.bakery", "personality": ["nervous"] },
       "motivations": ["keep the job"],
-      "caseRole": "perpetrator"
+      "caseRole": "perpetrator",
+      "offers": [{ "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] }]
     },
     {
       "id": "case-000:char.neighbor",

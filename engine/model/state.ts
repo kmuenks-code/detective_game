@@ -3,7 +3,7 @@ import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, Out
 import { EvidenceHidden, EvidenceView } from "./evidence";
 import { InterviewMemory, InterviewRecord } from "./interview";
 import { WorldEvent } from "./event";
-import { AuthorizationKind } from "./legal";
+import { AuthorizationKind, ImproperReason } from "./legal";
 import { SavedQuery } from "./query";
 import { TimelineEntry } from "./timeline";
 import { GameTime } from "./time";
@@ -54,6 +54,8 @@ export const WorldRuntime = z.strictObject({
   evidenceProvenance: z.record(EvId, EvidenceHidden),
   /** Everyone the player has interviewed: their stance, what they were shown and what they told (milestone 7). */
   interviews: z.record(CharId, InterviewMemory).default({}),
+  /** Requests whose claimed legal basis doesn't hold, by action log `seq` (milestone 8). */
+  improperRequests: z.record(z.string(), ImproperReason).default({}),
 });
 export type WorldRuntime = z.infer<typeof WorldRuntime>;
 
@@ -90,6 +92,14 @@ export const ResultNote = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("overwritten"), source: EntityId.optional(), from: GameTime, to: GameTime }),
   z.strictObject({ code: z.literal("too_many_matches"), count: z.number().int().min(0), limit: z.number().int().min(0) }),
   z.strictObject({ code: z.literal("no_records") }),
+  /** It was allowed; the records follow at `readyAt`, or came with the answer. */
+  z.strictObject({ code: z.literal("granted"), by: z.enum(["court", "organization"]), readyAt: GameTime.optional() }),
+  /**
+   * The request wasn't allowed, and why, in procedural terms only: too few records cited that can
+   * be grounds (`insufficient`), records that aren't about the target (`unconnected`), or an
+   * organization that wants a court order (`declined`).
+   */
+  z.strictObject({ code: z.literal("denied"), by: z.enum(["court", "organization"]), reason: z.enum(["insufficient", "unconnected", "declined"]) }),
 ]);
 export type ResultNote = z.infer<typeof ResultNote>;
 
@@ -105,6 +115,8 @@ export const ActionLogEntry = z.strictObject({
   authorization: AuthorizationKind.optional(),
   /** Evidence cited to justify the action (subpoenas, warrants). */
   citations: z.array(EvId).default([]),
+  /** Who consented, or the organization asked to. */
+  consentFrom: EntityId.optional(),
   result: ActionResultCode,
 });
 export type ActionLogEntry = z.infer<typeof ActionLogEntry>;
@@ -119,9 +131,18 @@ export const PlayerEvidenceEntry = z.strictObject({
 });
 export type PlayerEvidenceEntry = z.infer<typeof PlayerEvidenceEntry>;
 
+/** Someone agreed, in an interview, to let the player have a source's records. */
+export const ConsentGiven = z.strictObject({ from: CharId, source: EntityId, at: GameTime });
+export type ConsentGiven = z.infer<typeof ConsentGiven>;
+
 export const PendingRequest = z.strictObject({
   /** The `seq` of the action log entry that filed it. */
   seq: z.number().int().min(0),
+  /**
+   * `authorization`: a court or an organization is deciding, and `readyAt` is when it answers.
+   * `records`: allowed, and `readyAt` is when the results arrive.
+   */
+  stage: z.enum(["authorization", "records"]),
   actionId: ActId,
   target: EntityId.optional(),
   window: TimeWindow.optional(),
@@ -174,6 +195,8 @@ export const PlayerState = z.strictObject({
   entityNotes: z.record(EntityId, z.string()).default({}),
   /** Every interview so far, in order. One without `endedAt` is still going on (milestone 7). */
   interviews: z.array(InterviewRecord).default([]),
+  /** What people have agreed to let the player have, in the order they agreed (milestone 8). */
+  consents: z.array(ConsentGiven).default([]),
   // board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;
@@ -197,7 +220,7 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /**
  * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
@@ -220,6 +243,12 @@ export type CaseSave = z.infer<typeof CaseSave>;
 const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Record<string, unknown>>> = {
   // v2 (milestone 6): adds caseHash (unknown for older saves) and the player's timeline (defaults to []).
   1: (s) => ({ ...s, schemaVersion: 2, caseHash: null }),
+  // v3 (milestone 8a): requests have a stage; those filed before it were always allowed.
+  2: (s) => {
+    const player = s["player"] as { pendingRequests?: unknown } | undefined;
+    const pending = Array.isArray(player?.pendingRequests) ? player.pendingRequests.map((r: object) => ({ ...r, stage: "records" })) : [];
+    return { ...s, schemaVersion: 3, player: { ...player, pendingRequests: pending } };
+  },
 };
 
 /** Brings a save of any known version up to SAVE_VERSION. Anything else passes through for CaseSave to reject. */

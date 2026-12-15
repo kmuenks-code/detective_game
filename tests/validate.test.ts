@@ -153,7 +153,7 @@ describe("knowledge consistency", () => {
     const f = findingsOf((raw) => {
       addEvent(raw, { id: "case-000:evt.early_call", t: -500, type: "call", actors: [E, O], conveys: ["case-000:fact.employee_took_van"] });
     });
-    expectAt(f, EVENTS, "events[8].conveys[0]", /Nobody in this event knew "case-000:fact\.employee_took_van" by T-0d 08:20/);
+    expectAt(f, EVENTS, "events[10].conveys[0]", /Nobody in this event knew "case-000:fact\.employee_took_van" by T-0d 08:20/);
   });
 });
 
@@ -222,7 +222,7 @@ describe("generated data", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[14].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[16].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
   });
 
   it("the same plate may be issued in two states", () => {

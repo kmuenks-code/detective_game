@@ -4,9 +4,22 @@
       "id": "campaign:org.hollis_drug",
       "kind": "organization",
       "attrs": { "name": "Hollis Drug", "description": "Drug store with a pharmacy" },
-      "links": [{ "rel": "located_at", "to": "campaign:loc.hollis_drug" }, { "rel": "part_of", "to": "campaign:org.hollis_corporate" }]
+      "links": [{ "rel": "located_at", "to": "campaign:loc.hollis_drug" }, { "rel": "part_of", "to": "campaign:org.hollis_corporate" }],
+      "consentAuthority": [
+        { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
+        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
+      ]
     },
-    { "id": "campaign:org.hollis_corporate", "kind": "organization", "attrs": { "name": "Hollis Drug corporate" } },
+    {
+      "id": "campaign:org.hollis_corporate",
+      "kind": "organization",
+      "attrs": { "name": "Hollis Drug corporate" },
+      "consentAuthority": [
+        { "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_store_records", "campaign:src.hollis_schedules"] },
+        { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
+        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
+      ]
+    },
     {
       "id": "campaign:org.pruitt_towing",
       "kind": "organization",

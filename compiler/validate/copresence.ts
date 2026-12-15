@@ -10,7 +10,8 @@ import { parseId } from "../../engine/model/ids";
  * Not an error. Knowledge only comes from events (CASE_AUTHORING §6.3), so two people at the same
  * place at once learn nothing about each other unless an event says so. The report is a prompt
  * to confirm that they really didn't see each other (then list one in the other's event `unseen`),
- * or to log the encounter.
+ * or to log the encounter. Background events (colleagues on the same shift) are left out: there is
+ * nothing for an author to review in them.
  */
 
 export interface CopresenceNote {
@@ -41,6 +42,7 @@ export function findCopresence(b: BakedCase): CopresenceNote[] {
         together.set(k, list);
       }
     }
+    if (b.generatedBy.has(e.id)) continue;
     for (const p of placementsOf(e)) {
       if (!isCharacter(p.entity)) continue;
       const list = byLocation.get(p.location) ?? [];

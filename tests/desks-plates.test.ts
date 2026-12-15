@@ -47,7 +47,7 @@ describe("desks", () => {
   });
 
   it("caseInfo lists the desks the case's actions use, in display order", () => {
-    expect(open("cases/case-000").caseInfo().desks.map((d) => d.label)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Public"]);
+    expect(open("cases/case-000").caseInfo().desks.map((d) => d.label)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Business & Financial", "Public"]);
     // case-002 doesn't use the media subsystem: no Public desk.
     expect(open("cases/case-002").caseInfo().desks.map((d) => d.id)).toEqual(["field", "people", "vehicles", "cameras", "records"]);
   });
@@ -138,7 +138,7 @@ describe("plate states: records and queries", () => {
     const rt = toyRuntime();
     const s = run(rt, [
       ACT("visit", { target: "case-000:loc.main_street" as never }),
-      ACT("request_footage", { target: "case-000:src.main_st_camera" as never, window: { from: -480, to: -360 }, authorization: "consent" }),
+      ACT("request_footage", { target: "case-000:src.main_st_camera" as never, window: { from: -480, to: -360 } }),
       { type: "wait", until: "inbox" },
     ]);
     const cars = evidence(s).filter((v) => v.subtype === "vehicle");

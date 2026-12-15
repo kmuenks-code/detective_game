@@ -34,7 +34,7 @@ describe("checked vocabulary", () => {
       entity(raw, "case-000:src.main_st_camera").attrs["quality"] = 2;
     });
     expectError(errs, ENT, "entities[6].attrs.body", /Unknown attribute "body" for a vehicle \(did you mean "bodyType"\?\)/);
-    expectError(errs, ENT, "entities[8].attrs.quality", /attrs\.quality/);
+    expectError(errs, ENT, "entities[10].attrs.quality", /attrs\.quality/);
   });
 
   it("checks attributes per source type: a plate reader has no quality", () => {
@@ -42,7 +42,7 @@ describe("checked vocabulary", () => {
       const cam = entity(raw, "case-000:src.main_st_camera");
       cam.attrs["sourceType"] = "plate_reader";
     });
-    expectError(errs, ENT, "entities[8].attrs.quality", /Unknown attribute "quality" for a plate_reader source/);
+    expectError(errs, ENT, "entities[10].attrs.quality", /Unknown attribute "quality" for a plate_reader source/);
   });
 
   it("rejects unknown source types and sources without one", () => {
@@ -50,7 +50,7 @@ describe("checked vocabulary", () => {
       entity(raw, "case-000:src.main_st_camera").attrs["sourceType"] = "cctvv";
       delete entity(raw, "case-000:src.bakery_camera").attrs["sourceType"];
     });
-    expectError(errs, ENT, "entities[8].attrs.sourceType", /Unknown source type "cctvv" \(did you mean "cctv"\?\)/);
+    expectError(errs, ENT, "entities[10].attrs.sourceType", /Unknown source type "cctvv" \(did you mean "cctv"\?\)/);
     expectError(errs, ENT, "entities[7].attrs", /A source needs attrs\.sourceType/);
   });
 
@@ -65,7 +65,7 @@ describe("checked vocabulary", () => {
 
   it("rejects unknown subsystems in the manifest", () => {
     const errs = errorsOf((raw) => fileData(raw, "manifest.json").subsystems.push("phones"));
-    expectError(errs, "manifest.json", "subsystems[7]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
+    expectError(errs, "manifest.json", "subsystems[9]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
   });
 
   it("warns when the case uses names of a built subsystem the manifest doesn't list", () => {
