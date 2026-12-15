@@ -50,6 +50,7 @@
       "links": [{ "rel": "covers", "to": "campaign:loc.linden_court" }]
     },
     { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Harlan Farm and Feed store camera" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
+    { "id": "campaign:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" }, "links": [] },
     { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "description": "Bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
   ]
 }

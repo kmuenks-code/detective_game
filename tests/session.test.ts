@@ -88,6 +88,48 @@ describe("Session (UI facade)", () => {
     expect(cam?.attrs).toEqual({}); // quality and retention are not public
   });
 
+  it("browses held records across kinds: search, pivot, group, nearby, saved filters", () => {
+    const s = open();
+    s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` });
+    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" });
+    s.act({ action: "campaign:act.registration_lookup", query: { plate: "TOY-001" } });
+    s.wait("inbox");
+    const p = s.player();
+    const item = (id: string) => p.evidence[id as keyof typeof p.evidence]!.item;
+
+    // The van, by its plate, on camera and in the registry; and the registry is now a known source.
+    const van = s.involving(`${NS}:veh.van`);
+    expect(new Set(van.rows.map((r) => item(r.id).subtype))).toEqual(new Set(["vehicle", "registration"]));
+    expect(van.rows.every((r) => r.matches.some((m) => m.via === "plate"))).toBe(true);
+    const reg = van.rows.map((r) => item(r.id)).find((v) => v.subtype === "registration")!;
+    expect(s.entityCard(reg.source)?.label).toBe("Motor vehicle registry");
+    expect(s.cellText(reg, s.columnsOf(reg).find((c) => c.key === "owner")!)).toBe("The Bakery");
+    expect(s.summary(reg)).toMatch(/Registered owner: The Bakery/);
+
+    // Text search spans kinds; group by plate counts the van once per record.
+    expect(s.query({ text: "TOY-001" }).rows).toHaveLength(van.rows.length);
+    const groups = s.groupBy({}, "plate");
+    expect(groups.find((g) => g.value === "TOY-001")).toMatchObject({ count: van.rows.length });
+    expect(groups.find((g) => g.value === "TOY-001")!.sources).toEqual(expect.arrayContaining(["Motor vehicle registry"]));
+
+    // Nearby on the camera record lists other camera records only within the span.
+    const onCam = van.rows.map((r) => item(r.id)).find((v) => v.subtype === "vehicle")!;
+    for (const r of s.nearby(onCam.id, 30, "source")) expect(Math.abs(r.offset)).toBeLessThanOrEqual(30);
+
+    // An unknown entity matches nothing and is reported.
+    expect(s.involving(`${NS}:char.neighbor`)).toMatchObject({ rows: [], unknown: [`${NS}:char.neighbor`] });
+
+    // Saved filters: no time passes.
+    const clock = s.player().clock;
+    expect(s.saveQuery("The van", { involving: [`${NS}:veh.van`] }).ok).toBe(true);
+    expect(s.player().savedQueries).toEqual([{ id: "q1", name: "The van", query: { involving: [`${NS}:veh.van`] } }]);
+    expect(s.player().clock).toBe(clock);
+    expect(s.deleteQuery("q1").ok).toBe(true);
+    expect(s.player().savedQueries).toEqual([]);
+    expect(s.reliabilityLabel(0.99)).toBe("high");
+    expect(s.reliabilityLabel(0.7)).toBe("fair");
+  });
+
   it("never hands out hidden data", () => {
     const s = open();
     const seen: unknown[] = [s.caseInfo(), s.offers()];
@@ -99,8 +141,11 @@ describe("Session (UI facade)", () => {
       s.wait("inbox"),
       s.wait(600),
     ];
-    seen.push(steps, s.player(), s.offers());
-    for (const id of s.player().knownEntities) seen.push(s.entityCard(id));
+    seen.push(steps, s.player(), s.offers(), s.evidenceKinds());
+    for (const id of s.player().knownEntities) seen.push(s.entityCard(id), s.involving(id));
+    const first = Object.keys(s.player().evidence)[0]!;
+    for (const key of ["@source", "@place", "@person", "@day", "@kind", "plate"]) seen.push(s.groupBy({}, key));
+    seen.push(s.nearby(first, 120, "place"), s.nearby(first, 120, "source"));
     expect(steps.every((x) => x.ok)).toBe(true);
     expect(hiddenKeysIn(seen)).toEqual([]);
     // The session object itself exposes no fields (ES private state).

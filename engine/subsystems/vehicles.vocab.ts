@@ -15,11 +15,12 @@ export const VEHICLE_ATTR = {
 export const REGISTERED_TO = "registered_to";
 export const LISTED_DRIVER = "listed_driver";
 export const PLATE_READER = "plate_reader";
+export const VEHICLE_REGISTRY = "vehicle_registry";
 
 export const VEHICLES_VOCABULARY: Vocabulary = {
   owner: "vehicles",
   attrs: [
-    { name: VEHICLE_ATTR.plate, kinds: ["vehicle"], schema: z.string().min(1), public: true, doc: "License plate. Unique across every vehicle in the case." },
+    { name: VEHICLE_ATTR.plate, kinds: ["vehicle"], schema: z.string().min(1), public: true, identifier: "plate", doc: "License plate. Unique across every vehicle in the case." },
     { name: VEHICLE_ATTR.bodyType, kinds: ["vehicle"], schema: Slug, public: true, doc: "Body type slug: sedan, suv, pickup, van, tow_truck..." },
     { name: VEHICLE_ATTR.color, kinds: ["vehicle"], schema: z.string().min(1), public: true, doc: "Color as a witness or camera would name it." },
     { name: VEHICLE_ATTR.make, kinds: ["vehicle"], schema: z.string().min(1), public: true, doc: "Make (and model), e.g. a registration record shows it." },
@@ -41,6 +42,9 @@ export const VEHICLES_VOCABULARY: Vocabulary = {
   },
   sourceTypes: {
     [PLATE_READER]: { doc: "A fixed license plate reader: logs every vehicle that passes the place it covers." },
+    [VEHICLE_REGISTRY]: {
+      doc: "The motor vehicle registry: the source registration records come from. A case (or its setting) with registered vehicles has exactly one.",
+    },
   },
   eventTypes: {
     vehicle_pass: {

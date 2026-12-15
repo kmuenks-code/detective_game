@@ -341,7 +341,7 @@ export function buildCase(
  * Checks that need the effective world rules or the subsystem registry:
  *  - world-rules keys that actions and sources name exist
  *  - an action's resolver and query belong to the action's subsystem
- *  - each listed subsystem's own entity checks pass
+ *  - each listed subsystem's own entity and case-wide checks pass
  *  - a retention override for a key other than a source type is named by some source (`attrs.retention`)
  */
 function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
@@ -367,8 +367,20 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
     }
   }
   const listed = parsed.manifest.subsystems.map((s) => SUBSYSTEMS[s]).filter((s) => s !== undefined);
-  for (const { value: e, file, path } of [...parsed.collections.entities, ...parsed.collections.characters]) {
+  const located = [...parsed.collections.entities, ...parsed.collections.characters];
+  for (const { value: e, file, path } of located) {
     for (const s of listed) s.checkEntity?.(e, rules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
+  }
+  const where = new Map(located.map((l) => [l.value.id as string, l]));
+  for (const s of listed) {
+    s.checkCase?.(
+      located.map((l) => l.value),
+      rules,
+      (id, p, message) => {
+        const l = where.get(id);
+        errors.push({ file: l?.file ?? "manifest.json", path: formatPath([...(l?.path ?? []), ...p]), message });
+      },
+    );
   }
   const namedRetention = new Set(parsed.collections.entities.map((l) => l.value.attrs["retention"]).filter((k): k is string => typeof k === "string"));
   for (const { value: o, file, path } of parsed.collections.overrides) {

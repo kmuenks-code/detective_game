@@ -6,7 +6,7 @@ import type { GameTime } from "../model/time";
 import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { jsonClone } from "../util/clone";
-import { Command, type ActCommand } from "./commands";
+import { Command, type ActCommand, type DeleteQueryCommand, type SaveQueryCommand } from "./commands";
 import { querySpec } from "../subsystems/registry";
 import type { QueryField } from "../subsystems/types";
 import { resolverTable, type Resolver } from "./resolvers";
@@ -86,6 +86,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     pendingRequests: [],
     inbox: [],
     log: [],
+    savedQueries: [],
   };
   const state: GameState = {
     caseId: b.manifest.id,
@@ -115,6 +116,9 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   const parsed = Command.safeParse(command);
   if (!parsed.success) return { ok: false, state, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
   const cmd = parsed.data;
+  // Workspace commands: they change only the player's own notes on the case, take no time and
+  // work even once the case is over.
+  if (cmd.type === "save_query" || cmd.type === "delete_query") return workspace(state, cmd);
   if (state.player.ended) return { ok: false, state, errors: ["The case is over"] };
 
   const s = sim(rt, state);
@@ -132,6 +136,20 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   if (!Number.isFinite(next)) return { ok: false, state, errors: ["Nothing is on its way to the inbox"] };
   s.advance(next);
   return { ok: true, state: s.s };
+}
+
+function workspace(state: GameState, cmd: SaveQueryCommand | DeleteQueryCommand): StepResult {
+  const next = jsonClone(state);
+  const saved = next.player.savedQueries;
+  if (cmd.type === "save_query") {
+    const n = Math.max(0, ...saved.map((q) => Number(q.id.slice(1)))) + 1;
+    saved.push({ id: `q${n}`, name: cmd.name, query: cmd.query });
+    return { ok: true, state: next };
+  }
+  const i = saved.findIndex((q) => q.id === cmd.id);
+  if (i < 0) return { ok: false, state, errors: [`No saved filter "${cmd.id}"`] };
+  saved.splice(i, 1);
+  return { ok: true, state: next };
 }
 
 /** Shorthand for an act command. */

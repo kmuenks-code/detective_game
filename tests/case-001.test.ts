@@ -5,6 +5,7 @@ import { baselineRun, validateRun, withRunEvents } from "../compiler/validate/ru
 import { makeRuntime } from "../engine/runtime/game";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
+import { Session } from "../engine/session";
 import { readScript, run, V } from "./helpers";
 
 /**
@@ -132,6 +133,41 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
     const s = run(rt, [act("vehicles_by_owner", { target: ns("char.travis") })], {}, knowing(ns("char.travis")));
     const regs = Object.values(s.player.evidence).map((e) => e.item);
     expect(regs).toHaveLength(1);
-    expect(regs[0]!.data).toMatchObject({ plate: "LVS-2958", bodyType: "tow_truck", ownerKind: "organization", listedDrivers: "Travis Dunn" });
+    expect(regs[0]!.data).toMatchObject({ plate: "LVS-2958", bodyType: "tow_truck", ownerKind: "organization", listedDrivers: [ns("char.travis")] });
+    expect(regs[0]!.source).toBe("campaign:src.vehicle_registry");
+  });
+});
+
+describe("case 001: evidence browser paths (milestone 5)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const knowing = (...ids: string[]): GameState => {
+    const s0 = run(rt, []);
+    return { ...s0, player: { ...s0.player, knownEntities: [...s0.player.knownEntities, ...ids] as never } };
+  };
+  const pull = (reader: string, from: number, to: number): Command[] => [
+    { type: "act", action: "campaign:act.pull_plate_reads", target: reader, window: { from, to }, citations: [] } as never,
+    { type: "wait", until: "inbox" },
+  ];
+  const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
+  const session = (s: GameState) => new Session(rt, s);
+
+  it("pivot: Ruth's car, once known, picks out her two CR-14 reads from eighteen hours of traffic", () => {
+    const CR14 = "campaign:src.cr14_reader";
+    const RUTH_CAR = ns("veh.ruth_car");
+    const s = session(run(rt, pull(CR14, at(-1, 18), at(0, 12)), {}, knowing(CR14, RUTH_CAR)));
+    const all = s.query();
+    const hers = s.involving(RUTH_CAR);
+    expect(all.rows.length).toBeGreaterThan(10);
+    const held = s.player().evidence;
+    expect(hers.rows.map((r) => held[r.id as keyof typeof held]!.item.eventTime)).toEqual([at(0, 0, 58), at(0, 2, 32)]);
+    expect(hers.rows.every((r) => r.matches.length === 1 && r.matches[0]!.via === "plate" && !r.matches[0]!.partial)).toBe(true);
+  });
+
+  it("group by plate: the depot-approach reader logged Cody's plate in at 22:48 and out at 00:41", () => {
+    const AREA = "campaign:src.depot_area_reader";
+    const s = session(run(rt, pull(AREA, at(-1, 18), at(0, 12)), {}, knowing(AREA)));
+    const groups = s.groupBy({}, "plate");
+    expect(groups.length).toBeGreaterThan(10);
+    expect(groups.find((g) => g.value === "JPF-7240")).toMatchObject({ count: 2, first: at(-1, 22, 48), last: at(0, 0, 41) });
   });
 });

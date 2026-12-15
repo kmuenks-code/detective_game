@@ -8,6 +8,12 @@
       "initialLocation": "case-002:loc.driver_home"
     },
     {
+      "id": "case-002:src.vehicle_registry",
+      "kind": "source",
+      "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" },
+      "links": []
+    },
+    {
       "id": "case-002:src.gas_station_camera",
       "kind": "source",
       "attrs": { "sourceType": "cctv", "quality": 0.7, "description": "Camera over the pumps, facing the forecourt." },

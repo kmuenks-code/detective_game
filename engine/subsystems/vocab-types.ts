@@ -42,6 +42,12 @@ export interface EventTypeDef {
   doc: string;
 }
 
+/**
+ * Value formats that identify an entity across records (a plate; later a phone number, an account).
+ * An attribute marked with one is matched against evidence columns of the same format.
+ */
+export type IdentifierFormat = "plate";
+
 export interface AttrDef {
   name: string;
   /** Entity kinds that may carry it. */
@@ -51,6 +57,11 @@ export interface AttrDef {
   schema: z.ZodType;
   /** Shown to the player on the entity's card once they know the entity. */
   public?: boolean;
+  /**
+   * The value identifies the entity in records: evidence columns of this format match it (a known
+   * vehicle's plate against plate reads and camera plates). Only for public attributes.
+   */
+  identifier?: IdentifierFormat;
   doc: string;
 }
 

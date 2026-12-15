@@ -73,7 +73,7 @@ describe("checked vocabulary", () => {
     const m = fileData(raw, "manifest.json");
     m.subsystems = m.subsystems.filter((s: string) => s !== "vehicles");
     const c = loadRaw(raw);
-    expect(c.warnings).toEqual([expect.objectContaining({ file: "manifest.json", message: expect.stringMatching(/subsystem "vehicles" reads \(attrs\.bodyType, attrs\.color, attrs\.plate, link registered_to, vehicle_pass\)/) })]);
+    expect(c.warnings).toEqual([expect.objectContaining({ file: "manifest.json", message: expect.stringMatching(/subsystem "vehicles" reads \(attrs\.bodyType, attrs\.color, attrs\.plate, link registered_to, sourceType vehicle_registry, vehicle_pass\)/) })]);
   });
 
   it("lists names owned by subsystems that aren't built yet, without complaint", () => {

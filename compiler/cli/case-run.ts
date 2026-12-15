@@ -38,6 +38,8 @@ const t = caseTimeFormatter(baked.manifest);
 
 function describe(c: Command): string {
   if (c.type === "wait") return "minutes" in c ? `wait ${c.minutes} min` : "wait for the inbox";
+  if (c.type === "save_query") return `save filter "${c.name}"`;
+  if (c.type === "delete_query") return `delete filter ${c.id}`;
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
   if (c.window) parts.push(`[${t(c.window.from)} … ${t(c.window.to)}]`);

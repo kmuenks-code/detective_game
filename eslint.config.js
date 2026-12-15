@@ -60,6 +60,35 @@ export default tseslint.config(
     },
   },
 
+  // engine/query/: reads only player-visible data (DESIGN §6.5, §10 "no leaks"). It may import the
+  // evidence view, the query model, ids, time and the subsystem type declarations, nothing that
+  // reaches hidden provenance, the event log, truth or the runtime.
+  {
+    files: ["engine/query/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["react", "react-*", "react/*"], message: "engine/ must not import React." },
+            { group: ["node:*", "fs", "path", "os", "crypto"], message: "engine/ must stay free of Node built-ins; do I/O in compiler/." },
+            { group: ["**/ui/**", "**/compiler/**"], message: "engine/ must not depend on ui/ or compiler/." },
+            {
+              group: ["../*", "!../model", "!../subsystems"],
+              message: "engine/query may read only player-visible data: model/evidence (EvidenceView), model/query, model/ids, model/time and subsystems/types.",
+            },
+            {
+              group: ["../model/*", "!../model/evidence", "!../model/query", "!../model/ids", "!../model/time"],
+              message: "engine/query may read only player-visible data: model/evidence (EvidenceView), model/query, model/ids, model/time.",
+            },
+            { group: ["../subsystems/*", "!../subsystems/types", "!../subsystems/vocab-types"], message: "engine/query may import only subsystem type declarations." },
+            { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach queries." },
+          ],
+        },
+      ],
+    },
+  },
+
   // compiler/: may use Node, but still no unseeded randomness.
   {
     files: ["compiler/**/*.ts"],

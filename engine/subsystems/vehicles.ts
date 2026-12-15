@@ -9,7 +9,7 @@ import type { ResultNote } from "../model/state";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import { checkSourceProvenance } from "./cctv";
 import { GAP_SPEC, PlatePattern, cmpStr, coveredLocations, gapDrafts, inOutage, outagesOf, plateMatches, platePattern, relevanceOf, retainedWindow } from "./common";
-import { LISTED_DRIVER, PLATE_READER, REGISTERED_TO, VEHICLES_VOCABULARY, VEHICLE_ATTR } from "./vehicles.vocab";
+import { LISTED_DRIVER, PLATE_READER, REGISTERED_TO, VEHICLES_VOCABULARY, VEHICLE_ATTR, VEHICLE_REGISTRY } from "./vehicles.vocab";
 import type { BakeEventsContext, SubsystemDef } from "./types";
 
 /**
@@ -37,10 +37,11 @@ export const Registration = z.strictObject({
   make: z.string().nullable(),
   color: z.string().nullable(),
   bodyType: z.string().nullable(),
+  /** The registered owner (an entity the lookup reveals). */
   owner: z.string(),
   ownerKind: z.enum(["person", "organization"]),
-  /** Drivers named on the registration (fleet vehicles), comma-separated; null if none. */
-  listedDrivers: z.string().nullable(),
+  /** Drivers named on the registration (fleet vehicles), as entity ids; empty if none. */
+  listedDrivers: z.array(z.string()),
   since: GameTime,
 });
 
@@ -142,13 +143,18 @@ function registrations(world: ResolverWorld, at: number): Map<string, WorldEvent
   return latest;
 }
 
-function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: EvidenceDraft; reveals: string[] } | undefined {
+/** The case's vehicle registry (the load check guarantees exactly one when vehicles are registered). */
+function registryOf(world: ResolverWorld): Entity | Character | undefined {
+  for (const e of world.baked.entities.values()) if (e.kind === "source" && e.attrs["sourceType"] === VEHICLE_REGISTRY) return e;
+  return undefined;
+}
+
+function registrationDraft(world: ResolverWorld, registry: Entity | Character, e: WorldEvent): { draft: EvidenceDraft; reveals: string[] } | undefined {
   const veh = world.entity(e.actors[0]!);
   const owner = e.actors[1] ? world.entity(e.actors[1]) : undefined;
   const plate = veh ? str(veh.attrs[VEHICLE_ATTR.plate]) : null;
   if (!veh || !owner || !plate) return undefined;
   const isPerson = owner.kind === "character";
-  const ownerName = isPerson ? (owner as Character).name : (str(owner.attrs["name"]) ?? owner.id);
   const drivers = e.actors
     .slice(2)
     .map((a) => world.entity(a))
@@ -159,7 +165,7 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
       view: {
         category: VEHICLES as SubsystemId,
         subtype: "registration",
-        source: veh.id as EntityId,
+        source: registry.id as EntityId,
         eventTime: e.t,
         characters: people,
         locations: [],
@@ -168,9 +174,9 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
           make: str(veh.attrs[VEHICLE_ATTR.make]),
           color: str(veh.attrs[VEHICLE_ATTR.color]),
           bodyType: str(veh.attrs[VEHICLE_ATTR.bodyType]),
-          owner: ownerName,
+          owner: owner.id,
           ownerKind: isPerson ? "person" : "organization",
-          listedDrivers: drivers.length ? drivers.map((d) => (d as Character).name).join(", ") : null,
+          listedDrivers: drivers.map((d) => d.id),
           since: e.t,
         },
         reliability: world.baked.worldRules.reliability["registration"] ?? 0.99,
@@ -179,7 +185,7 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
       relevance: relevanceOf([e]),
       identifies: [veh.id as EntityId, owner.id as EntityId, ...drivers.map((d) => d.id as EntityId)],
     },
-    reveals: [veh.id, owner.id, ...drivers.map((d) => d.id)],
+    reveals: [registry.id, veh.id, owner.id, ...drivers.map((d) => d.id)],
   };
 }
 
@@ -188,8 +194,9 @@ function lookupResult(world: ResolverWorld, events: WorldEvent[]) {
   if (events.length > max) return { evidence: [], reveals: [], notes: [{ code: "too_many_matches" as const, count: events.length, limit: max }] };
   const evidence: EvidenceDraft[] = [];
   const reveals = new Set<string>();
-  for (const e of events.sort((a, b) => cmpStr(a.actors[0]!, b.actors[0]!))) {
-    const r = registrationDraft(world, e);
+  const registry = registryOf(world);
+  for (const e of registry ? events.sort((a, b) => cmpStr(a.actors[0]!, b.actors[0]!)) : []) {
+    const r = registrationDraft(world, registry!, e);
     if (!r) continue;
     evidence.push(r.draft);
     r.reveals.forEach((x) => reveals.add(x));
@@ -289,8 +296,8 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
         { key: "color", label: "Color", format: "text" },
         { key: "bodyType", label: "Body", format: "enum" },
         { key: "make", label: "Make", format: "text" },
-        { key: "owner", label: "Registered owner", format: "text" },
-        { key: "listedDrivers", label: "Listed drivers", format: "text" },
+        { key: "owner", label: "Registered owner", format: "entity" },
+        { key: "listedDrivers", label: "Listed drivers", format: "entity" },
         { key: "since", label: "Since", format: "time" },
       ],
     },
@@ -304,9 +311,22 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
       err(["links"], "A vehicle has one registered owner");
     }
   },
+  checkCase(entities, _rules, err) {
+    const registries = entities.filter((e) => e.kind === "source" && e.attrs["sourceType"] === VEHICLE_REGISTRY);
+    const registered = entities.find((e) => e.kind === "vehicle" && e.links.some((l) => l.rel === REGISTERED_TO));
+    for (const extra of registries.slice(1)) {
+      err(extra.id, ["attrs", "sourceType"], `There is already a vehicle registry (${registries[0]!.id}): a case has exactly one`);
+    }
+    if (registered && registries.length === 0) {
+      err(registered.id, ["links"], `Vehicles are registered, but there is no vehicle registry: add a source with "sourceType": "${VEHICLE_REGISTRY}" (in the case or its setting)`);
+    }
+  },
   checkProvenance(i) {
     if (i.view.subtype === "registration") {
-      return i.events.every((e) => e.type === "vehicle_registration") ? [] : ["a registration record must derive from vehicle_registration events"];
+      const problems = i.events.every((e) => e.type === "vehicle_registration") ? [] : ["a registration record must derive from vehicle_registration events"];
+      const src = i.baked.entities.get(i.view.source);
+      if (src?.attrs["sourceType"] !== VEHICLE_REGISTRY) problems.push(`a registration record's source must be the vehicle registry, not ${i.view.source}`);
+      return problems;
     }
     return checkSourceProvenance(i, (e) => e.type === "vehicle_pass");
   },

@@ -1,43 +1,55 @@
 import { useMemo, useState } from "react";
-import type { ColumnSpec, EvidenceView, PlayerState, Session } from "../../engine/public";
+import type { ColumnSpec, EvidenceView, Match, PlayerState, Session } from "../../engine/public";
+import { FIXED_COLUMNS } from "../../engine/public";
+import { EMPTY_FILTER, type Filter, toQuery } from "./filter";
+import { GroupTable } from "./GroupTable";
+import { RecordDetail } from "./RecordDetail";
+import { SavedFilters } from "./SavedFilters";
 import { labelOf } from "./useSession";
 
 interface Props {
   session: Session;
   player: PlayerState;
-  /** Narrow to these items (one inbox delivery). */
-  only: { label: string; ids: readonly string[] } | null;
-  onClearOnly: () => void;
+  filter: Filter;
+  setFilter: (f: Filter) => void;
 }
 
-type Sort = { key: string; dir: 1 | -1 };
-
-/** Fixed columns before the subsystem's own. */
-const TIME: ColumnSpec = { key: "@time", label: "Time", format: "time" };
-const SOURCE: ColumnSpec = { key: "@source", label: "Source", format: "text" };
+const PAGE = 200;
+const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
+const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
+const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate" };
 
 /**
- * Held evidence as record tables, one tab per kind of record (camera vehicles, plate reads,
- * registrations...). Columns come from the subsystem registry; text filter, source filter, time
- * range and click-to-sort.
+ * Every record the player holds, in one browser (DESIGN §6.5, §7): search across all kinds; filter
+ * by kind, source, place, time, one column, or "involving" a known entity (the pivot); sort; group
+ * by a column; open a record for its details and what else was nearby; save filters. It shows
+ * how a record matched (the plate, the source…) but never whether it matters.
  */
-export function EvidenceBrowser({ session, player, only, onClearOnly }: Props) {
+export function EvidenceBrowser({ session, player, filter, setFilter }: Props) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [groupKey, setGroupKey] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  const set = (patch: Partial<Filter>) => {
+    setShown(PAGE);
+    setFilter({ ...filter, ...patch });
+  };
+
   const all = useMemo(() => Object.values(player.evidence).map((e) => e.item), [player.evidence]);
+  const byId = useMemo(() => new Map(all.map((v) => [v.id as string, v])), [all]);
   const kinds = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const v of all) m.set(`${v.category}/${v.subtype}`, (m.get(`${v.category}/${v.subtype}`) ?? 0) + 1);
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [all]);
+    const counts = new Map<string, number>();
+    for (const v of all) counts.set(`${v.category}/${v.subtype}`, (counts.get(`${v.category}/${v.subtype}`) ?? 0) + 1);
+    return session
+      .evidenceKinds()
+      .map((k) => ({ key: `${k.category}/${k.subtype}`, label: k.label, columns: k.columns, count: counts.get(`${k.category}/${k.subtype}`) ?? 0 }))
+      .filter((k) => k.count > 0);
+  }, [all, session]);
 
-  const [kindPick, setKind] = useState("");
-  const kind = kinds.some(([k]) => k === kindPick) ? kindPick : (kinds[0]?.[0] ?? "");
-  const [text, setText] = useState("");
-  const [source, setSource] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [sort, setSort] = useState<Sort>({ key: "@time", dir: 1 });
+  const { query, errors } = toQuery(filter, session);
+  const result = useMemo(() => session.query(query), [session, player, JSON.stringify(query)]);
+  const rows = result.rows.map((r) => ({ v: byId.get(r.id)!, matches: r.matches })).filter((r) => r.v);
 
-  if (kinds.length === 0) {
+  if (all.length === 0) {
     return (
       <section className="panel evidence">
         <h2>Evidence</h2>
@@ -46,118 +58,231 @@ export function EvidenceBrowser({ session, player, only, onClearOnly }: Props) {
     );
   }
 
-  const [category, subtype] = kind.split("/") as [string, string];
-  const spec = session.evidenceColumns(category, subtype);
-  const columns = [TIME, SOURCE, ...(spec?.columns ?? [])];
-  const onlyIds = only ? new Set(only.ids) : undefined;
-  const ofKind = all.filter((v) => v.category === category && v.subtype === subtype && (!onlyIds || onlyIds.has(v.id)));
-  const sources = [...new Set(ofKind.map((v) => v.source))].sort();
+  const kind = kinds.find((k) => k.key === filter.kind);
+  const columns: ColumnSpec[] = kind
+    ? [fixed("@time"), fixed("@source"), ...kind.columns]
+    : [fixed("@time"), fixed("@kind"), fixed("@source"), fixed("@place"), SUMMARY];
+  // Columns to filter or group by: the kind's own, or every kind's (by key) when showing all.
+  const kindColumns = new Map<string, ColumnSpec>();
+  for (const k of kind ? [kind] : kinds) for (const c of k.columns) if (!kindColumns.has(c.key)) kindColumns.set(c.key, c);
+  const groupKeys: ColumnSpec[] = [fixed("@source"), fixed("@place"), fixed("@person"), { key: "@day", label: "Day", format: "text" }, fixed("@kind"), ...kindColumns.values()];
+  const sources = [...new Set(all.map((v) => v.source))].sort((a, b) => labelOf(session, a).localeCompare(labelOf(session, b)));
+  const places = [...new Set(all.flatMap((v) => v.locations))].sort((a, b) => labelOf(session, a).localeCompare(labelOf(session, b)));
+  const known = player.knownEntities.map((id) => session.entityCard(id)).filter((c) => c !== undefined);
 
-  const fromT = from.trim() ? session.parseTime(from) : undefined;
-  const toT = to.trim() ? session.parseTime(to) : undefined;
-  const timeError = [fromT, toT].find((x): x is { error: string } => typeof x === "object");
-
-  const cell = (v: EvidenceView, c: ColumnSpec): string => {
-    if (c.key === "@time") return v.eventTime === undefined ? "" : session.formatTime(v.eventTime);
-    if (c.key === "@source") return labelOf(session, v.source);
-    const x = v.data[c.key];
-    if (x === null || x === undefined) return "—";
-    if (c.format === "time" && typeof x === "number") return session.formatTime(x);
-    if (c.format === "enum" && typeof x === "string") return x.replace(/_/g, " ");
-    return typeof x === "object" ? JSON.stringify(x) : String(x);
+  const cell = (v: EvidenceView, c: ColumnSpec) => (c.key === "@summary" ? session.summary(v) : session.cellText(v, c));
+  const clickSort = (key: string) => {
+    if (key === "@summary") return;
+    set({ sort: filter.sort.key === key ? { key, dir: filter.sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
   };
-  const sortValue = (v: EvidenceView, c: ColumnSpec): string | number => {
-    if (c.key === "@time") return v.eventTime ?? -Infinity;
-    const x = c.key === "@source" ? undefined : v.data[c.key];
-    if (c.format === "time" || c.format === "number") return typeof x === "number" ? x : -Infinity;
-    return cell(v, c);
+  const pivotCell = (v: EvidenceView, c: ColumnSpec) => {
+    if (c.format === "plate") {
+      const plate = v.data[c.key];
+      if (typeof plate === "string") set({ fieldKey: c.key, fieldOp: "plate", fieldValue: plate, kind: "", only: null });
+    }
   };
-
-  const needle = text.trim().toLowerCase();
-  const rows = ofKind
-    .filter((v) => !source || v.source === source)
-    .filter((v) => typeof fromT !== "number" || (v.eventTime ?? -Infinity) >= fromT)
-    .filter((v) => typeof toT !== "number" || (v.eventTime ?? Infinity) <= toT)
-    .filter((v) => !needle || columns.some((c) => cell(v, c).toLowerCase().includes(needle)));
-  const sortCol = columns.find((c) => c.key === sort.key) ?? TIME;
-  rows.sort((a, b) => {
-    const x = sortValue(a, sortCol);
-    const y = sortValue(b, sortCol);
-    return (x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : 1) * sort.dir;
-  });
-
-  const clickSort = (key: string) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
+  const selectedItem = selected ? byId.get(selected) : undefined;
 
   return (
-    <section className="panel evidence">
-      <h2>Evidence</h2>
-      <div className="tabs" role="tablist">
-        {kinds.map(([k, n]) => {
-          const [c, s] = k.split("/") as [string, string];
-          return (
-            <button key={k} type="button" role="tab" aria-selected={k === kind} className={k === kind ? "tab active" : "tab"} onClick={() => setKind(k)}>
-              {session.evidenceColumns(c, s)?.label ?? k} ({n})
+    <div className={selectedItem ? "browser with-detail" : "browser"}>
+      <section className="panel evidence">
+        <h2>Evidence</h2>
+        <div className="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={!filter.kind} className={!filter.kind ? "tab active" : "tab"} onClick={() => set({ kind: "", fieldKey: "" })}>
+            All records ({all.length})
+          </button>
+          {kinds.map((k) => (
+            <button key={k.key} type="button" role="tab" aria-selected={k.key === filter.kind} className={k.key === filter.kind ? "tab active" : "tab"} onClick={() => set({ kind: k.key })}>
+              {k.label} ({k.count})
             </button>
-          );
-        })}
-      </div>
-      {only && (
-        <div className="only">
-          Showing only: {only.label}{" "}
-          <button type="button" className="link" onClick={onClearOnly}>
-            show all
+          ))}
+        </div>
+
+        <div className="filters">
+          <label>
+            Search <input className="search" value={filter.text} onChange={(e) => set({ text: e.target.value })} placeholder="search all records…" />
+          </label>
+          <label>
+            Involving{" "}
+            <select value={filter.involving} onChange={(e) => set({ involving: e.target.value })}>
+              <option value="">anyone or anything</option>
+              {known
+                .sort((a, b) => a.label.localeCompare(b.label))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Source{" "}
+            <select value={filter.source} onChange={(e) => set({ source: e.target.value })}>
+              <option value="">all</option>
+              {sources.map((s) => (
+                <option key={s} value={s}>
+                  {labelOf(session, s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Place{" "}
+            <select value={filter.place} onChange={(e) => set({ place: e.target.value })}>
+              <option value="">all</option>
+              {places.map((s) => (
+                <option key={s} value={s}>
+                  {labelOf(session, s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            From <input className="time" value={filter.from} onChange={(e) => set({ from: e.target.value })} placeholder="D-1 21:00" />
+          </label>
+          <label>
+            To <input className="time" value={filter.to} onChange={(e) => set({ to: e.target.value })} placeholder="D-1 22:00" />
+          </label>
+        </div>
+        <div className="filters">
+          <label>
+            Column{" "}
+            <select value={filter.fieldKey} onChange={(e) => set({ fieldKey: e.target.value, fieldOp: kindColumns.get(e.target.value)?.format === "plate" ? "plate" : "contains" })}>
+              <option value="">—</option>
+              {[...kindColumns.values()].map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {filter.fieldKey && (
+            <>
+              <select aria-label="Match" value={filter.fieldOp} onChange={(e) => set({ fieldOp: e.target.value as Filter["fieldOp"] })}>
+                <option value="contains">contains</option>
+                <option value="eq">is</option>
+                {kindColumns.get(filter.fieldKey)?.format === "plate" && <option value="plate">plate could be</option>}
+              </select>
+              <input aria-label="Value" value={filter.fieldValue} onChange={(e) => set({ fieldValue: e.target.value })} placeholder={filter.fieldOp === "plate" ? "AB?-12*" : ""} />
+            </>
+          )}
+          <label>
+            Group by{" "}
+            <select value={groupKey} onChange={(e) => setGroupKey(e.target.value)}>
+              <option value="">—</option>
+              {groupKeys.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter({ ...EMPTY_FILTER, kind: filter.kind });
+              setGroupKey("");
+            }}
+          >
+            Clear filters
           </button>
         </div>
+        <SavedFilters session={session} player={player} filter={filter} query={query} setFilter={(f) => {
+            setShown(PAGE);
+            setFilter(f);
+          }}
+        />
+
+        {filter.only && (
+          <div className="only">
+            Showing only: {filter.only.label}{" "}
+            <button type="button" className="link" onClick={() => set({ only: null })}>
+              show all
+            </button>
+          </div>
+        )}
+        {errors.map((e) => (
+          <div key={e} className="error">
+            {e}
+          </div>
+        ))}
+        <p className="muted" aria-live="polite">
+          {rows.length} of {all.length} records
+        </p>
+
+        {groupKey ? (
+          <GroupTable
+            session={session}
+            query={query}
+            groupKey={groupKey}
+            label={groupKeys.find((c) => c.key === groupKey)?.label ?? groupKey}
+            onPick={(label, ids) => {
+              setGroupKey("");
+              set({ only: { label, ids } });
+            }}
+          />
+        ) : (
+          <>
+            <table className="records">
+              <thead>
+                <tr>
+                  {columns.map((c) => (
+                    <th key={c.key} onClick={() => clickSort(c.key)} aria-sort={filter.sort.key === c.key ? (filter.sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                      {c.label}
+                      {filter.sort.key === c.key ? (filter.sort.dir === 1 ? " ▲" : " ▼") : ""}
+                    </th>
+                  ))}
+                  {filter.involving && <th>Involves</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, shown).map(({ v, matches }) => (
+                  <tr key={v.id} className={v.id === selected ? "selected" : undefined} onClick={() => setSelected(v.id === selected ? null : v.id)}>
+                    {columns.map((c) => (
+                      <td key={c.key} className={c.format === "plate" ? "plate" : c.key === "@summary" ? "summary" : undefined}>
+                        {c.format === "plate" && typeof v.data[c.key] === "string" ? (
+                          <button
+                            type="button"
+                            className="link"
+                            title="Records whose plate could be this"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              pivotCell(v, c);
+                            }}
+                          >
+                            {cell(v, c)}
+                          </button>
+                        ) : (
+                          cell(v, c)
+                        )}
+                      </td>
+                    ))}
+                    {filter.involving && <td className="muted">{matches.map((m) => (m.partial ? `${VIA[m.via]} (partly read)` : VIA[m.via])).join(", ")}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length > shown && (
+              <button type="button" className="more" onClick={() => setShown(shown + PAGE)}>
+                Show {Math.min(PAGE, rows.length - shown)} more
+              </button>
+            )}
+          </>
+        )}
+      </section>
+      {selectedItem && (
+        <RecordDetail
+          session={session}
+          player={player}
+          item={selectedItem}
+          onClose={() => setSelected(null)}
+          onSelect={setSelected}
+          onFilter={(f) => {
+            setShown(PAGE);
+            setFilter(f);
+          }}
+        />
       )}
-      <div className="filters">
-        <label>
-          Filter <input value={text} onChange={(e) => setText(e.target.value)} placeholder="plate, color…" />
-        </label>
-        <label>
-          Source{" "}
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="">all</option>
-            {sources.map((s) => (
-              <option key={s} value={s}>
-                {labelOf(session, s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          From <input className="time" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="D-1 21:00" />
-        </label>
-        <label>
-          To <input className="time" value={to} onChange={(e) => setTo(e.target.value)} placeholder="D-1 22:00" />
-        </label>
-        {timeError && <span className="error">{timeError.error}</span>}
-      </div>
-      <p className="muted">
-        {rows.length} of {ofKind.length} {spec?.label.toLowerCase() ?? "records"}
-      </p>
-      <table className="records">
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th key={c.key} onClick={() => clickSort(c.key)} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                {c.label}
-                {sort.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((v) => (
-            <tr key={v.id}>
-              {columns.map((c) => (
-                <td key={c.key} className={c.format === "plate" ? "plate" : undefined}>
-                  {cell(v, c)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    </div>
   );
 }

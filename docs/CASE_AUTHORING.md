@@ -28,7 +28,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 5): evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -471,7 +471,11 @@ A game is a deterministic simulation: the baked world, the player's commands, an
   "window": { "from": -480, "to": -360 }, "authorization": "consent", "citations": [] }
 { "type": "wait", "minutes": 240 }
 { "type": "wait", "until": "inbox" }
+{ "type": "save_query", "name": "The van", "query": { "involving": ["case-000:veh.van"] } }
+{ "type": "delete_query", "id": "q1" }
 ```
+
+`save_query` and `delete_query` (milestone 5) are **workspace** commands: they keep the player's saved evidence filters (§15) in player state, take no game time, are not logged as actions, and work after the case ends.
 
 **An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox.
 
@@ -490,7 +494,7 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 
 **Counters** start at their `initial` value and are clamped to `min`/`max`. Relocations take effect at once (the logged `entity_relocated` event can span the drive with its `duration`).
 
-**What the player knows.** At T0: the `knownAtStart` entities and the start location. Visiting a place reveals what is there. Action targets must be known entities. Hidden state (counters, fired rules, appended events, where things really are) never reaches the player: the UI gets only player state (`engine/public.ts`).
+**What the player knows.** At T0: the `knownAtStart` entities and the start location. Visiting a place reveals what is there. A record's places (the street a camera covers) and the entities a result reveals (a registration's owner) become known when the record arrives. Action targets must be known entities. Hidden state (counters, fired rules, appended events, where things really are) never reaches the player: the UI gets only player state (`engine/public.ts`).
 
 
 
@@ -522,6 +526,7 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `legal.justification` | `{ subpoena / warrant / ...: { minCitations } }` |
 | `travel.defaultMinutes` | travel time when no distance-table entry exists |
 | `reliability` | `{ sourceType: 0–1 }` |
+| `reliabilityBands` | how the UI words a record's reliability: `[{ "min": 0.95, "label": "high" }, …]`; a record gets the label of the highest band it reaches (milestone 5, **provisional** wording) |
 | `noise` | default noise budget (DESIGN §6.0). A case's `manifest.noise` values take precedence; `backgroundVolume` merges per subsystem |
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
 | `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face), `mergeWithinMinutes` (sightings this close are one record, §14.2) |
@@ -725,12 +730,14 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - All randomness goes through `engine/rng/rng.ts`. Use `rng.fork("label")` to give each generator, subsystem or action its own independent stream.
 - Bake paths (`engine/bake`, `engine/generators`, `engine/model/calendar.ts`, `engine/rng`) use only + − × ÷, comparisons and floor/round: no `Math.log/exp/pow/sqrt/sin…` and no `**` (ESLint-enforced). JS engines may round those differently, and the baked world must be identical in Node and in a webview. `tests/bake.test.ts` pins a golden hash.
 - New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate).
-- Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
+- Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
-- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo`, `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `actionLabel`, `formatTime` / `parseTime`. Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo`, `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15). Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
 - The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
 - Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
+- `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` the Session builds from known entities only. ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time` and the subsystem type declarations, so it can't read provenance, the event log or truth.
+- When a result lands, the engine checks that every entity a record names (source, people, places, `entity` columns) is known to the player once the result's reveals and places are added. A resolver that breaks this is an engine bug (`RuntimeError`), so an unknown entity's id never reaches the UI.
 - Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.
 
 ---
@@ -748,9 +755,11 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | event type | `events[].type`, series and appended-event templates | `meeting`, `trip`, `source_outage` (core); `vehicle_pass`, `vehicle_registration` (vehicles); `call` (phone); `tip_call` (tips) |
 | attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `build`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
-| source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader` (vehicles), `business_records`, `access_log`... |
+| source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `business_records`, `access_log`... |
 
 Built subsystems: `cctv`, `vehicles`, `field`, `interviews`, `media`. The others (`phone`, `location_data`, `police_records`, `public_records`, `business_records`, `access_logs`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+
+**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
 
 **Character attributes** for cameras: `heightCm` (a number) and `build` (`slight`, `medium`, `heavy`). A camera shows height as a band (short below 165 cm, average to 180, tall above).
 
@@ -772,7 +781,9 @@ A reader (`sourceType: "plate_reader"`, `covers` places) reads the full plate of
 
 ### 14.4 Registration (`vehicles`)
 
-Registration records derive from `vehicle_registration` events (actors `[vehicle, owner, ...listed drivers]`). The vehicles subsystem derives one at bake for each vehicle with a `registered_to` link (its `listed_driver` links become the listed drivers), dated `attrs.registeredSince` (or `registration.defaultSince`), tagged `background`. **Author the event yourself** when the registration matters to the story: an authored one replaces the derived one and can carry facts and tags. A lookup returns each vehicle's latest registration on record at the time of the lookup (`subtype: registration`: plate, make, color, body type, owner name, owner kind, listed drivers, since), identifies the vehicle, the owner and the listed drivers, and reveals them.
+**The registry.** Registration records come from the case's vehicle registry: a source with `"sourceType": "vehicle_registry"` (a `name` is what the player sees, e.g. "Motor vehicle registry"). A case, or its setting, with any `registered_to` vehicle needs **exactly one**; `case:check` reports a missing or second one. Bellwether's is `campaign:src.vehicle_registry`. A lookup reveals it.
+
+Registration records derive from `vehicle_registration` events (actors `[vehicle, owner, ...listed drivers]`). The vehicles subsystem derives one at bake for each vehicle with a `registered_to` link (its `listed_driver` links become the listed drivers), dated `attrs.registeredSince` (or `registration.defaultSince`), tagged `background`. **Author the event yourself** when the registration matters to the story: an authored one replaces the derived one and can carry facts and tags. A lookup returns each vehicle's latest registration on record at the time of the lookup (`subtype: registration`, source the registry: plate, make, color, body type, owner and listed drivers as entity columns, owner kind, since), identifies the vehicle, the owner and the listed drivers, and reveals them.
 
 **Fleet vehicles.** A company vehicle is `registered_to` the company; give it `listed_driver` links to the people named on the registration. "Vehicles by owner" on a person finds the vehicles they own **and** those listing them, so a name in another record can lead to a company truck. `driven_by` is different: it's a fact about the world (who usually drives), not part of any record. Over `registration.maxResults` matches, the lookup returns only a `too_many_matches` note (the time is still spent). Background vehicles have generated owners (§11.1), so a partial plate can lead to a stranger.
 
@@ -781,3 +792,41 @@ Registration records derive from `vehicle_registration` events (actors `[vehicle
 - `cases/case-000` (the borrowed van) is the engine test case.
 - `cases/case-002` (a hit-and-run at a rural crossing) is a second toy case built only from these mechanisms. It shows how they combine: a camera that reads a partial plate, a low-quality camera that reads none, a plate reader, a registration lookup on a partial plate, a witness who misremembers, and a driver who lies. `tests/fixtures/scripts/case-002-solve.json` solves it.
 
+---
+
+## 15. The evidence browser and cross-reference (milestone 5)
+
+The player browses every record they hold in one place (DESIGN §6.5): search, filter, sort, group, pivot, and look at what else was nearby. Case authors write nothing for it. Subsystem authors make their records work with it by declaring columns well.
+
+**What a query can do** (`engine/model/query.ts`, all filters ANDed):
+
+| Filter | Matches a record when |
+|---|---|
+| `text` | every word appears in the record as shown (labels, formatted times, values), never in ids |
+| `kinds` | its `category/subtype` is listed |
+| `sources` | its source is listed |
+| `places` | one of its places is listed, or inside a listed place (`part_of`, among places the player knows) |
+| `involving` | it involves the entity (the **pivot**, below) |
+| `window` | its event time is inside (records without one don't match) |
+| `fields` | a column, by key, across every kind that has it: `eq`, `contains`, or `plate` (the plate as read *could be* the pattern; an unread `?` fits anything) |
+| `ids` | it is one of these (an inbox delivery, a group) |
+
+Sorting is by any column; records without a value go last; ties keep a fixed order (time, then id).
+
+**The pivot** finds a record when the entity is its source, one of its people, one of its places (or a place inside it), named in one of its `entity` columns, or when the entity's identifier attribute fits one of its columns of that format (a known car's plate against a plate read). Each match says how (`source`, `person`, `place`, `named`, `plate`), and a match against a partly read plate says `partial`: the record fits, it doesn't establish identity. Matches never say whether a record matters.
+
+**Group by** counts records per shown value of a column (or source, place, person, day, kind), with the sources each value came from and its first and last times. Groups are sorted by value (times and days in time order). **Nearby** lists the player's other records within ±N minutes at the same place (counting nested places) or from the same source, in time order.
+
+**For subsystem authors.** Declare every column the player should see in `EvidenceSpec.columns`, with the right `format`:
+
+- `time`, `number`: sortable as numbers; `time` shows in day notation.
+- `enum`: slug values, shown with spaces.
+- `plate` (an identifier format): compared with known entities' identifier attributes of the same format; give the entity attribute `identifier: "plate"` (§14.1).
+- `entity`: the value is an entity id (or an array of ids) the record names, such as a registration's owner. The UI shows its label and the pivot finds it. Only name entities the result reveals or the player already knows (the engine checks).
+- `text`: everything else.
+
+Every record also has fixed columns: `@time`, `@kind`, `@source`, `@place`, `@person`, `@acquired`.
+
+**Saved filters** are stored in player state (`savedQueries`) by the `save_query` command (§7.6): ids `q1`, `q2`…, no game time.
+
+**Reliability** shows in words, from world rules `reliabilityBands` (§9).

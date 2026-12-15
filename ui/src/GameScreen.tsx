@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Session } from "../../engine/public";
 import { ActionPanel } from "./ActionPanel";
 import { EvidenceBrowser } from "./EvidenceBrowser";
+import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
 import { KnownEntities } from "./KnownEntities";
 import { formatDuration, labelOf, usePlayer } from "./useSession";
@@ -9,7 +10,7 @@ import { formatDuration, labelOf, usePlayer } from "./useSession";
 export function GameScreen({ session, onClose }: { session: Session; onClose: () => void }) {
   const player = usePlayer(session);
   const info = session.caseInfo();
-  const [only, setOnly] = useState<{ label: string; ids: readonly string[] } | null>(null);
+  const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
 
   return (
     <div className="game">
@@ -42,11 +43,11 @@ export function GameScreen({ session, onClose }: { session: Session; onClose: ()
       <div className="columns">
         <aside className="left">
           <ActionPanel session={session} player={player} />
-          <Inbox session={session} player={player} onShow={(label, ids) => setOnly({ label, ids })} />
-          <KnownEntities session={session} player={player} />
+          <Inbox session={session} player={player} onShow={(label, ids) => setFilter({ ...EMPTY_FILTER, only: { label, ids } })} />
+          <KnownEntities session={session} player={player} onRecords={(id) => setFilter(pivotOn(id))} />
         </aside>
         <section className="main">
-          <EvidenceBrowser session={session} player={player} only={only} onClearOnly={() => setOnly(null)} />
+          <EvidenceBrowser session={session} player={player} filter={filter} setFilter={setFilter} />
         </section>
       </div>
     </div>

@@ -8,8 +8,8 @@ const KIND_LABELS: Record<string, string> = {
   source: "Records sources",
 };
 
-/** What the player knows about, grouped by kind, with each entity's public attributes. */
-export function KnownEntities({ session, player }: { session: Session; player: PlayerState }) {
+/** What the player knows about, grouped by kind, with each entity's public attributes and a link to every record involving it. */
+export function KnownEntities({ session, player, onRecords }: { session: Session; player: PlayerState; onRecords: (id: string) => void }) {
   const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined);
   const kinds = [...new Set(cards.map((c) => c.kind))].sort();
   return (
@@ -26,7 +26,10 @@ export function KnownEntities({ session, player }: { session: Session; player: P
               .sort((a, b) => a.label.localeCompare(b.label))
               .map((c) => (
                 <li key={c.id}>
-                  {c.label}
+                  {c.label}{" "}
+                  <button type="button" className="link small" aria-label={`Records involving ${c.label}`} onClick={() => onRecords(c.id)}>
+                    records
+                  </button>
                   {Object.entries(c.attrs)
                     .filter(([name]) => name !== "name")
                     .map(([name, v]) => (

@@ -51,6 +51,12 @@ export function loadRaw(raw: RawCaseFiles, rules: WorldRules = loadWorldRules(),
   return r.case;
 }
 
+/** The load errors of raw case files (empty if it loads). */
+export function loadErrors(raw: RawCaseFiles, rules: WorldRules = loadWorldRules()): LoadError[] {
+  const r = buildCase(raw, rules, undefined, loadStandardActions());
+  return r.ok ? [] : r.errors;
+}
+
 /** Loads and bakes, throwing on any error. */
 export function bakeRaw(raw: RawCaseFiles = toyRaw(), opts: { seed?: string; rules?: WorldRules } = {}): BakedCase {
   const r = bakeCase(loadRaw(raw, opts.rules), opts.seed === undefined ? {} : { seed: opts.seed });

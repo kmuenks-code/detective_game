@@ -1,4 +1,4 @@
-/* Plain working styles for milestone 4. The desk look comes later. */
+/* Plain working styles (milestones 4 and 5). The desk look comes later. */
 :root {
   --ink: #1d1f22;
   --muted: #6b7078;
@@ -198,4 +198,104 @@ table.records td {
 }
 table.records tbody tr:hover {
   background: #f3f6f9;
+}
+
+/* Evidence browser (milestone 5) */
+.browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.browser.with-detail {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+.filters + .filters {
+  margin-top: 6px;
+}
+.filters input.search {
+  width: 16em;
+}
+.filters input.minutes {
+  width: 3em;
+}
+.filters.saved {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+table.records tbody tr {
+  cursor: pointer;
+}
+table.records tbody tr.selected {
+  background: #e3ecf5;
+}
+table.records td.summary {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--muted);
+}
+table.records td button.link {
+  font-family: inherit;
+}
+button.more {
+  margin-top: 8px;
+}
+button.link.small {
+  font-size: 12px;
+}
+.detail {
+  position: sticky;
+  top: 8px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.detail h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+.detail dl {
+  margin: 0;
+  font-size: 13px;
+}
+.detail dl > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 6px;
+  padding: 2px 0;
+}
+.detail dt {
+  color: var(--muted);
+}
+.detail dd {
+  margin: 0;
+}
+.pivots,
+.nearby {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+}
+.nearby li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+/* Narrow screens: the record detail stacks above the table instead of squeezing it. */
+@media (max-width: 1280px) {
+  .browser.with-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .browser.with-detail .detail {
+    order: -1;
+    position: static;
+    max-height: none;
+  }
 }

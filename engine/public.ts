@@ -26,6 +26,10 @@ export type { QueryField, ColumnSpec, FieldFormat } from "./subsystems/types";
 export type { RawCaseFiles, RawFile, RawSettingFiles } from "./load/case-package";
 export type { LoadError } from "./load/errors";
 export { openCase, Session } from "./session";
-export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, ActInput, SessionStep, OpenResult } from "./session";
+export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, EvidenceKind, ActInput, SessionStep, OpenResult } from "./session";
+// Evidence browser (milestone 5): queries over the player's records. They read only player-visible data.
+export type { EvidenceQuery, EvidenceQueryInput, SavedQuery, KindRef, FieldFilter, SortSpec } from "./model/query";
+export type { QueryResult, QueryRow, Match, MatchVia, Group, NearbyRow, NearbyScope } from "./query";
+export { FIXED_COLUMNS, EMPTY } from "./query";
 export type { GameTime, Duration } from "./model/time";
 export { formatGameTime, MINUTE, HOUR, DAY } from "./model/time";

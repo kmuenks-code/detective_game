@@ -122,6 +122,11 @@ export const WorldRules = z.strictObject({
   }),
   /** Typical reliability of each source type, 0–1. */
   reliability: z.record(Slug, z.number().min(0).max(1)).default({}),
+  /**
+   * How the UI words a record's reliability (DESIGN §5: shown in qualitative form): a record gets
+   * the label of the highest band whose `min` it reaches. Empty: no wording.
+   */
+  reliabilityBands: z.array(z.strictObject({ min: z.number().min(0).max(1), label: z.string().trim().min(1) })).default([]),
   noise: NoiseSettings.default({}),
   background: BackgroundRules.default({ trafficProfiles: {} }),
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),

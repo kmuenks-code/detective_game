@@ -1,0 +1,133 @@
+import { useState } from "react";
+import type { EvidenceView, NearbyScope, PlayerState, Session } from "../../engine/public";
+import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
+import { labelOf } from "./useSession";
+
+interface Props {
+  session: Session;
+  player: PlayerState;
+  item: EvidenceView;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+  onFilter: (f: Filter) => void;
+}
+
+const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${m} min`);
+
+/**
+ * One record in full: every field, where it came from, its reliability in words and how it was
+ * obtained. From here the player can pivot to everything involving what it names, and list what
+ * else they hold from around the same time and place.
+ */
+export function RecordDetail({ session, player, item, onClose, onSelect, onFilter }: Props) {
+  const [minutes, setMinutes] = useState("15");
+  const [scope, setScope] = useState<NearbyScope>("place");
+  const cols = session.columnsOf(item);
+  const kind = session.evidenceColumns(item.category, item.subtype)?.label ?? `${item.category}/${item.subtype}`;
+  const delivery = player.inbox.find((i) => i.evidence.includes(item.id));
+  const reliability = session.reliabilityLabel(item.reliability);
+
+  // Everything this record names that the player can pivot on.
+  const named = new Set<string>([item.source, ...item.locations, ...item.characters]);
+  for (const c of cols) {
+    if (c.format !== "entity" || c.key.startsWith("@")) continue;
+    const v = item.data[c.key];
+    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string") named.add(x);
+  }
+  const plates = cols.filter((c) => c.format === "plate" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, value: item.data[c.key] as string }));
+
+  const span = Number.parseInt(minutes, 10);
+  const near = Number.isFinite(span) && span >= 0 ? session.nearby(item.id, span, scope) : [];
+  const held = player.evidence;
+
+  return (
+    <aside className="panel detail" aria-label="Record">
+      <div className="detail-head">
+        <h2>{kind}</h2>
+        <button type="button" className="link" onClick={onClose}>
+          close
+        </button>
+      </div>
+      <dl>
+        {cols
+          .filter((c) => c.key !== "@kind")
+          .map((c) => (
+            <div key={c.key}>
+              <dt>{c.label}</dt>
+              <dd className={c.format === "plate" ? "plate" : undefined}>{session.cellText(item, c)}</dd>
+            </div>
+          ))}
+        <div>
+          <dt>Reliability</dt>
+          <dd>{reliability ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>Legal basis</dt>
+          <dd>{item.legalBasis ?? "none"}</dd>
+        </div>
+        {delivery && (
+          <div>
+            <dt>From</dt>
+            <dd>
+              {session.actionLabel(delivery.actionId)}
+              {delivery.target ? `: ${labelOf(session, delivery.target)}` : ""}, arrived {session.formatTime(delivery.at)}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <h3>Pivot</h3>
+      <ul className="pivots">
+        {[...named].map((id) => (
+          <li key={id}>
+            <button type="button" className="link" onClick={() => onFilter(pivotOn(id))}>
+              Everything involving {labelOf(session, id)}
+            </button>
+          </li>
+        ))}
+        {plates.map((p) => (
+          <li key={p.key}>
+            <button type="button" className="link" onClick={() => onFilter({ ...EMPTY_FILTER, fieldKey: p.key, fieldOp: "plate", fieldValue: p.value })}>
+              Every record whose plate could be {p.value}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <h3>Nearby</h3>
+      {item.eventTime === undefined ? (
+        <p className="muted">This record has no time.</p>
+      ) : (
+        <>
+          <div className="filters">
+            <label>
+              ± <input className="minutes" aria-label="Minutes" value={minutes} onChange={(e) => setMinutes(e.target.value)} /> min
+            </label>
+            <select aria-label="Nearby scope" value={scope} onChange={(e) => setScope(e.target.value as NearbyScope)}>
+              <option value="place">same place</option>
+              <option value="source">same source</option>
+            </select>
+          </div>
+          {near.length === 0 ? (
+            <p className="muted">No other records you hold.</p>
+          ) : (
+            <ul className="nearby">
+              {near.map((r) => {
+                const v = held[r.id as keyof typeof held]?.item;
+                if (!v) return null;
+                return (
+                  <li key={r.id}>
+                    <button type="button" className="link" onClick={() => onSelect(r.id)}>
+                      {signed(r.offset)}
+                    </button>{" "}
+                    <span className="muted">{session.evidenceColumns(v.category, v.subtype)?.label}</span> {labelOf(session, v.source)} · {session.summary(v)}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}

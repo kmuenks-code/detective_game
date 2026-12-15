@@ -4,7 +4,7 @@ import type { EvidenceView } from "../engine/model/evidence";
 import type { EvId } from "../engine/model/ids";
 import { step, type GameState } from "../engine/runtime/game";
 import { PlatePattern, platePattern, plateMatches } from "../engine/subsystems/common";
-import { bakeRaw, fileData, run, toyRaw, toyRuntime, V } from "./helpers";
+import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V } from "./helpers";
 
 /** Plate readers and registrations (vehicles subsystem), on the toy case. */
 
@@ -13,6 +13,7 @@ const MAIN = `${NS}:loc.main_street`;
 const READER = `${NS}:src.main_st_reader`;
 const VAN = `${NS}:veh.van`;
 const BAKERY = `${NS}:org.bakery`;
+const REGISTRY = `${NS}:src.vehicle_registry`;
 
 /** The toy case with a plate reader on Main Street. */
 function withReader(): RawCaseFiles {
@@ -97,8 +98,9 @@ describe("registration", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const [reg] = resultItems(r.state, r.result!.evidence);
-    expect(reg).toMatchObject({ subtype: "registration", source: VAN, characters: [], data: { plate: "TOY-001", owner: "The Bakery", ownerKind: "organization", bodyType: "van" } });
+    expect(reg).toMatchObject({ subtype: "registration", source: REGISTRY, characters: [], data: { plate: "TOY-001", owner: BAKERY, ownerKind: "organization", bodyType: "van", listedDrivers: [] } });
     expect(r.state.world.evidenceProvenance[reg!.id]!.identifies).toEqual([VAN, BAKERY]);
+    expect(r.state.player.knownEntities).toEqual(expect.arrayContaining([REGISTRY, VAN, BAKERY]));
     expect(r.state.player.clock).toBe(10); // actionTimes.registration_lookup, no processing wait
   });
 
@@ -130,10 +132,20 @@ describe("registration", () => {
     const s = run(rt2, [act("vehicles_by_owner", { target: EMPLOYEE })]);
     const regs = resultItems(s, Object.keys(s.player.evidence));
     expect(regs).toHaveLength(1);
-    expect(regs[0]).toMatchObject({ characters: [EMPLOYEE], data: { plate: "TOY-001", owner: "The Bakery", ownerKind: "organization", listedDrivers: "Toy Employee" } });
+    expect(regs[0]).toMatchObject({ characters: [EMPLOYEE], data: { plate: "TOY-001", owner: BAKERY, ownerKind: "organization", listedDrivers: [EMPLOYEE] } });
     // Without the link, the employee has no vehicles on record.
     const none = run(rt, [act("vehicles_by_owner", { target: EMPLOYEE })]);
     expect(none.player.inbox.length + Object.keys(none.player.evidence).length).toBe(0);
+  });
+
+  it("needs exactly one vehicle registry when vehicles are registered", () => {
+    const none = toyRaw();
+    const ents = fileData(none, "world/entities.json").entities;
+    ents.splice(ents.findIndex((e: { id: string }) => e.id === REGISTRY), 1);
+    expect(loadErrors(none)).toContainEqual(expect.objectContaining({ file: "world/entities.json", message: expect.stringMatching(/there is no vehicle registry/) }));
+    const two = toyRaw();
+    fileData(two, "world/entities.json").entities.push({ id: `${NS}:src.second_registry`, kind: "source", attrs: { sourceType: "vehicle_registry" } });
+    expect(loadErrors(two)).toContainEqual(expect.objectContaining({ message: expect.stringMatching(/already a vehicle registry/) }));
   });
 
   it("a registration dated after the lookup isn't on record yet", () => {

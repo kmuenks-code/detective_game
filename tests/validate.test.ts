@@ -220,7 +220,7 @@ describe("generated data", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[11].attrs.plate", /Plate "TOY-001" is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[12].attrs.plate", /Plate "TOY-001" is already used by case-000:veh\.van/);
   });
 });
 

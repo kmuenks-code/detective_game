@@ -7,6 +7,7 @@ import type { Character } from "../model/character";
 import type { Condition, EvidenceMatch } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
+import type { EvidenceView } from "../model/evidence";
 import type { WorldEvent } from "../model/event";
 import type { ActId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
 import type { AuthorizationKind } from "../model/legal";
@@ -22,6 +23,7 @@ import type { ActCommand } from "./commands";
 import type { Resolver, ResolverWorld } from "./resolvers";
 import { evidenceSpec, querySpec } from "../subsystems/registry";
 import { sourceRetention } from "../subsystems/common";
+import type { EvidenceSpec } from "../subsystems/types";
 
 /**
  * The world simulation (DESIGN §6.1). A Sim wraps a private copy of the game state and moves it
@@ -594,12 +596,21 @@ export class Sim {
     );
 
     const ids: EvId[] = [];
+    // A record's places are what it shows (the street a camera covers): the player learns they exist.
+    const placesShown = out.evidence.flatMap((d) => d.view.locations);
+    const knownAfter = new Set<string>([...p.knownEntities, ...out.reveals, ...placesShown]);
     out.evidence.forEach((d, i) => {
       const spec = evidenceSpec(d.view.category, d.view.subtype);
       if (!spec) throw new RuntimeError(`Resolver "${action.resolve}" made "${d.view.category}/${d.view.subtype}" evidence, which no subsystem registers`);
       const checked = spec.data.safeParse(d.view.data);
       if (!checked.success) {
         throw new RuntimeError(`Resolver "${action.resolve}" made invalid ${d.view.category}/${d.view.subtype} data: ${checked.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`);
+      }
+      // Every entity a record names must be one the player knows once the result lands, so no
+      // unknown entity's id reaches the UI.
+      const unknown = namedEntities(d.view, spec).filter((x) => !knownAfter.has(x));
+      if (unknown.length) {
+        throw new RuntimeError(`Resolver "${action.resolve}" made ${d.view.category}/${d.view.subtype} evidence naming entities the player doesn't know: ${unknown.join(", ")}`);
       }
       const id = `${this.s.caseId}:ev.r${seq}_${i + 1}` as EvId;
       p.evidence[id] = {
@@ -617,7 +628,7 @@ export class Sim {
       };
       ids.push(id);
     });
-    for (const id of out.reveals) if (!p.knownEntities.includes(id)) p.knownEntities.push(id);
+    for (const id of [...out.reveals, ...placesShown]) if (!p.knownEntities.includes(id)) p.knownEntities.push(id as EntityId);
     p.knownEntities.sort(cmpStr);
     for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
     return { evidence: ids, notes: jsonClone(out.notes ?? []) };
@@ -632,4 +643,16 @@ export class Sim {
       retentionOf: (e) => this.retentionOf(e),
     };
   }
+}
+
+/** Entity ids a record shows: its source, people, places and `entity` columns. */
+function namedEntities(view: Omit<EvidenceView, "id" | "acquiredAt">, spec: EvidenceSpec): string[] {
+  const out = [view.source, ...view.characters, ...view.locations];
+  for (const c of spec.columns) {
+    if (c.format !== "entity") continue;
+    const v = view.data[c.key];
+    if (typeof v === "string") out.push(v);
+    else if (Array.isArray(v)) for (const x of v) if (typeof x === "string") out.push(x);
+  }
+  return out;
 }

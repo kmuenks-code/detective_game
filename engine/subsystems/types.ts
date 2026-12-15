@@ -8,7 +8,7 @@ import type { DataPath } from "../load/errors";
 import type { ActionLogEntry } from "../model/state";
 import type { WorldRules } from "../model/world-rules";
 import type { Resolver } from "../runtime/resolvers";
-import type { Vocabulary } from "./vocab-types";
+import type { IdentifierFormat, Vocabulary } from "./vocab-types";
 
 /**
  * The subsystem contract (DESIGN §6.2, §11.1). Every evidence category is a plugin of this shape,
@@ -19,8 +19,17 @@ import type { Vocabulary } from "./vocab-types";
  */
 
 /** How a viewer shows a value. The UI formats by kind; it never needs to know the subsystem. */
-export type FieldFormat = "time" | "text" | "plate" | "number" | "enum";
+export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | IdentifierFormat;
 
+/**
+ * Formats:
+ *   time    game time (minutes); shown in the case's day notation
+ *   text, number, enum  plain values (enum slugs show with spaces)
+ *   plate   a license plate as read: full, or partial with `?` for unreadable characters. Matched
+ *           against known entities whose identifier attribute has the same format (see AttrDef.identifier)
+ *   entity  an entity id, or an array of them, that the record names. Only entities the player
+ *           knows by then (the engine checks); the UI shows their labels
+ */
 export interface ColumnSpec {
   /** Key in `EvidenceView.data`. */
   key: string;
@@ -87,6 +96,11 @@ export interface SubsystemDef {
   evidence: Readonly<Record<string, EvidenceSpec>>;
   /** Load-time checks on one entity of a kind this subsystem reads (after overrides). */
   checkEntity?(e: Entity | Character, rules: WorldRules, err: (path: DataPath, message: string) => void): void;
+  /**
+   * Load-time checks across all of a case's entities (setting included), e.g. "exactly one registry".
+   * `err` names the entity the problem is reported at.
+   */
+  checkCase?(entities: readonly (Entity | Character)[], rules: WorldRules, err: (entityId: string, path: DataPath, message: string) => void): void;
   /** Run-time check: was this item really visible to its source? Returns problems. */
   checkProvenance?(input: ProvenanceInput): string[];
   /**

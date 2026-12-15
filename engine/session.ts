@@ -9,6 +9,11 @@ import type { PlayerState, QueryValues, TimeWindow } from "./model/state";
 import { formatGameTime, type GameTime } from "./model/time";
 import type { AuthorizationKind } from "./model/legal";
 import { act, availableActions, makeRuntime, startGame, step, type ActionOffer, type ActionResult, type GameState, type Runtime } from "./runtime/game";
+import type { EvidenceView } from "./model/evidence";
+import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
+import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
+import type { KnownEntity } from "./query/context";
+import { PART_OF } from "./subsystems/core.vocab";
 import { attrsFor } from "./subsystems/vocabulary";
 import { evidenceSpec, subsystemDef } from "./subsystems/registry";
 import type { ColumnSpec } from "./subsystems/types";
@@ -53,6 +58,9 @@ export interface EvidenceColumns {
   columns: readonly ColumnSpec[];
 }
 
+/** One kind of record the case's subsystems can produce. */
+export interface EvidenceKind extends KindRef, EvidenceColumns {}
+
 export interface ActInput {
   action: string;
   target?: string;
@@ -85,6 +93,7 @@ export class Session {
   #snapshot: PlayerState;
   readonly #anchor: TimeAnchor | undefined;
   readonly #listeners = new Set<() => void>();
+  #ctx: QueryContext | undefined;
 
   /** Use `openCase`. */
   constructor(rt: Runtime, state: GameState) {
@@ -154,6 +163,69 @@ export class Session {
     return spec ? { label: spec.label, columns: spec.columns } : undefined;
   }
 
+  /** Every kind of record the case's subsystems produce, in subsystem order. */
+  evidenceKinds(): EvidenceKind[] {
+    return this.#rt.baked.manifest.subsystems.flatMap((id) =>
+      Object.entries(subsystemDef(id)?.evidence ?? {}).map(([subtype, spec]) => ({ category: id, subtype, label: spec.label, columns: spec.columns }) as EvidenceKind),
+    );
+  }
+
+  /**
+   * Runs an evidence query over the records the player holds (DESIGN §6.5). Reads only what the
+   * player can see. Ids the player doesn't know match nothing and are listed in `unknown`.
+   */
+  query(q: EvidenceQueryInput = {}): QueryResult {
+    return runQuery(this.#records(), EvidenceQuery.parse(q), this.#context());
+  }
+
+  /** Everything involving one known entity: the pivot. */
+  involving(id: string, q: EvidenceQueryInput = {}): QueryResult {
+    return this.query({ ...q, involving: [id] });
+  }
+
+  /** The records a query finds, grouped by one column (`@source`, `@place`, `@person`, `@day`, `@kind` or a column key). */
+  groupBy(q: EvidenceQueryInput, key: string): Group[] {
+    const held = this.#state.player.evidence;
+    const items = this.query(q).rows.map((r) => held[r.id as keyof typeof held]!.item);
+    return group(items, key, this.#context());
+  }
+
+  /** The player's other records within `minutes` of one record, at the same place or from the same source. */
+  nearby(evidenceId: string, minutes: number, scope: NearbyScope): NearbyRow[] {
+    const item = this.#state.player.evidence[evidenceId as keyof PlayerState["evidence"]]?.item;
+    return item ? near(item, this.#records(), minutes, scope, this.#context()) : [];
+  }
+
+  /** The record's columns: the fixed ones (`@time`, `@kind`, `@source`, …) then its kind's own. */
+  columnsOf(v: EvidenceView): readonly ColumnSpec[] {
+    return columnsOf(v, this.#context());
+  }
+
+  /** One value of a record as the player sees it (the same text search and grouping use). */
+  cellText(v: EvidenceView, c: ColumnSpec): string {
+    return renderCell(v, c, this.#context());
+  }
+
+  /** The record's own columns as `Label: value` pairs. */
+  summary(v: EvidenceView): string {
+    return renderSummary(v, this.#context());
+  }
+
+  /** A record's reliability in words (world rules `reliabilityBands`), or undefined if the rules give none. */
+  reliabilityLabel(r: number): string | undefined {
+    const bands = [...this.#rt.baked.worldRules.reliabilityBands].sort((a, b) => b.min - a.min);
+    return bands.find((b) => r >= b.min)?.label;
+  }
+
+  /** Saves an evidence filter. No game time passes. */
+  saveQuery(name: string, query: EvidenceQueryInput): SessionStep {
+    return this.#workspace({ type: "save_query", name, query: query as EvidenceQuery });
+  }
+
+  deleteQuery(id: string): SessionStep {
+    return this.#workspace({ type: "delete_query", id });
+  }
+
   /** `D-1 23:30` when the case has a calendar anchor, else `T-0d 23:30`. */
   formatTime(t: GameTime): string {
     return this.#anchor ? formatDayTime(t, this.#anchor) : formatGameTime(t);
@@ -164,8 +236,57 @@ export class Session {
     return parseGameTime(s.trim(), this.#anchor);
   }
 
+  #workspace(cmd: Parameters<typeof step>[2]): SessionStep {
+    const r = step(this.#rt, this.#state, cmd);
+    if (!r.ok) return { ok: false, errors: r.errors };
+    this.#commit(r.state);
+    return { ok: true };
+  }
+
+  #records(): EvidenceView[] {
+    return Object.values(this.#state.player.evidence).map((e) => e.item);
+  }
+
+  /** What queries may know: built from the entities the player knows, and nothing else. */
+  #context(): QueryContext {
+    if (this.#ctx) return this.#ctx;
+    const known = new Set<string>(this.#state.player.knownEntities);
+    const entities = new Map<string, KnownEntity>();
+    const children = new Map<string, string[]>();
+    for (const id of known) {
+      const e = this.#rt.baked.entities.get(id);
+      if (!e) continue;
+      entities.set(id, { id, kind: e.kind, label: entityLabel(e), identifiers: identifiersOf(e) });
+      if (e.kind !== "location") continue;
+      for (const l of e.links) {
+        if (l.rel === PART_OF && known.has(l.to)) children.set(l.to, [...(children.get(l.to) ?? []), id]);
+      }
+    }
+    const parts = (id: string): Set<string> => {
+      const out = new Set<string>([id]);
+      const walk = (p: string) => {
+        for (const c of children.get(p) ?? []) {
+          if (out.has(c)) continue;
+          out.add(c);
+          walk(c);
+        }
+      };
+      walk(id);
+      return out;
+    };
+    this.#ctx = {
+      spec: (category, subtype) => this.evidenceColumns(category, subtype),
+      entity: (id) => entities.get(id),
+      placeWithParts: parts,
+      formatTime: (t) => this.formatTime(t),
+      dayOf: (t) => this.formatTime(t).split(" ")[0]!,
+    };
+    return this.#ctx;
+  }
+
   #commit(state: GameState): void {
     this.#state = state;
+    this.#ctx = undefined;
     this.#snapshot = Object.freeze(jsonClone(state.player));
     for (const l of this.#listeners) l();
   }
@@ -177,6 +298,17 @@ function publicAttrs(e: Entity | Character): Record<string, string | number | bo
   const out: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(e.attrs)) {
     if (allowed.has(k) && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) out[k] = v;
+  }
+  return out;
+}
+
+/** An entity's public identifier attributes (a vehicle's plate), for cross-referencing records. */
+function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
+  const st = e.attrs["sourceType"];
+  const out: { format: NonNullable<KnownEntity["identifiers"][number]["format"]>; value: string }[] = [];
+  for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
+    const v = e.attrs[a.def.name];
+    if (a.def.identifier && a.def.public && typeof v === "string") out.push({ format: a.def.identifier, value: v });
   }
   return out;
 }

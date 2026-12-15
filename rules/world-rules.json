@@ -31,6 +31,12 @@
     "registration": 0.99,
     "witness": 0.7
   },
+  "reliabilityBands": [
+    { "min": 0.95, "label": "high" },
+    { "min": 0.8, "label": "good" },
+    { "min": 0.6, "label": "fair" },
+    { "min": 0, "label": "low" }
+  ],
   "cctv": {
     "defaultQuality": 0.7,
     "plateFullMin": 0.8,

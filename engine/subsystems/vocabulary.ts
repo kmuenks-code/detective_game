@@ -46,6 +46,10 @@ export const SOURCE_TYPE_REGISTRY = merge<{ doc: string }>((v) => v.sourceTypes,
 
 export const ATTR_REGISTRY: readonly Owned<AttrDef>[] = VOCABULARIES.flatMap((v) => (v.attrs ?? []).map((def) => ({ def, owner: v.owner })));
 
+for (const a of ATTR_REGISTRY) {
+  if (a.def.identifier && !a.def.public) throw new Error(`Attribute "${a.def.name}" (${a.owner}) is an identifier, so it must be public`);
+}
+
 /** Every subsystem id a manifest may list: built ones and ones with only a vocabulary so far. */
 export const KNOWN_SUBSYSTEMS: ReadonlySet<string> = new Set(VOCABULARIES.map((v) => v.owner).filter((o) => o !== "core"));
 

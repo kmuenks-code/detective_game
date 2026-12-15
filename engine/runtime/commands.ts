@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ActId, EntityId, EvId } from "../model/ids";
 import { AuthorizationKind } from "../model/legal";
+import { EvidenceQuery } from "../model/query";
 import { TimeWindow } from "../model/state";
 
 /**
@@ -29,7 +30,14 @@ export const WaitCommand = z.union([
 ]);
 export type WaitCommand = z.infer<typeof WaitCommand>;
 
-export const Command = z.union([ActCommand, WaitCommand]);
+/** Saves an evidence-browser filter (workspace: no game time, not in the action log). */
+export const SaveQueryCommand = z.strictObject({ type: z.literal("save_query"), name: z.string().trim().min(1), query: EvidenceQuery });
+export type SaveQueryCommand = z.infer<typeof SaveQueryCommand>;
+
+export const DeleteQueryCommand = z.strictObject({ type: z.literal("delete_query"), id: z.string() });
+export type DeleteQueryCommand = z.infer<typeof DeleteQueryCommand>;
+
+export const Command = z.union([ActCommand, WaitCommand, SaveQueryCommand, DeleteQueryCommand]);
 export type Command = z.infer<typeof Command>;
 
 /** A replayable script (`case:run --script`). */

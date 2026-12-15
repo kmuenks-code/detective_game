@@ -36,6 +36,7 @@
       "attrs": { "number": "555-0100" },
       "links": [{ "rel": "used_by", "to": "case-000:char.employee" }]
     },
-    { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" } }
+    { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" } },
+    { "id": "case-000:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" } }
   ]
 }

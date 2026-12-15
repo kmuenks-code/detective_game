@@ -3,6 +3,7 @@ import { ActId, CaseNamespace, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, 
 import { EvidenceHidden, EvidenceView } from "./evidence";
 import { WorldEvent } from "./event";
 import { AuthorizationKind } from "./legal";
+import { SavedQuery } from "./query";
 import { GameTime } from "./time";
 
 /**
@@ -157,6 +158,8 @@ export const PlayerState = z.strictObject({
   ended: CaseEnd.optional(),
   /** Full history of actions, used by conditions and assessment. */
   log: z.array(ActionLogEntry),
+  /** Evidence-browser filters the player saved (milestone 5). Workspace only: no game time, not in the log. */
+  savedQueries: z.array(SavedQuery).default([]),
   // timeline (milestone 6), board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;
