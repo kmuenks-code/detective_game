@@ -34,15 +34,6 @@ export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
     },
   },
   {
-    owner: "police_records",
-    eventTypes: {
-      parking_ticket: colocated("A parking ticket is written for a vehicle."),
-      police_field_contact: remote("A police field contact (who was stopped, who else was present)."),
-      report_filed: colocated("A police report is filed."),
-      missing_person_report: remote("A missing-person report is made."),
-    },
-  },
-  {
     owner: "public_records",
     attrs: [
       { name: "county", kinds: ["location", "property"], schema: text, public: true, doc: "County, for deeds and permits." },

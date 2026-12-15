@@ -46,12 +46,12 @@ describe("case-000 loads", () => {
   it("indexes everything", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
-    expect(c.entities.size).toBe(15); // 12 entities + 3 characters
+    expect(c.entities.size).toBe(17); // 14 entities + 3 characters
     expect(c.facts.size).toBe(6);
     expect(c.events).toHaveLength(8);
     expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(8); // the standard actions of its five subsystems
+    expect(c.actions.size).toBe(10); // the standard actions of its seven subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -111,14 +111,14 @@ describe("integrity errors name the file and path", () => {
       const ents = fileData(raw, ENTITIES).entities;
       ents.push({ ...ents[0] });
     });
-    expectError(errors, ENTITIES, "entities[12].id", /Duplicate id "case-000:loc.bakery"/);
+    expectError(errors, ENTITIES, "entities[14].id", /Duplicate id "case-000:loc.bakery"/);
   });
 
   it("ids defined with another namespace", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-001:loc.elsewhere", kind: "location" });
     });
-    expectError(errors, ENTITIES, "entities[12].id", /must use its namespace/);
+    expectError(errors, ENTITIES, "entities[14].id", /must use its namespace/);
   });
 
   it("references into another case", () => {
@@ -353,6 +353,8 @@ describe("parseStandardActions", () => {
       "campaign:act.search_plate_reads",
       "campaign:act.registration_lookup",
       "campaign:act.vehicles_by_owner",
+      "campaign:act.license_lookup",
+      "campaign:act.police_check",
       "campaign:act.media_appeal",
     ]);
   });

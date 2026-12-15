@@ -384,6 +384,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
 
   if (manifest.startLocation) ref(manifest.startLocation, MANIFEST, ["startLocation"], "loc");
   manifest.knownAtStart.forEach((id, i) => ref(id, MANIFEST, ["knownAtStart", i]));
+  manifest.recordsAtStart.forEach((id, i) => ref(id, MANIFEST, ["recordsAtStart", i], "evt"));
 
   const flagNs = (id: string, file: string, path: DataPath) => {
     if (parseId(id)?.namespace !== "campaign") err(file, path, `Campaign flags must use the "campaign" namespace`);

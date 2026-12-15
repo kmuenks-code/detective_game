@@ -20,8 +20,8 @@ import { canonicalJson } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { analyze, type CaseAnalysis } from "./analysis";
 import type { ActCommand } from "./commands";
-import type { Resolver, ResolverWorld } from "./resolvers";
-import { evidenceSpec, querySpec } from "../subsystems/registry";
+import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
+import { SUBSYSTEMS, evidenceSpec, querySpec } from "../subsystems/registry";
 import { sourceRetention } from "../subsystems/common";
 import type { EvidenceSpec } from "../subsystems/types";
 
@@ -594,25 +594,56 @@ export class Sim {
       },
       this.resolverWorld(),
     );
+    const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, basis, seq);
+    return { evidence, notes: jsonClone(out.notes ?? []) };
+  }
 
+  /** Hands the player the records of events that happened before the case opened (manifest `recordsAtStart`). */
+  holdRecords(eventIds: readonly EvtId[]): void {
+    const world = this.resolverWorld();
+    const drafts: EvidenceDraft[] = [];
+    const reveals: EntityId[] = [];
+    for (const id of eventIds) {
+      const e = this.a.bakedEvents.get(id);
+      const def = Object.values(SUBSYSTEMS).find((s) => e && s.recordTypes?.includes(e.type));
+      const r = e && def?.recordOf?.(e, world);
+      if (!r) throw new RuntimeError(`No subsystem makes a record of ${id}`);
+      drafts.push(r.draft);
+      reveals.push(...r.reveals);
+    }
+    this.store({ evidence: drafts, reveals }, "recordsAtStart", (i) => `start_${i}`, undefined, undefined);
+  }
+
+  /**
+   * Puts records in the player's hands: checks each against its spec, gives it an id, files its
+   * hidden provenance apart, and adds what it reveals to what the player knows.
+   */
+  private store(
+    out: ResolverOutput,
+    from: string,
+    slug: (i: number) => string,
+    basis: AuthorizationKind | undefined,
+    seq: number | undefined,
+  ): EvId[] {
+    const p = this.s.player;
     const ids: EvId[] = [];
     // A record's places are what it shows (the street a camera covers): the player learns they exist.
     const placesShown = out.evidence.flatMap((d) => d.view.locations);
     const knownAfter = new Set<string>([...p.knownEntities, ...out.reveals, ...placesShown]);
     out.evidence.forEach((d, i) => {
       const spec = evidenceSpec(d.view.category, d.view.subtype);
-      if (!spec) throw new RuntimeError(`Resolver "${action.resolve}" made "${d.view.category}/${d.view.subtype}" evidence, which no subsystem registers`);
+      if (!spec) throw new RuntimeError(`${from} made "${d.view.category}/${d.view.subtype}" evidence, which no subsystem registers`);
       const checked = spec.data.safeParse(d.view.data);
       if (!checked.success) {
-        throw new RuntimeError(`Resolver "${action.resolve}" made invalid ${d.view.category}/${d.view.subtype} data: ${checked.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`);
+        throw new RuntimeError(`${from} made invalid ${d.view.category}/${d.view.subtype} data: ${checked.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`);
       }
       // Every entity a record names must be one the player knows once the result lands, so no
       // unknown entity's id reaches the UI.
       const unknown = namedEntities(d.view, spec).filter((x) => !knownAfter.has(x));
       if (unknown.length) {
-        throw new RuntimeError(`Resolver "${action.resolve}" made ${d.view.category}/${d.view.subtype} evidence naming entities the player doesn't know: ${unknown.join(", ")}`);
+        throw new RuntimeError(`${from} made ${d.view.category}/${d.view.subtype} evidence naming entities the player doesn't know: ${unknown.join(", ")}`);
       }
-      const id = `${this.s.caseId}:ev.r${seq}_${i + 1}` as EvId;
+      const id = `${this.s.caseId}:ev.${slug(i + 1)}` as EvId;
       p.evidence[id] = {
         item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: d.view.legalBasis ?? basis ?? "none" },
         stage: "raw",
@@ -624,14 +655,14 @@ export class Sim {
         derivedFrom: [...d.derivedFrom],
         relevance: d.relevance,
         identifies: [...(d.identifies ?? [])],
-        requestSeq: seq,
+        ...(seq === undefined ? {} : { requestSeq: seq }),
       };
       ids.push(id);
     });
     for (const id of [...out.reveals, ...placesShown]) if (!p.knownEntities.includes(id)) p.knownEntities.push(id as EntityId);
     p.knownEntities.sort(cmpStr);
     for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
-    return { evidence: ids, notes: jsonClone(out.notes ?? []) };
+    return ids;
   }
 
   private resolverWorld(): ResolverWorld {

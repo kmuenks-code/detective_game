@@ -38,6 +38,7 @@ const t = caseTimeFormatter(baked.manifest);
 
 function describe(c: Command): string {
   if (c.type === "wait") return "minutes" in c ? `wait ${c.minutes} min` : "wait for the inbox";
+  if (c.type === "set_note") return `note on ${c.entity}`;
   if (c.type === "save_query") return `save filter "${c.name}"`;
   if (c.type === "delete_query") return `delete filter ${c.id}`;
   if (c.type === "timeline_add") return `timeline: add ${c.entry.lane} entry at ${t(c.entry.from)} "${c.entry.text}"`;

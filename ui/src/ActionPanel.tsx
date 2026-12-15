@@ -243,6 +243,6 @@ export function noteText(session: Session, n: ResultNote): string {
     case "too_many_matches":
       return `${n.count} records match: too many to list (limit ${n.limit}). Narrow the search.`;
     case "no_records":
-      return "No records in that window.";
+      return "No records found.";
   }
 }

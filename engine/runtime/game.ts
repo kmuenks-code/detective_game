@@ -92,6 +92,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     log: [],
     savedQueries: [],
     timeline: [],
+    entityNotes: {},
   };
   const state: GameState = {
     caseId: b.manifest.id,
@@ -112,6 +113,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     player,
   };
   const s = new Sim(b, state, rt.resolvers);
+  s.holdRecords(b.manifest.recordsAtStart);
   s.processInstant();
   return s.s;
 }
@@ -151,6 +153,12 @@ function workspace(rt: Runtime, state: GameState, cmd: WorkspaceCommand): StepRe
   const next = jsonClone(state);
   const player = next.player;
   switch (cmd.type) {
+    case "set_note": {
+      if (!player.knownEntities.includes(cmd.entity)) return { ok: false, state, errors: [`You don't know of "${cmd.entity}"`] };
+      if (cmd.text.trim()) player.entityNotes[cmd.entity] = cmd.text;
+      else delete player.entityNotes[cmd.entity];
+      return { ok: true, state: next };
+    }
     case "save_query": {
       const saved = player.savedQueries;
       const n = Math.max(0, ...saved.map((q) => Number(q.id.slice(1)))) + 1;

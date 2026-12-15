@@ -30,6 +30,6 @@
     { "id": "case-001:evt.erin_calls_daniel_2", "t": "D0 19:15", "tEnd": "D0 19:16", "type": "call", "actors": ["case-001:char.erin", "case-001:phone.erin", "case-001:phone.daniel"], "payload": { "answered": false }, "tags": ["core"] },
     { "id": "case-001:evt.erin_texts_daniel_2", "t": "D0 21:40", "type": "text", "actors": ["case-001:char.erin", "case-001:phone.erin", "case-001:phone.daniel"], "tags": ["core"] },
 
-    { "id": "case-001:evt.report_filed", "t": "D1 08:00", "type": "missing_person_report", "actors": ["case-001:char.erin"], "tags": ["core"], "facts": ["case-001:fact.daniel_missed_dinner"] }
+    { "id": "case-001:evt.report_filed", "t": "D1 08:00", "type": "missing_person_report", "actors": ["case-001:char.erin"], "payload": { "subject": "case-001:char.daniel" }, "tags": ["core"], "facts": ["case-001:fact.daniel_missed_dinner"] }
   ]
 }

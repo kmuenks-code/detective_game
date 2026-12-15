@@ -6,6 +6,7 @@ import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
 import { CaseManifest } from "../model/manifest";
+import { buildFor } from "../model/person";
 import type { PlatesConfig } from "../model/plates";
 import { SettingManifest } from "../model/setting";
 import { SeriesDef } from "../model/series";
@@ -19,6 +20,7 @@ import { checkIntegrity } from "./integrity";
 import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
+import { PERSON_ATTR } from "../subsystems/core.vocab";
 import { SUBSYSTEMS, SUBSYSTEM_RESOLVERS, querySpec } from "../subsystems/registry";
 import { VEHICLE_ATTR } from "../subsystems/vehicles.vocab";
 import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
@@ -360,6 +362,7 @@ export function buildCase(
  *  - world-rules keys that actions and sources name exist
  *  - an action's resolver and query belong to the action's subsystem
  *  - each listed subsystem's own entity and case-wide checks pass
+ *  - records held at the start can be made, and authored descriptions agree with themselves
  *  - a retention override for a key other than a source type is named by some source (`attrs.retention`)
  */
 function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
@@ -399,6 +402,22 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
         errors.push({ file: l?.file ?? "manifest.json", path: formatPath([...(l?.path ?? []), ...p]), message });
       },
     );
+  }
+  // Records held at the start: the event happened by T0, and a listed subsystem keeps a record of it.
+  parsed.manifest.recordsAtStart.forEach((id, i) => {
+    const e = parsed.collections.events.find((l) => l.value.id === id)?.value;
+    const at = (message: string) => errors.push({ file: "manifest.json", path: formatPath(["recordsAtStart", i]), message });
+    if (!e) at(`"${id}" must be an event in truth/ (not one a series or an effect makes)`);
+    else if (e.t > 0) at(`"${id}" happens after T0, so the player can't hold its record when the case opens`);
+    else if (!listed.some((s) => s.recordTypes?.includes(e.type))) at(`No subsystem listed in manifest.json keeps a record of "${e.type}" events`);
+  });
+  // A description's parts must agree: cameras show the build, and licenses show all three.
+  for (const { value: ch, file, path } of parsed.collections.characters) {
+    const [height, weight, build] = [PERSON_ATTR.height, PERSON_ATTR.weight, PERSON_ATTR.build].map((k) => ch.attrs[k]);
+    if (typeof weight !== "number") continue;
+    const at = (message: string) => errors.push({ file, path: formatPath([...path, "attrs", PERSON_ATTR.weight]), message });
+    if (typeof height !== "number") at("A weight needs a height (attrs.heightCm) to go with it");
+    else if (build !== undefined && build !== buildFor(height, weight)) at(`${weight} kg at ${height} cm is a ${buildFor(height, weight)} build, not ${String(build)}`);
   }
   const namedRetention = new Set(parsed.collections.entities.map((l) => l.value.attrs["retention"]).filter((k): k is string => typeof k === "string"));
   for (const { value: o, file, path } of parsed.collections.overrides) {

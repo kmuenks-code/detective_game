@@ -28,7 +28,7 @@ describe("UI smoke test", () => {
 
     // Actions sit on desks, in a fixed order; a case shows only the desks its subsystems use.
     const desks = within(screen.getByRole("tablist", { name: "Desks" })).getAllByRole("tab");
-    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Public"]);
+    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Public"]);
     expect(screen.getByRole("tab", { name: "Field" }).getAttribute("aria-selected")).toBe("true");
 
     action(/^Visit/);
@@ -127,6 +127,44 @@ describe("UI smoke test", () => {
     const earliest = firstTime();
     fireEvent.click(within(table()).getByText(/^Time/)); // already ascending: now descending
     expect(firstTime()).not.toBe(earliest);
+  });
+
+  it("keeps a page per person: blank until a record fills it, with sources, checks and notes", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    tab(/^People \(/);
+    const list = within(screen.getByRole("list", { name: "Known people" }));
+    const name = list.getAllByRole("button")[0]!.textContent!;
+    fireEvent.click(list.getByRole("button", { name }));
+    const page = () => within(screen.getByRole("article", { name }));
+    const value = (label: string) => page().getByText(label).nextSibling!.textContent;
+    for (const f of ["Age", "Height", "Weight", "Build", "Home address", "Criminal record"]) expect(value(f), f).toBe("");
+
+    tab("Vehicles / DMV");
+    action(/^Look up driver's license/);
+    select("Target", new RegExp(name));
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab("Records");
+    action(/^Check police records/);
+    select("Target", new RegExp(name));
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab(/^People \(/);
+    expect(value("Height")).toMatch(/^\d'\d+" \(\d+ cm\), (short|average|tall) Driver's license$/);
+    expect(value("Criminal record")).toMatch(/^Nothing on file \(checked D0 \d\d:\d\d\)$/);
+
+    const notes = () => page().getByLabelText(`Notes on ${name}`) as HTMLTextAreaElement;
+    fireEvent.change(notes(), { target: { value: "Ask about the van" } });
+    fireEvent.blur(notes());
+    fireEvent.click(page().getByRole("button", { name: /^Source of height/ }));
+    expect(screen.getByRole("tab", { name: "Evidence" }).getAttribute("aria-selected")).toBe("true");
+    const detail = within(screen.getByRole("complementary", { name: "Record" }));
+    fireEvent.click(detail.getByRole("button", { name: `Open ${name}'s page` }));
+    expect(notes().value).toBe("Ask about the van");
+
+    // People have their own tab: the Known tab lists everything else.
+    tab(/^Known/);
+    expect(screen.queryByRole("button", { name: `Records involving ${name}` })).toBeNull();
   });
 
   it("keeps a timeline from records, shows a conflict side by side, and resumes it from the autosave", async () => {

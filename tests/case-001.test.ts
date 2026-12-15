@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkCase, loadAndBake } from "../compiler/check-case";
 import { findCopresence } from "../compiler/validate/copresence";
 import { baselineRun, validateRun, withRunEvents } from "../compiler/validate/run";
+import { heightBand } from "../engine/model/person";
 import { makeRuntime } from "../engine/runtime/game";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
@@ -100,6 +101,35 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
     expect([...s.world.evidenceProvenance[people[0]!.id]!.derivedFrom].sort()).toEqual([ns("evt.cody_walks_to_car"), ns("evt.hooded_driver")]);
   });
 
+  it("licenses: the driver's height and build fit Cody and Gary alike, and neither Daniel nor Travis", () => {
+    const read = (who: string) => {
+      const s = run(rt, [act("license_lookup", { target: ns(who) })], {}, knowing(ns(who)));
+      const v = Object.values(s.player.evidence).map((e) => e.item).find((x) => x.subtype === "license")!;
+      return `${heightBand(v.data["heightCm"] as number)} ${v.data["build"]}`;
+    };
+    expect(["char.cody", "char.gary", "char.daniel", "char.travis"].map(read)).toEqual(["average heavy", "average heavy", "tall slight", "tall heavy"]);
+  });
+
+  it("Linden Court CCTV: the neighbor beside the tow driver doesn't look like the depot driver", () => {
+    const s = run(rt, [V("campaign:loc.linden_court"), footage("campaign:src.linden_cam", at(0, 13, 50), at(0, 14, 40)), { type: "wait", until: "inbox" }]);
+    const people = held(s).filter((v) => v.subtype === "person").map((v) => `${v.data["height"]} ${v.data["build"]}`);
+    expect(people.sort()).toEqual(["short slight", "tall heavy"]);
+  });
+
+  it("police records: three people have an offense; the field contact names Cody and Travis to each other", () => {
+    const records = (who: string) => {
+      const s = run(rt, [act("police_check", { target: ns(who) })], {}, knowing(ns(who)));
+      return { s, found: Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.category === "police_records" && v.subtype !== "missing_person") };
+    };
+    const withOffense = [...baked.characters.keys()].filter((c) => c.startsWith("case-001:") && baked.events.some((e) => e.type === "criminal_offense" && e.actors[0] === c));
+    expect(withOffense.filter((c) => !c.includes("char.gen.")).sort()).toEqual([ns("char.jonah"), ns("char.lyle"), ns("char.travis")]);
+    expect(records("char.travis").found.map((v) => v.subtype).sort()).toEqual(["field_contact", "offense"]);
+    const cody = records("char.cody");
+    expect(cody.found.map((v) => v.subtype)).toEqual(["field_contact"]);
+    expect(cody.s.player.knownEntities).toContain(ns("char.travis"));
+    expect(records("char.gary").found).toEqual([]);
+  });
+
   it("a visit to the store reveals its pharmacy and dock, and the cameras over them", () => {
     const s = run(rt, [V("campaign:loc.hollis_drug")]);
     for (const id of ["campaign:loc.hollis_drug_pharmacy", "campaign:loc.hollis_drug_dock", "campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_dock_cam"]) {
@@ -111,11 +141,11 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
     const s = run(rt, [V("campaign:loc.hollis_drug"), footage("campaign:src.hollis_pharmacy_cam", at(-9, 22), at(-6, 23)), { type: "wait", until: "inbox" }]);
     const people = held(s).filter((v) => v.subtype === "person");
     // Who is there after close, by description (faces are unclear at this quality): Daniel is
-    // tall and slight; Kendra has no recorded height or build.
+    // tall and slight; Kendra is average and medium.
     const evening = (d: number) => [...new Set(people.filter((v) => v.eventTime! >= at(d, 20) && v.eventTime! < at(d + 1, 0)).map((v) => `${v.data["height"]} ${v.data["build"]}`))].sort();
     expect(evening(-9)).toEqual(["tall slight"]);
-    expect(evening(-8)).toEqual(["tall slight", "unknown unknown"]);
-    expect(evening(-6)).toEqual(["tall slight", "unknown unknown"]);
+    expect(evening(-8)).toEqual(["average medium", "tall slight"]);
+    expect(evening(-6)).toEqual(["average medium", "tall slight"]);
     expect(people.every((v) => v.data["name"] === null)).toBe(true);
   });
 
@@ -131,7 +161,7 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
 
   it("registration: Travis's tow truck is found by him as a listed driver, registered to Pruitt Towing", () => {
     const s = run(rt, [act("vehicles_by_owner", { target: ns("char.travis") })], {}, knowing(ns("char.travis")));
-    const regs = Object.values(s.player.evidence).map((e) => e.item);
+    const regs = Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === "registration");
     expect(regs).toHaveLength(1);
     expect(regs[0]!.data).toMatchObject({ plate: "LVS-2958", bodyType: "tow_truck", ownerKind: "organization", listedDrivers: [ns("char.travis")] });
     expect(regs[0]!.source).toBe("campaign:src.vehicle_registry");

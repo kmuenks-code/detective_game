@@ -1,6 +1,6 @@
 {
   "entities": [
-    { "id": "case-001:loc.ruth_home", "kind": "location", "attrs": { "name": "Ruth Kessler's house", "address": "Orchard Rd" } },
+    { "id": "case-001:loc.ruth_home", "kind": "location", "attrs": { "name": "Ruth Kessler's house", "address": "214 Orchard Rd" } },
     { "id": "case-001:src.orchard_rd_doorbell", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Doorbell camera of the neighbor across Orchard Rd" }, "links": [{ "rel": "covers", "to": "case-001:loc.ruth_home" }] },
     { "id": "case-001:loc.erin_house", "kind": "location", "attrs": { "name": "Erin Mercer's house" } },
     { "id": "case-001:loc.daniel_apartment", "kind": "location", "attrs": { "name": "Daniel Mercer's apartment" }, "links": [{ "rel": "part_of", "to": "campaign:loc.linden_court" }] },

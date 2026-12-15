@@ -7,7 +7,10 @@ import type { EvidenceHidden, EvidenceView } from "../model/evidence";
 import type { DataPath } from "../load/errors";
 import type { ActionLogEntry } from "../model/state";
 import type { WorldRules } from "../model/world-rules";
-import type { Resolver } from "../runtime/resolvers";
+import type { EntityId } from "../model/ids";
+import type { PersonFieldId } from "../model/person";
+import type { Rng } from "../rng/rng";
+import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import type { DeskId } from "./desks";
 import type { IdentifierFormat, Vocabulary } from "./vocab-types";
 
@@ -20,7 +23,7 @@ import type { IdentifierFormat, Vocabulary } from "./vocab-types";
  */
 
 /** How a viewer shows a value. The UI formats by kind; it never needs to know the subsystem. */
-export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | IdentifierFormat;
+export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | "height" | "weight" | IdentifierFormat;
 
 /**
  * Formats:
@@ -30,6 +33,8 @@ export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | Ident
  *           against known entities whose identifier attribute has the same format (see AttrDef.identifier)
  *   entity  an entity id, or an array of them, that the record names. Only entities the player
  *           knows by then (the engine checks); the UI shows their labels
+ *   height  centimeters; shown in feet and inches too, with the word a camera would use
+ *   weight  kilograms; shown in pounds too
  */
 export interface ColumnSpec {
   /** Key in `EvidenceView.data`. */
@@ -43,6 +48,22 @@ export interface ColumnSpec {
   qualifier?: string;
 }
 
+/**
+ * What a record says about a person, for their page (engine/player/person.ts). `subject` is the
+ * `entity` column naming them (each person in it, if it holds a list). Each field lists the columns
+ * that make up its value, joined with `join` (default ", "); `@time` is the record's event time.
+ */
+export interface AboutPerson {
+  subject: string;
+  fields: Partial<Record<PersonFieldId, { columns: readonly string[]; join?: string; note?: string }>>;
+}
+
+/** One event's record, made outside a request (`SubsystemDef.recordOf`). */
+export interface RecordOfEvent {
+  draft: EvidenceDraft;
+  reveals: EntityId[];
+}
+
 export interface EvidenceSpec {
   /** What one item is, for the viewer ("vehicle seen on camera"). */
   label: string;
@@ -50,6 +71,8 @@ export interface EvidenceSpec {
   data: z.ZodType;
   /** Columns the evidence browser shows, in order. Source and event time are always shown. */
   columns: readonly ColumnSpec[];
+  /** The people a record describes, and which fields of their page it fills. */
+  about?: readonly AboutPerson[];
 }
 
 /** One input of a query (a plate pattern, a color), described for the UI. */
@@ -88,6 +111,8 @@ export interface BakeEventsContext {
   entities: ReadonlyMap<string, Entity | Character>;
   /** The log so far: authored, series and generated events. */
   events: readonly WorldEvent[];
+  /** Root bake stream. Fork it; never draw from it directly. */
+  rng: Rng;
 }
 
 export interface SubsystemDef {
@@ -116,6 +141,17 @@ export interface SubsystemDef {
    * link). Deterministic. `origin` names the entity each event came from, for error messages.
    */
   bakeEvents?(ctx: BakeEventsContext): { events: WorldEvent[]; origin: Map<string, string> };
+  /**
+   * The record of one event by itself, for records the player holds when the case opens
+   * (manifest `recordsAtStart`). `recordTypes` are the event types it can do.
+   */
+  recordOf?(event: WorldEvent, world: ResolverWorld): RecordOfEvent | undefined;
+  recordTypes?: readonly string[];
+  /**
+   * Resolver key → the fields of the target's page that action answers. When it found nothing, the
+   * page can say so ("nothing on file") instead of leaving them blank.
+   */
+  personChecks?: Readonly<Record<string, readonly PersonFieldId[]>>;
   /** Who may consent to release this subsystem's records (legal process, milestone 8). */
   consent?: undefined;
 }

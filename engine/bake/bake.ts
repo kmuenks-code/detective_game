@@ -12,6 +12,7 @@ import { effectiveNoise } from "../model/world-rules";
 import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { traceKnowledge } from "./knowledge";
+import { describePeople } from "./people";
 import { expandSeries } from "./series";
 import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
@@ -113,6 +114,12 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     Object.assign(stats, out.stats);
   }
 
+  // Descriptions nobody authored, for every character (see people.ts). Before subsystems derive
+  // events, so records and cameras read the same values.
+  const people = describePeople(entities, c.worldRules.background.people, rng);
+  const characters = new Map([...c.characters].map(([id, ch]) => [id, people.get(id) ?? ch] as const));
+  generated.entities = generated.entities.map((e) => people.get(e.id) ?? e);
+
   // Events subsystems derive from entity data (registrations from `registered_to` links), for the
   // subsystems this case uses, in a fixed order.
   const derived: WorldEvent[] = [];
@@ -120,7 +127,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   for (const id of SUBSYSTEM_ORDER) {
     const def = SUBSYSTEMS[id]!;
     if (!def.bakeEvents || !(c.manifest.subsystems as readonly string[]).includes(id)) continue;
-    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events] });
+    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events], rng });
     derived.push(...out.events);
     for (const e of out.events) derivedBy.set(e.id, id);
     for (const [evtId, entityId] of out.origin) {
@@ -130,11 +137,12 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   }
 
   const events = [...c.events, ...series.events, ...generated.events, ...derived].sort(byTimeThenId);
-  const { knownFrom } = traceKnowledge(events, c.characters);
+  const { knownFrom } = traceKnowledge(events, characters);
 
   const baked: BakedCase = {
     ...c,
     entities,
+    characters,
     generatedEntities: generated.entities,
     events,
     origins,

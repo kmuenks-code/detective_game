@@ -78,8 +78,8 @@ export default tseslint.config(
               message: "engine/query may read only player-visible data: model/evidence (EvidenceView), model/query, model/ids, model/time and subsystems/types.",
             },
             {
-              group: ["../model/*", "!../model/evidence", "!../model/query", "!../model/ids", "!../model/time"],
-              message: "engine/query may read only player-visible data: model/evidence (EvidenceView), model/query, model/ids, model/time.",
+              group: ["../model/*", "!../model/evidence", "!../model/query", "!../model/ids", "!../model/time", "!../model/person"],
+              message: "engine/query may read only player-visible data: model/evidence (EvidenceView), model/query, model/ids, model/time, model/person.",
             },
             { group: ["../subsystems/*", "!../subsystems/types", "!../subsystems/vocab-types"], message: "engine/query may import only subsystem type declarations." },
             { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach queries." },
@@ -89,7 +89,7 @@ export default tseslint.config(
     },
   },
 
-  // engine/player/: the player's own workspace (timeline; board and notebook later). Like queries,
+  // engine/player/: the player's own workspace (timeline, person pages; board and notebook later). Like queries,
   // it reads only player data: its own model, ids, time and the query context (known entities).
   {
     files: ["engine/player/**/*.ts"],
@@ -106,10 +106,10 @@ export default tseslint.config(
               message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time and query/context.",
             },
             {
-              group: ["../model/*", "!../model/timeline", "!../model/evidence", "!../model/ids", "!../model/time"],
-              message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time.",
+              group: ["../model/*", "!../model/timeline", "!../model/evidence", "!../model/ids", "!../model/time", "!../model/person"],
+              message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time, model/person.",
             },
-            { group: ["../query/*", "!../query/context"], message: "engine/player may import only the query context." },
+            { group: ["../query/*", "!../query/context", "!../query/render"], message: "engine/player may import only the query context and how values are shown." },
             { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach the player's workspace." },
           ],
         },

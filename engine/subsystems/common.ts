@@ -1,16 +1,18 @@
 import { z } from "zod";
+import type { DataPath } from "../load/errors";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { Relevance } from "../model/evidence";
 import type { EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
 import type { ResultNote } from "../model/state";
+import { BUILDS, type Build } from "../model/person";
 import { GameTime } from "../model/time";
 import type { EvidenceDraft } from "../runtime/resolvers";
-import { COVERS } from "./core.vocab";
+import { COVERS, PERSON_ATTR } from "./core.vocab";
 import type { EvidenceSpec } from "./types";
 
-/** Helpers shared by the subsystems that read sources (cameras, plate readers). */
+/** Helpers shared by the subsystems. */
 
 /**
  * How long a source keeps its records, in minutes: the world-rules retention for its
@@ -100,6 +102,39 @@ export function gapDrafts(
       relevance: relevanceOf([o]),
     };
   });
+}
+
+/** The case's source of a type there is only one of (a registry, the police records). */
+export function sourceOfType(entities: Iterable<Entity | Character>, sourceType: string): Entity | Character | undefined {
+  for (const e of entities) if (e.kind === "source" && e.attrs["sourceType"] === sourceType) return e;
+  return undefined;
+}
+
+/** Load check: a case that lists a subsystem has exactly one source of its kind. */
+export function checkOneSource(
+  entities: readonly (Entity | Character)[],
+  sourceType: string,
+  what: string,
+  err: (entityId: string, path: DataPath, message: string) => void,
+): void {
+  const found = entities.filter((e) => e.kind === "source" && e.attrs["sourceType"] === sourceType);
+  for (const extra of found.slice(1)) err(extra.id, ["attrs", "sourceType"], `There is already a ${what} (${found[0]!.id}): a case has exactly one`);
+  // No entity to point at: reported at the manifest's subsystems.
+  if (found.length === 0) err("", ["subsystems"], `The case needs a ${what}: add a source with "sourceType": "${sourceType}" (in the case or its setting)`);
+}
+
+/** A character's description as official records give it. */
+export function description(ch: Character): { age: number; heightCm: number | null; weightKg: number | null; build: Build | null; address: string | null } {
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  const build = ch.attrs[PERSON_ATTR.build];
+  const address = ch.attrs[PERSON_ATTR.address];
+  return {
+    age: ch.profile.age,
+    heightCm: num(ch.attrs[PERSON_ATTR.height]),
+    weightKg: num(ch.attrs[PERSON_ATTR.weight]),
+    build: BUILDS.find((b) => b === build) ?? null,
+    address: typeof address === "string" ? address : null,
+  };
 }
 
 /** Plate patterns: `?` is one character, `*` any run. Case and spaces are ignored. */

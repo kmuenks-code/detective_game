@@ -62,6 +62,29 @@ Twelve named characters: four inside the scheme, two red-herring anchors, and si
 | Kendra Shaw | 27 | Shift lead, passed over for promotion | Saw Daniel lingering in the pharmacy area after close twice that week | Posted angry things about Daniel's promotion | Defensive at first; cooperative once she sees she isn't a suspect |
 | Lyle Hatcher | 61 | Propane delivery driver, Harlan County | Ruth called on Day 1 for an emergency propane fill at a cabin "nobody uses in winter" | Honest | Calls the tip line on Day 2 if a media appeal ran; otherwise found through Ruth's financial records |
 
+### Descriptions and police records
+
+Approved for milestone 6.5. A page shows these only once a record does. The other five placeholder characters get engine-made descriptions until milestone 11, as do home addresses not listed here.
+
+| Character | Height | Build | Weight | Home address | Criminal record |
+| --- | --- | --- | --- | --- | --- |
+| Daniel | 183 cm | slight | 68 kg | Linden Court, Apt 3 | none |
+| Erin | 168 cm | medium | 62 kg | | none |
+| Ruth | 163 cm | medium | 66 kg | 214 Orchard Rd | none |
+| Cody | 170 cm | heavy | 91 kg | | none (the old field contact with Travis, no arrest) |
+| Wade | 185 cm | medium | 84 kg | | none |
+| Travis | 188 cm | heavy | 104 kg | | Misdemeanor assault, 6 years ago, convicted |
+| Voss | 173 cm | medium | 70 kg | Florida | none |
+| Gary | 175 cm | heavy | 92 kg | | none |
+| Maya | 165 cm | slight | 57 kg | | none |
+| Jonah | 178 cm | medium | 75 kg | | Drunk driving, 4 years ago, convicted |
+| Kendra | 170 cm | medium | 64 kg | | none |
+| Lyle | 177 cm | medium | 82 kg | | Hunting without a license, 11 years ago, fined |
+| Linden Court neighbor (placeholder) | 160 cm | slight | 54 kg | | none |
+
+- **The depot driver** reads as average height, heavy. That rules out Daniel (tall, slight) and Travis (tall, heavy), but fits both Cody and Gary, so a description narrows it down without settling it. The Linden Court neighbor is short and slight on purpose: they are on camera beside Travis on Day 0, and must not look like the depot driver.
+- **The three records** have nothing to do with the case. They are ordinary background that a suspicious reader can make too much of.
+
 **Background population.** Store customers and drive-thru pickups, Wade's other tow drivers (two more are paid pickup "patients"), Linden Court neighbors, depot travelers, and town traffic generate the volume around these twelve.
 
 ## Ground-truth timeline

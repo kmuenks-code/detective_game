@@ -5,6 +5,7 @@ import { EvidenceBrowser } from "./EvidenceBrowser";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
 import { KnownEntities } from "./KnownEntities";
+import { People } from "./People";
 import { Timeline } from "./Timeline";
 import { draftOf, editing as startEditing, type Editing } from "./timelineDraft";
 import { formatDuration, labelOf, usePlayer } from "./useSession";
@@ -13,6 +14,7 @@ import { formatDuration, labelOf, usePlayer } from "./useSession";
 const WORKSPACES = [
   { id: "evidence", label: "Evidence" },
   { id: "timeline", label: "Timeline" },
+  { id: "people", label: "People" },
   { id: "known", label: "Known" },
 ] as const;
 type Workspace = (typeof WORKSPACES)[number]["id"];
@@ -23,6 +25,7 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
   const [view, setView] = useState<Workspace>("evidence");
   const showEvidence = (f: Filter, open?: string | null) => {
     setFilter(f);
@@ -33,7 +36,10 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
     setEditing(e);
     setView("timeline");
   };
-  const count = (id: Workspace) => (id === "known" ? ` (${player.knownEntities.length})` : id === "timeline" ? ` (${player.timeline.length})` : "");
+  const showRecords = (label: string, ids: readonly string[]) => showEvidence({ ...EMPTY_FILTER, only: { label, ids } }, ids.length === 1 ? ids[0]! : null);
+  const people = session.people().length;
+  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, people, known: player.knownEntities.length - people };
+  const count = (id: Workspace) => (counts[id] === undefined ? "" : ` (${counts[id]})`);
 
   return (
     <div className="game">
@@ -107,6 +113,10 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
                 const e = player.timeline.find((x) => x.id === id);
                 if (e) editEntry(startEditing(draftOf(e), e.id));
               }}
+              onOpenPerson={(id) => {
+                setPerson(id);
+                setView("people");
+              }}
             />
           </div>
           <div role="tabpanel" aria-labelledby="ws-timeline" hidden={view !== "timeline"}>
@@ -115,8 +125,11 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
               player={player}
               editing={editing}
               setEditing={setEditing}
-              onShowRecords={(label, ids) => showEvidence({ ...EMPTY_FILTER, only: { label, ids } }, ids.length === 1 ? ids[0]! : null)}
+              onShowRecords={showRecords}
             />
+          </div>
+          <div role="tabpanel" aria-labelledby="ws-people" hidden={view !== "people"}>
+            <People session={session} player={player} selected={person} setSelected={setPerson} onShowRecords={showRecords} onInvolving={(id) => showEvidence(pivotOn(id))} />
           </div>
           <div role="tabpanel" aria-labelledby="ws-known" hidden={view !== "known"}>
             <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} />

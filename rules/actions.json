@@ -66,6 +66,22 @@
       "resolve": "registration_by_owner"
     },
     {
+      "id": "campaign:act.license_lookup",
+      "label": "Look up driver's license",
+      "subsystem": "driver_licenses",
+      "timeCost": { "rule": "license_lookup" },
+      "target": { "kinds": ["character"] },
+      "resolve": "license_lookup"
+    },
+    {
+      "id": "campaign:act.police_check",
+      "label": "Check police records",
+      "subsystem": "police_records",
+      "timeCost": { "rule": "police_check" },
+      "target": { "kinds": ["character"] },
+      "resolve": "police_check"
+    },
+    {
       "id": "campaign:act.media_appeal",
       "label": "Public appeal",
       "subsystem": "media",

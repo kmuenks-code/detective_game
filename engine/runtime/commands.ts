@@ -48,10 +48,14 @@ export type TimelineEditCommand = z.infer<typeof TimelineEditCommand>;
 export const TimelineDeleteCommand = z.strictObject({ type: z.literal("timeline_delete"), id: TimelineEntryId });
 export type TimelineDeleteCommand = z.infer<typeof TimelineDeleteCommand>;
 
-export type WorkspaceCommand = SaveQueryCommand | DeleteQueryCommand | TimelineAddCommand | TimelineEditCommand | TimelineDeleteCommand;
-export const WORKSPACE_COMMANDS: readonly string[] = ["save_query", "delete_query", "timeline_add", "timeline_edit", "timeline_delete"] satisfies WorkspaceCommand["type"][];
+/** Replaces the player's notes on something they know (workspace). Empty text removes them. */
+export const SetNoteCommand = z.strictObject({ type: z.literal("set_note"), entity: EntityId, text: z.string() });
+export type SetNoteCommand = z.infer<typeof SetNoteCommand>;
 
-export const Command = z.union([ActCommand, WaitCommand, SaveQueryCommand, DeleteQueryCommand, TimelineAddCommand, TimelineEditCommand, TimelineDeleteCommand]);
+export type WorkspaceCommand = SetNoteCommand | SaveQueryCommand | DeleteQueryCommand | TimelineAddCommand | TimelineEditCommand | TimelineDeleteCommand;
+export const WORKSPACE_COMMANDS: readonly string[] = ["set_note", "save_query", "delete_query", "timeline_add", "timeline_edit", "timeline_delete"] satisfies WorkspaceCommand["type"][];
+
+export const Command = z.union([ActCommand, WaitCommand, SetNoteCommand, SaveQueryCommand, DeleteQueryCommand, TimelineAddCommand, TimelineEditCommand, TimelineDeleteCommand]);
 export type Command = z.infer<typeof Command>;
 
 /** A replayable script (`case:run --script`). */

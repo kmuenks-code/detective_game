@@ -14,6 +14,18 @@
       "links": []
     },
     {
+      "id": "case-002:src.license_registry",
+      "kind": "source",
+      "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" },
+      "links": []
+    },
+    {
+      "id": "case-002:src.police_records",
+      "kind": "source",
+      "attrs": { "sourceType": "police_records", "name": "Police records" },
+      "links": []
+    },
+    {
       "id": "case-002:src.gas_station_camera",
       "kind": "source",
       "attrs": { "sourceType": "cctv", "quality": 0.7, "description": "Camera over the pumps, facing the forecourt." },

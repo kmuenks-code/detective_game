@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaseNamespace, CtrId, EntityId, FlagId, LocId, Slug, SubsystemId } from "./ids";
+import { CaseNamespace, CtrId, EntityId, EvtId, FlagId, LocId, Slug, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
 import { PlatesConfig } from "./plates";
 import { Duration } from "./time";
@@ -63,6 +63,11 @@ export const CaseManifest = z.strictObject({
   startLocation: LocId.optional(),
   /** Entities the player knows from the briefing: the only targets available at T0. */
   knownAtStart: z.array(EntityId).default([]),
+  /**
+   * Events whose records the player already holds at T0 (the report that opened the case). Each
+   * must have happened by T0 and be of a type a listed subsystem keeps a record of.
+   */
+  recordsAtStart: z.array(EvtId).default([]),
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),
   outcomes: z.array(OutcomeDef).min(1),

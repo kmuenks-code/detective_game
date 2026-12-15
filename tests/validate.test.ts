@@ -220,7 +220,7 @@ describe("generated data", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[12].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[14].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
   });
 
   it("the same plate may be issued in two states", () => {
@@ -322,7 +322,7 @@ describe("case:check", () => {
       expect(report.text).toMatch(/case-000:gen\.main_street_traffic: \d+ events, 1\d\.\d\/h average/);
       expect(report.text).toMatch(/3 other seeds baked and validated/);
       expect(report.text).toMatch(/events \(derived\)\s+\d+/);
-      expect(report.text).toMatch(/awaiting subsystem[^\n]*\n\s+phone: attrs\.number, call\n\s+police_records: report_filed/);
+      expect(report.text).toMatch(/awaiting subsystem[^\n]*\n\s+phone: attrs\.number, call/);
       const written = JSON.parse(readFileSync(report.written!, "utf8")) as { hash: string; events: unknown[] };
       expect(written.hash).toBe(report.baked!.bake.hash);
       expect(written.events).toHaveLength(report.baked!.events.length);

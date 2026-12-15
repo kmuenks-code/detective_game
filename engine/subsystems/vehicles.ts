@@ -9,7 +9,7 @@ import { GameTime } from "../model/time";
 import type { ResultNote } from "../model/state";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import { checkSourceProvenance } from "./cctv";
-import { GAP_SPEC, PlatePattern, cmpStr, coveredLocations, gapDrafts, inOutage, outagesOf, plateMatches, platePattern, relevanceOf, retainedWindow } from "./common";
+import { GAP_SPEC, PlatePattern, cmpStr, coveredLocations, gapDrafts, inOutage, outagesOf, plateMatches, platePattern, relevanceOf, retainedWindow, sourceOfType } from "./common";
 import { LISTED_DRIVER, PLATE_READER, REGISTERED_TO, VEHICLES_VOCABULARY, VEHICLE_ATTR, VEHICLE_REGISTRY } from "./vehicles.vocab";
 import type { BakeEventsContext, SubsystemDef } from "./types";
 
@@ -150,12 +150,6 @@ function registrations(world: ResolverWorld, at: number): Map<string, WorldEvent
   return latest;
 }
 
-/** The case's vehicle registry (the load check guarantees exactly one when vehicles are registered). */
-function registryOf(world: ResolverWorld): Entity | Character | undefined {
-  for (const e of world.baked.entities.values()) if (e.kind === "source" && e.attrs["sourceType"] === VEHICLE_REGISTRY) return e;
-  return undefined;
-}
-
 function registrationDraft(world: ResolverWorld, registry: Entity | Character, e: WorldEvent): { draft: EvidenceDraft; reveals: string[] } | undefined {
   const veh = world.entity(e.actors[0]!);
   const owner = e.actors[1] ? world.entity(e.actors[1]) : undefined;
@@ -202,7 +196,7 @@ function lookupResult(world: ResolverWorld, events: WorldEvent[]) {
   if (events.length > max) return { evidence: [], reveals: [], notes: [{ code: "too_many_matches" as const, count: events.length, limit: max }] };
   const evidence: EvidenceDraft[] = [];
   const reveals = new Set<string>();
-  const registry = registryOf(world);
+  const registry = sourceOfType(world.baked.entities.values(), VEHICLE_REGISTRY);
   for (const e of registry ? events.sort((a, b) => cmpStr(a.actors[0]!, b.actors[0]!)) : []) {
     const r = registrationDraft(world, registry!, e);
     if (!r) continue;
@@ -291,6 +285,7 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
       ],
     },
   },
+  personChecks: { registration_by_owner: ["vehicles"] },
   evidence: {
     read: {
       label: "Plate read",
@@ -313,6 +308,10 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
         { key: "owner", label: "Registered owner", format: "entity" },
         { key: "listedDrivers", label: "Listed drivers", format: "entity" },
         { key: "since", label: "Since", format: "time" },
+      ],
+      about: [
+        { subject: "owner", fields: { vehicles: { columns: ["color", "make", "bodyType", "plate", "state"], join: " " } } },
+        { subject: "listedDrivers", fields: { vehicles: { columns: ["color", "make", "bodyType", "plate", "state"], join: " ", note: "listed driver" } } },
       ],
     },
     gap: GAP_SPEC,

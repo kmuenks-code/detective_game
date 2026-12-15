@@ -32,6 +32,8 @@ export type { TimelineEntry, TimelineLane } from "./model/timeline";
 export { TIMELINE_LANES } from "./model/timeline";
 export type { TimelineCard, TimelineOptions, TimelineRow, TimelineView } from "./player/timeline";
 export { DEFAULT_GAP_MINUTES } from "./player/timeline";
+// Person pages (milestone 6.5): what the player's own records say about someone.
+export type { PersonField, PersonPage, PersonSection, PersonValue } from "./player/person";
 // Evidence browser (milestone 5): queries over the player's records. They read only player-visible data.
 export type { EvidenceQuery, EvidenceQueryInput, SavedQuery, KindRef, FieldFilter, SortSpec } from "./model/query";
 export type { QueryResult, QueryRow, Match, MatchVia, Group, NearbyRow, NearbyScope } from "./query";

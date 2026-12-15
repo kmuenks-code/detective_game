@@ -1,7 +1,6 @@
 import type { EntityCard, PlayerState, Session } from "../../engine/public";
 
 const KIND_LABELS: Record<string, string> = {
-  character: "People",
   location: "Places",
   organization: "Organizations",
   vehicle: "Vehicles",
@@ -11,9 +10,9 @@ const KIND_LABELS: Record<string, string> = {
 /** An attribute name as words: `plateState` → "plate state". */
 const attrLabel = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
-/** What the player knows about, grouped by kind, with each entity's public attributes and a link to every record involving it. */
+/** The places, things and sources the player knows about (people have their own tab), grouped by kind, with each entity's public attributes and a link to every record involving it. */
 export function KnownEntities({ session, player, onRecords }: { session: Session; player: PlayerState; onRecords: (id: string) => void }) {
-  const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined);
+  const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined && c.kind !== "character");
   const kinds = [...new Set(cards.map((c) => c.kind))].sort();
   return (
     <section className="panel">

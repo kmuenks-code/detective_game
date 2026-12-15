@@ -163,6 +163,8 @@ export const PlayerState = z.strictObject({
   savedQueries: z.array(SavedQuery).default([]),
   /** The player's timeline (milestone 6). Workspace only, like saved filters. */
   timeline: z.array(TimelineEntry).default([]),
+  /** The player's notes on people and things they know (milestone 6.5). Workspace only. */
+  entityNotes: z.record(EntityId, z.string()).default({}),
   // board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;

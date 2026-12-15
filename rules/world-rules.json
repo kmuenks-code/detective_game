@@ -14,7 +14,9 @@
     "interview": 30,
     "request_filing": 15,
     "media_appeal": 60,
-    "registration_lookup": 10
+    "registration_lookup": 10,
+    "license_lookup": 10,
+    "police_check": 10
   },
   "legal": {
     "justification": {
@@ -29,6 +31,8 @@
     "cctv": 0.95,
     "plate_reader": 0.98,
     "registration": 0.99,
+    "driver_licenses": 0.98,
+    "police_records": 0.95,
     "witness": 0.7
   },
   "reliabilityBands": [
@@ -107,6 +111,38 @@
         { "value": "Campbell", "weight": 1 }, { "value": "Parker", "weight": 1 }, { "value": "Evans", "weight": 1 }, { "value": "Edwards", "weight": 1 }, { "value": "Collins", "weight": 1 }, { "value": "Stewart", "weight": 1 },
         { "value": "Morris", "weight": 1 }, { "value": "Murphy", "weight": 1 }, { "value": "Cook", "weight": 1 }, { "value": "Rogers", "weight": 1 }, { "value": "Morgan", "weight": 1 }, { "value": "Cooper", "weight": 1 },
         { "value": "Peterson", "weight": 1 }, { "value": "Reed", "weight": 1 }
+      ]
+    },
+    "people": {
+      "heightCm": [
+        { "from": 150, "to": 157, "weight": 10 },
+        { "from": 158, "to": 164, "weight": 22 },
+        { "from": 165, "to": 172, "weight": 28 },
+        { "from": 173, "to": 180, "weight": 26 },
+        { "from": 181, "to": 188, "weight": 11 },
+        { "from": 189, "to": 196, "weight": 3 }
+      ],
+      "builds": { "slight": 15, "medium": 45, "heavy": 40 },
+      "streets": [
+        "Maple St", "Oak Ave", "Elm St", "Cedar Ln", "Walnut St", "Chestnut St", "Pine St", "Birch Ct", "Church St", "School St",
+        "Mill St", "Center St", "Park Ave", "Highland Ave", "Ridge Rd", "Hillcrest Dr", "Meadow Ln", "Spring St", "Franklin St", "Jefferson St",
+        "Washington St", "Lincoln Ave", "Second St", "Third St", "Fourth St", "Sycamore Dr", "Willow Ln", "Prospect St", "Union St", "Locust St"
+      ]
+    },
+    "offenses": {
+      "share": 0.085,
+      "maxYearsAgo": 20,
+      "catalog": [
+        { "charge": "Reckless driving", "level": "misdemeanor", "disposition": "fined", "weight": 16 },
+        { "charge": "Operating a vehicle under the influence", "level": "misdemeanor", "disposition": "convicted", "weight": 16 },
+        { "charge": "Driving with a suspended license", "level": "misdemeanor", "disposition": "fined", "weight": 14 },
+        { "charge": "Disorderly conduct", "level": "misdemeanor", "disposition": "fined", "weight": 14 },
+        { "charge": "Petty theft", "level": "misdemeanor", "disposition": "convicted", "weight": 10 },
+        { "charge": "Trespassing", "level": "misdemeanor", "disposition": "dismissed", "weight": 8 },
+        { "charge": "Assault", "level": "misdemeanor", "disposition": "convicted", "weight": 7 },
+        { "charge": "Assault", "level": "misdemeanor", "disposition": "dismissed", "weight": 5 },
+        { "charge": "Hunting without a license", "level": "misdemeanor", "disposition": "fined", "weight": 5 },
+        { "charge": "Passing a bad check", "level": "misdemeanor", "disposition": "convicted", "weight": 5 }
       ]
     },
     "trafficProfiles": {

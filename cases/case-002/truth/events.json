@@ -1,6 +1,14 @@
 {
   "events": [
     {
+      "id": "case-002:evt.driver_offense",
+      "t": "D-1100 22:00",
+      "type": "criminal_offense",
+      "actors": ["case-002:char.driver"],
+      "payload": { "charge": "Reckless driving", "level": "misdemeanor", "disposition": "fined" },
+      "tags": ["background"]
+    },
+    {
       "id": "case-002:evt.driver_to_gas_station",
       "t": "D-1 21:05",
       "tEnd": "D-1 21:15",

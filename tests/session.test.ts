@@ -194,9 +194,12 @@ describe("Session (UI facade)", () => {
       s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" }),
       s.act({ action: "campaign:act.registration_lookup", query: { plate: "TOY-001" } }),
       s.act({ action: "campaign:act.interview", target: `${NS}:char.employee` }),
+      s.act({ action: "campaign:act.license_lookup", target: `${NS}:char.employee` }),
+      s.act({ action: "campaign:act.police_check", target: `${NS}:char.employee` }),
       s.wait("inbox"),
       s.wait(600),
     ];
+    seen.push(s.people(), s.people().map((p) => s.personPage(p.id)), s.setNote(`${NS}:char.employee`, "note"));
     seen.push(steps, s.player(), s.offers(), s.evidenceKinds());
     for (const id of s.player().knownEntities) seen.push(s.entityCard(id), s.involving(id));
     const first = Object.keys(s.player().evidence)[0]!;

@@ -37,6 +37,8 @@
       "links": [{ "rel": "used_by", "to": "case-000:char.employee" }]
     },
     { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" } },
-    { "id": "case-000:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" } }
+    { "id": "case-000:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" } },
+    { "id": "case-000:src.license_registry", "kind": "source", "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" } },
+    { "id": "case-000:src.police_records", "kind": "source", "attrs": { "sourceType": "police_records", "name": "Police records" } }
   ]
 }

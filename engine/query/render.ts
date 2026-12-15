@@ -1,4 +1,5 @@
 import type { EvidenceView } from "../model/evidence";
+import { heightBand } from "../model/person";
 import type { ColumnSpec } from "../subsystems/types";
 import { labelIn, type QueryContext } from "./context";
 
@@ -20,6 +21,12 @@ export const FIXED_COLUMNS: readonly ColumnSpec[] = [
 ];
 
 export const EMPTY = "—";
+
+/** `6'0" (183 cm), tall`: the last word is the one a camera record would use. */
+function heightText(cm: number): string {
+  const inches = Math.round(cm / 2.54);
+  return `${Math.floor(inches / 12)}'${inches % 12}" (${cm} cm), ${heightBand(cm)}`;
+}
 
 /** The raw value of a column: fixed columns from the record, others from its data. */
 export function rawValue(v: EvidenceView, key: string): unknown {
@@ -50,6 +57,8 @@ export function cellValues(v: EvidenceView, c: ColumnSpec, ctx: QueryContext): s
     if (c.format === "entity" && typeof y === "string") return labelIn(ctx, y);
     if (c.format === "time" && typeof y === "number") return ctx.formatTime(y);
     if (c.format === "enum" && typeof y === "string") return y.replace(/_/g, " ");
+    if (c.format === "height" && typeof y === "number") return heightText(y);
+    if (c.format === "weight" && typeof y === "number") return `${Math.round(y / 0.45359237)} lb (${y} kg)`;
     return typeof y === "object" ? JSON.stringify(y) : String(y);
   };
   const list = Array.isArray(x) ? x.map(one) : [one(x)];
@@ -80,7 +89,7 @@ export function summary(v: EvidenceView, ctx: QueryContext): string {
 /** The value a column sorts by: numbers for times and numbers, else the shown text. */
 export function sortValue(v: EvidenceView, c: ColumnSpec, ctx: QueryContext): number | string | undefined {
   const x = rawValue(v, c.key);
-  if (c.format === "time" || c.format === "number") return typeof x === "number" ? x : undefined;
+  if (c.format === "time" || c.format === "number" || c.format === "height" || c.format === "weight") return typeof x === "number" ? x : undefined;
   const t = cellText(v, c, ctx);
   return t === EMPTY ? undefined : t.toLowerCase();
 }

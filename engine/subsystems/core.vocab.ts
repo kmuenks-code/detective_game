@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ENTITY_KINDS, EntityId, LocId, Slug } from "../model/ids";
+import { BUILDS } from "../model/person";
 import { refIf, type EventTypeDef, type Vocabulary } from "./vocab-types";
 
 /**
@@ -17,6 +18,9 @@ const colocated = (doc: string, extra: Partial<EventTypeDef> = {}): EventTypeDef
 export const COVERS = "covers";
 export const PART_OF = "part_of";
 
+/** Character attributes that describe a person in records. */
+export const PERSON_ATTR = { height: "heightCm", weight: "weightKg", build: "build", address: "homeAddress" } as const;
+
 export const CORE_VOCABULARY: Vocabulary = {
   owner: "core",
   attrs: [
@@ -24,8 +28,12 @@ export const CORE_VOCABULARY: Vocabulary = {
     { name: "description", kinds: ENTITY_KINDS, schema: text, public: true, doc: "What the player sees on the entity's card: a short neutral description." },
     { name: "note", kinds: ENTITY_KINDS, schema: text, doc: "Author's note. Never shown to the player and read by no subsystem." },
     { name: "address", kinds: ["location", "organization", "property"], schema: text, public: true, doc: "Street address." },
-    { name: "heightCm", kinds: ["character"], schema: z.number().int().min(50).max(250), doc: "Height in cm. Cameras report it as a band (short, average, tall)." },
-    { name: "build", kinds: ["character"], schema: z.enum(["slight", "medium", "heavy"]), doc: "Body build, as a camera or witness would describe it." },
+    // Descriptions are never public: the player learns them from records (a license, a report, footage).
+    // Any left out are filled in when the case is baked (engine/bake/people.ts), for everyone alike.
+    { name: PERSON_ATTR.height, kinds: ["character"], schema: z.number().int().min(50).max(250), doc: "Height in cm. Cameras report it as a band (short, average, tall)." },
+    { name: PERSON_ATTR.weight, kinds: ["character"], schema: z.number().int().min(10).max(300), doc: "Weight in kg. Needs `heightCm`, and must fit `build` (body mass index under 21.5 is slight, 27.5 and up heavy)." },
+    { name: PERSON_ATTR.build, kinds: ["character"], schema: z.enum(BUILDS), doc: "Body build, as a camera or witness would describe it." },
+    { name: PERSON_ATTR.address, kinds: ["character"], schema: text, doc: "Home address as official records give it." },
     { name: "sourceType", kinds: ["source"], schema: Slug, doc: "What kind of record source this is (cctv, plate_reader, ...). Must be a registered source type." },
     { name: "retention", kinds: ["source"], schema: Slug, doc: "World-rules retention key for this source (default: its sourceType). A key other than the default needs an override with an in-world reason." },
   ],

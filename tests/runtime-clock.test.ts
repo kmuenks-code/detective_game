@@ -77,7 +77,9 @@ describe("available actions", () => {
     // footage request waits until a camera is known, and no plate reader exists in this case.
     expect(offers.map((o) => o.id)).toEqual([
       "campaign:act.interview",
+      "campaign:act.license_lookup",
       "campaign:act.media_appeal",
+      "campaign:act.police_check",
       "campaign:act.registration_lookup",
       "campaign:act.search_plate_reads",
       "campaign:act.vehicles_by_owner",

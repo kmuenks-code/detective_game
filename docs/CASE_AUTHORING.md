@@ -135,6 +135,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `subsystems` | slug[] (≥ 1) | evidence subsystems this case uses. Every action, consent authority and `hasEvidenceMatching.category` must name one of these. The case gets the standard actions of these subsystems |
 | `startLocation` | `loc` id, optional | where the player is at T0 (the station, say). Without it, the first trip takes world rules `travel.defaultMinutes` |
 | `knownAtStart` | entity id[], default `[]` | what the briefing tells the player about: the only targets available at T0. Everything else must be discovered |
+| `recordsAtStart` | event id[], default `[]` | events whose records the player already holds at T0, such as the report that opened the case (milestone 6.5, §17.3). Each must be an authored event at or before T0, of a type a listed subsystem keeps a record of: `missing_person_report`, `criminal_offense`, `police_field_contact` |
 | `counters` | CounterDef[] | see §8 |
 | `noise` | NoiseSettings | overrides world-rules noise defaults (§9) |
 | `outcomes` | OutcomeDef[] (≥ 1) | see §7.5 |
@@ -539,6 +540,9 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
 | `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face), `mergeWithinMinutes` (sightings this close are one record, §14.2) |
 | `registration` | `maxResults` (a lookup matching more returns only a `too_many_matches` note), `defaultSince` (when a derived registration dates from) |
+| `licenses` | `minAge` (who has a driver's license) and `issuedAt` (when derived licenses date from), §17.2 |
+| `background.people` | what background people look like and where they live: `heightCm` bands (`{ from, to, weight }`), relative `builds` and `streets` for addresses (§17.1). **Placeholder catalog** |
+| `background.offenses` | old minor offenses of background people: `share` of people with one, `maxYearsAgo`, and a `catalog` of `{ charge, level, disposition, weight }` (§17.3). **Placeholder catalog** |
 | `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
 
@@ -613,9 +617,10 @@ Not yet expressible (planned):
 Background activity is world events too (DESIGN §4), generated from a few lines of config so the volume stays consistent with the simulation. `case:check` and the game **bake** the world: authored events plus everything the generators produce, in one log sorted by time, then id.
 
 - **Seed.** `manifest.seed` (default: the case id). The same case and seed always bake the same world, on every platform. Other seeds are only for checking that any seed would be valid (`--seeds N`).
+- **Descriptions.** After the generators, every character, authored or generated, gets any height, weight, build and home address it lacks (§17.1).
 - **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`, their owners `case-000:char.gen.NNNN`. Errors in generated data point at the generator's config.
 - Generated events are tagged `background` and establish no facts.
-- **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4). `case:check` counts them as "events (derived)".
+- **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4), a `driver_license_issued` for each person old enough (§17.2), and a `criminal_offense` for some background people (§17.3). `case:check` counts them as "events (derived)".
 
 ### 11.1 `vehicle_traffic`
 
@@ -703,6 +708,10 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - Names of subsystems not built yet are accepted, and `case:check` lists them under "awaiting subsystem".
   - A resolver belongs to its action's subsystem; a query key is registered; each listed subsystem's entity checks pass (a camera or reader covers at least one place; a vehicle has at most one `registered_to`).
   - `concealed` names actors of the event.
+- Milestone 6.5:
+  - `recordsAtStart` names authored events at or before T0 that a listed subsystem keeps a record of.
+  - A character's `weightKg` comes with a `heightCm` and fits their `build` (§17.1).
+  - A case that lists `driver_licenses` has exactly one `license_registry` source, and one that lists `police_records` exactly one `police_records` source.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -739,14 +748,14 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - All randomness goes through `engine/rng/rng.ts`. Use `rng.fork("label")` to give each generator, subsystem or action its own independent stream.
 - Bake paths (`engine/bake`, `engine/generators`, `engine/model/calendar.ts`, `engine/rng`) use only + − × ÷, comparisons and floor/round: no `Math.log/exp/pow/sqrt/sin…` and no `**` (ESLint-enforced). JS engines may round those differently, and the baked world must be identical in Node and in a webview. `tests/bake.test.ts` pins a golden hash.
 - New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate).
-- Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
+- Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events. Optional since milestone 6.5: an evidence subtype's `about` (which fields of a person's page it fills), `personChecks` (which fields an action answers, so an empty result shows as "nothing on file") and `recordOf` / `recordTypes` (one event's record, for `recordsAtStart`). It is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
-- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15), the timeline's `timeline`, `addTimelineEntry` / `editTimelineEntry` / `deleteTimelineEntry`, `draftFromRecord`, `entriesLinking` (§16), and `save` (§16.3). Its state is in ES private fields. `tests/session.test.ts` walks everything it returns for hidden keys.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15), the timeline's `timeline`, `addTimelineEntry` / `editTimelineEntry` / `deleteTimelineEntry`, `draftFromRecord`, `entriesLinking` (§16), the person pages' `people`, `personPage`, `setNote` (§17), and `save` (§16.3). Its state is in ES private fields. `tests/session.test.ts` walks everything it returns for hidden keys.
 - The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
 - Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
-- `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` built from known entities only (`engine/runtime/known.ts`, shared by the Session and the runtime's workspace commands). ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time` and the subsystem type declarations, so it can't read provenance, the event log or truth.
-- `engine/player/` (milestone 6) is the player's workspace: the timeline's checks and layout (§16). Like `engine/query/`, ESLint lets it read only player data: `model/timeline`, `model/evidence` (not `EvidenceHidden`), `model/ids`, `model/time` and `query/context`.
+- `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` built from known entities only (`engine/runtime/known.ts`, shared by the Session and the runtime's workspace commands). ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time`, `model/person` and the subsystem type declarations, so it can't read provenance, the event log or truth.
+- `engine/player/` (milestone 6) is the player's workspace: the timeline's checks and layout (§16), and the person pages (§17). Like `engine/query/`, ESLint lets it read only player data: `model/timeline`, `model/evidence` (not `EvidenceHidden`), `model/ids`, `model/time`, `model/person`, `query/context` and `query/render`.
 - When a result lands, the engine checks that every entity a record names (source, people, places, `entity` columns) is known to the player once the result's reveals and places are added. A resolver that breaks this is an engine bug (`RuntimeError`), so an unknown entity's id never reaches the UI.
 - Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.
 
@@ -763,17 +772,17 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | Kind of name | Where it's used | Examples (owner) |
 |---|---|---|
 | event type | `events[].type`, series and appended-event templates | `meeting`, `trip`, `source_outage` (core); `vehicle_pass`, `vehicle_registration` (vehicles); `call` (phone); `tip_call` (tips) |
-| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `build`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `plateState`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
+| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `weightKg`, `build`, `homeAddress`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `plateState`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
-| source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `business_records`, `access_log`... |
+| source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `cctv`, `vehicles`, `field`, `interviews`, `media`. The others (`phone`, `location_data`, `police_records`, `public_records`, `business_records`, `access_logs`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `field`, `interviews`, `media`. The others (`phone`, `location_data`, `public_records`, `business_records`, `access_logs`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
 **Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
 
 An identifier can be **qualified** by another public attribute that scopes it (`qualifiedBy`): a plate is unique only within its state, so `plate` is qualified by `plateState`. A record column names its qualifier column (`qualifier: "state"`). When the record has a value there, a known entity matches only if its qualifier agrees: "everything involving this Ohio car" skips a Pennsylvania plate with the same number. A record with no qualifier value (a partly read camera plate) still matches on the plate alone.
 
-**Character attributes** for cameras: `heightCm` (a number) and `build` (`slight`, `medium`, `heavy`). A camera shows height as a band (short below 165 cm, average to 180, tall above).
+**Character attributes** for cameras: `heightCm` (a number) and `build` (`slight`, `medium`, `heavy`). A camera shows height as a band (short below 165 cm, average to 180, tall above). See §17.1 for the full description.
 
 ### 14.2 CCTV (`cctv`)
 
@@ -812,10 +821,10 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 |---|---|---|
 | `field` | Field | `field` (visit); later canvass, search operations, physical/forensic |
 | `people` | People | `interviews` |
-| `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers) |
+| `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
 | `phones` | Phones & Digital | milestone 8: `phone`, `location_data`, `social` |
-| `records` | Records | milestone 8: `police_records`, `public_records`, `institutional` |
+| `records` | Records | `police_records`; milestone 8: `public_records`, `institutional` |
 | `business` | Business & Financial | milestone 8: `business_records`, `access_logs`, `financial`, `travel` |
 | `public` | Public | `media`; later `tips` |
 
@@ -902,3 +911,49 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 - Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
+---
+
+## 17. People: descriptions, licenses, police records and pages (milestone 6.5)
+
+Every person the player knows has a page in the People tab. It shows what the player's own records say about them, and nothing else. You don't author pages: you author people and events, and the records fill the page.
+
+### 17.1 Descriptions
+
+Four character attributes describe a person. None is public: the player learns them only from records.
+
+| Attribute | Value | Notes |
+|---|---|---|
+| `heightCm` | whole cm | cameras show the band (short, average, tall) |
+| `weightKg` | whole kg | needs a `heightCm` |
+| `build` | `slight` `medium` `heavy` | what cameras and witnesses say. Must fit the height and weight: body mass index (kg / m²) under 21.5 is slight, 27.5 and up is heavy |
+| `homeAddress` | text | as official records give it. Text only: learning it doesn't let the player go there, and it isn't checked against the person's home location, so keep the two in step |
+
+Author these for anyone whose look matters, such as a person on camera or a lookalike. Leave out the rest: the bake fills in **everything missing for every character** from `background.people`, the same way for a suspect and a stranger, so a description never shows who matters. Each person's values depend only on the seed and their id.
+
+### 17.2 Driver's licenses (`driver_licenses`)
+
+"Look up driver's license" on a known person returns their age, height, weight, build and home address (`subtype: license`). Needs exactly one source with `"sourceType": "license_registry"` in the case or its setting. The record has no date: it says how things stand.
+
+Licenses derive from `driver_license_issued` events, one made at bake for everyone aged `licenses.minAge` or over. Author the event yourself only when the license matters to the story. Licenses and cameras read the same attributes, so they always agree.
+
+### 17.3 Police records (`police_records`)
+
+Needs exactly one source with `"sourceType": "police_records"`. "Check police records" on a known person returns every offense of theirs and every field contact they were part of, up to that moment.
+
+| Event type | Actors | Payload | Record |
+|---|---|---|---|
+| `criminal_offense` | the offender | `{ charge, level, disposition }`. `level`: `infraction` `misdemeanor` `felony`. `disposition`: `convicted` `fined` `dismissed` `acquitted` `pending` | `offense` |
+| `police_field_contact` | everyone present | `{ reason?, outcome? }` | `field_contact`: names everyone present and **reveals** them, so one person's check can lead to another |
+| `missing_person_report` | the reporter | `{ subject }`, the missing person | `missing_person`: the subject's description and employer, who reported them, and what the two are to each other (from `sibling_of`, `parent_of`, `ex_partner_of`, `friend_of` links). It comes from `recordsAtStart`, not from a records check |
+
+Date old events with the day notation (`"D-2204 23:40"`). Tag an offense that has nothing to do with the case `background`. About one background person in twelve has an old minor offense (`background.offenses`), so having a record says little by itself. Authored characters have only the offenses the case gives them.
+
+`parking_ticket` and `report_filed` are registered, but make no records until milestone 8.
+
+### 17.4 The page
+
+- Fields: age, height, weight, build, home address; job, relationships; vehicles, criminal record, police contacts; the player's notes.
+- **Everyone has the same fields.** A field appears if one of the case's subsystems can fill it for anyone. A blank field stays blank, with no prompt.
+- Each value links to its records. Records that agree share one value; records that differ each show theirs.
+- A check that found nothing shows as "Nothing on file (checked D1 09:10)" while the field is empty.
+- Notes are the player's own, take no game time and are kept in the save. In a script: `{ "type": "set_note", "entity": "case-000:char.owner", "text": "…" }`.

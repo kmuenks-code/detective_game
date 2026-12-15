@@ -5,12 +5,14 @@ import { eventTypeDef, placementsOf } from "../model/event-types";
 import type { WorldEvent } from "../model/event";
 import type { CharId, EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
 import { parseId } from "../model/ids";
+import { heightBand } from "../model/person";
 import { GameTime } from "../model/time";
 import type { CctvRules } from "../model/world-rules";
 import { Rng } from "../rng/rng";
 import type { EvidenceDraft, Resolver } from "../runtime/resolvers";
 import { CCTV, CCTV_ATTR, CCTV_VOCABULARY } from "./cctv.vocab";
 import { GAP_SPEC, cmpStr, coveredLocations, gapDrafts, inOutage, outagesOf, relevanceOf, retainedWindow } from "./common";
+import { PERSON_ATTR } from "./core.vocab";
 import { VEHICLE_ATTR } from "./vehicles.vocab";
 import type { ProvenanceInput, SubsystemDef } from "./types";
 
@@ -56,13 +58,6 @@ export const PersonSeen = z.strictObject({
 export function cctvQuality(cam: Entity | Character, rules: CctvRules): number {
   const q = cam.attrs[CCTV_ATTR.quality];
   return typeof q === "number" ? q : rules.defaultQuality;
-}
-
-function heightBand(cm: unknown): "short" | "average" | "tall" | "unknown" {
-  if (typeof cm !== "number") return "unknown";
-  if (cm < 165) return "short";
-  if (cm <= 180) return "average";
-  return "tall";
 }
 
 function buildOf(v: unknown): "slight" | "medium" | "heavy" | "unknown" {
@@ -213,6 +208,7 @@ const cctvPull: Resolver = (input, world) => {
         identifies: plateRead === "full" ? [ent.id as EntityId] : [],
       });
     } else {
+      const cm = ent.attrs[PERSON_ATTR.height];
       const face = s.concealed ? "hidden" : quality >= rules.identifyMinQuality ? "clear" : "unclear";
       const named = face === "clear" && input.known.has(ent.id) && ent.kind === "character";
       evidence.push({
@@ -222,8 +218,8 @@ const cctvPull: Resolver = (input, world) => {
           characters: named ? [ent.id as CharId] : [],
           data: {
             until,
-            height: heightBand(ent.attrs["heightCm"]),
-            build: buildOf(ent.attrs["build"]),
+            height: typeof cm === "number" ? heightBand(cm) : "unknown",
+            build: buildOf(ent.attrs[PERSON_ATTR.build]),
             face,
             name: named ? (ent as Character).name : null,
           },

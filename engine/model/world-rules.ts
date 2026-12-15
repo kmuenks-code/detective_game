@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Slug, SubsystemId } from "./ids";
 import { AuthorizationKind } from "./legal";
+import { OffenseDisposition, OffenseLevel } from "./offense";
 import { Duration, GameTime } from "./time";
 
 /** Per-case noise budget (DESIGN §6.0). Defaults come from world rules; the manifest may override. */
@@ -62,11 +63,39 @@ export const BackgroundNames = z.strictObject({
 });
 export type BackgroundNames = z.infer<typeof BackgroundNames>;
 
+/**
+ * What people look like and where they live, for every character whose description isn't authored
+ * (background people, and any authored character who lacks one). Without it nobody is filled in.
+ */
+export const BackgroundPeople = z.strictObject({
+  /** Height ranges in cm, both ends included. */
+  heightCm: z
+    .array(z.strictObject({ from: z.number().int().min(50), to: z.number().int().max(250), weight: z.number().min(0) }).refine((b) => b.to >= b.from, { message: "to must not be below from", path: ["to"] }))
+    .min(1),
+  /** Relative share of each build. */
+  builds: z.strictObject({ slight: z.number().min(0), medium: z.number().min(0), heavy: z.number().min(0) }),
+  /** Street names for home addresses. */
+  streets: z.array(z.string().min(1)).min(1),
+});
+export type BackgroundPeople = z.infer<typeof BackgroundPeople>;
+
+/** Old offenses of background people, so that having a record says little by itself. */
+export const BackgroundOffenses = z.strictObject({
+  /** Share of background people with one. */
+  share: z.number().min(0).max(1),
+  /** How many years back they can go (never before the person was 18). */
+  maxYearsAgo: z.number().int().min(1),
+  catalog: z.array(z.strictObject({ charge: z.string().min(1), level: OffenseLevel, disposition: OffenseDisposition, weight: z.number().min(0) })).min(1),
+});
+export type BackgroundOffenses = z.infer<typeof BackgroundOffenses>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
   /** With names, every background vehicle gets a named owner, so registration lookups return people. */
   names: BackgroundNames.optional(),
+  people: BackgroundPeople.optional(),
+  offenses: BackgroundOffenses.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
@@ -97,6 +126,14 @@ export const RegistrationRules = z.strictObject({
   defaultSince: GameTime,
 });
 export type RegistrationRules = z.infer<typeof RegistrationRules>;
+
+export const LicenseRules = z.strictObject({
+  /** Characters this old or older have a driver's license. */
+  minAge: z.number().int().min(0),
+  /** When licenses were issued, unless the case authors one (game time, long before T0). */
+  issuedAt: GameTime,
+});
+export type LicenseRules = z.infer<typeof LicenseRules>;
 
 /**
  * Campaign-level rules of the world (DESIGN §11.2): the same action costs and behaves the same
@@ -131,6 +168,7 @@ export const WorldRules = z.strictObject({
   background: BackgroundRules.default({ trafficProfiles: {} }),
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
+  licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600 }),
 });
 export type WorldRules = z.infer<typeof WorldRules>;
 

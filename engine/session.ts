@@ -13,6 +13,8 @@ import type { EvidenceView } from "./model/evidence";
 import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
 import type { TimelineEntry, TimelineEntryInput } from "./model/timeline";
 import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./player/timeline";
+import { personPage, type PersonCheck, type PersonPage } from "./player/person";
+import type { PersonFieldId } from "./model/person";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
 import { playerTimeFormatter, entityLabel, knownContext } from "./runtime/known";
 import { attrsFor } from "./subsystems/vocabulary";
@@ -316,6 +318,46 @@ export class Session {
       entities,
       evidence: [v.id],
     };
+  }
+
+  // ---------- People (milestone 6.5) ----------
+
+  /** Everyone the player knows of, by name. */
+  people(): { id: string; label: string }[] {
+    const ctx = this.#context();
+    return this.#state.player.knownEntities
+      .map((id) => ctx.entity(id))
+      .filter((e) => e?.kind === "character")
+      .map((e) => ({ id: e!.id, label: e!.label }))
+      .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : a.id < b.id ? -1 : 1));
+  }
+
+  /** What the player's records say about one person they know, or undefined for anyone else (see engine/player/person). */
+  personPage(id: string): PersonPage | undefined {
+    const ctx = this.#context();
+    if (ctx.entity(id)?.kind !== "character") return undefined;
+    const { player } = this.#state;
+    const { subsystems } = this.#rt.baked.manifest;
+    const fields = new Set<PersonFieldId>();
+    for (const s of subsystems) {
+      for (const spec of Object.values(subsystemDef(s)?.evidence ?? {})) {
+        for (const a of spec.about ?? []) for (const f of Object.keys(a.fields)) fields.add(f as PersonFieldId);
+      }
+    }
+    // Requests still on their way have answered nothing yet.
+    const pending = new Set(player.pendingRequests.map((r) => r.seq));
+    const checks: PersonCheck[] = [];
+    for (const e of player.log) {
+      const action = this.#rt.baked.actions.get(e.actionId);
+      const answers = action && subsystemDef(action.subsystem)?.personChecks?.[action.resolve];
+      if (answers && e.target && e.result === "ok" && !pending.has(e.seq)) checks.push({ person: e.target, at: e.at, fields: answers });
+    }
+    return personPage(id, { records: this.#records(), ctx, fields, checks, notes: player.entityNotes[id as keyof typeof player.entityNotes] ?? "" });
+  }
+
+  /** Replaces the player's notes on something they know. No game time passes. */
+  setNote(entity: string, text: string): SessionStep {
+    return this.#workspace({ type: "set_note", entity: entity as never, text });
   }
 
   // ---------- Saving ----------

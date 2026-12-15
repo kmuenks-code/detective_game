@@ -50,7 +50,7 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
   return {
     spec: (category, subtype) => {
       const s = evidenceSpec(category, subtype);
-      return s ? { label: s.label, columns: s.columns } : undefined;
+      return s ? { label: s.label, columns: s.columns, ...(s.about ? { about: s.about } : {}) } : undefined;
     },
     entity: (id) => entities.get(id),
     placeWithParts: parts,

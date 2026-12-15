@@ -1,7 +1,9 @@
 import type { EntityKind } from "../model/ids";
 import { CCTV_VOCABULARY } from "./cctv.vocab";
 import { CORE_VOCABULARY } from "./core.vocab";
+import { LICENSES_VOCABULARY } from "./licenses.vocab";
 import { PLANNED_VOCABULARIES } from "./planned.vocab";
+import { POLICE_VOCABULARY } from "./police.vocab";
 import { VEHICLES_VOCABULARY } from "./vehicles.vocab";
 import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
 
@@ -11,12 +13,14 @@ import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
  * their vocabulary until they are built (milestone 8).
  */
 
-export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "field", "interviews", "media"] as const;
+export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "field", "interviews", "media"] as const;
 
 export const VOCABULARIES: readonly Vocabulary[] = [
   CORE_VOCABULARY,
   CCTV_VOCABULARY,
   VEHICLES_VOCABULARY,
+  LICENSES_VOCABULARY,
+  POLICE_VOCABULARY,
   { owner: "field" },
   { owner: "interviews" },
   { owner: "media" },

@@ -15,6 +15,8 @@ interface Props {
   onAddToTimeline: () => void;
   /** Open a timeline entry for editing. */
   onOpenEntry: (entryId: string) => void;
+  /** Open a person's page. */
+  onOpenPerson: (id: string) => void;
 }
 
 const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${m} min`);
@@ -24,7 +26,7 @@ const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${
  * obtained. From here the player can pivot to everything involving what it names, and list what
  * else they hold from around the same time and place.
  */
-export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry }: Props) {
+export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry, onOpenPerson }: Props) {
   const [minutes, setMinutes] = useState("15");
   const [linkError, setLinkError] = useState<string[]>([]);
   const [scope, setScope] = useState<NearbyScope>("place");
@@ -92,6 +94,14 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
             <button type="button" className="link" onClick={() => onFilter(pivotOn(id))}>
               Everything involving {labelOf(session, id)}
             </button>
+            {session.entityCard(id)?.kind === "character" && (
+              <>
+                {" · "}
+                <button type="button" className="link" aria-label={`Open ${labelOf(session, id)}'s page`} onClick={() => onOpenPerson(id)}>
+                  page
+                </button>
+              </>
+            )}
           </li>
         ))}
         {plates.map((p) => (

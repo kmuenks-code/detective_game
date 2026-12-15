@@ -492,3 +492,84 @@ button.link.danger {
   border-left-color: var(--bad);
   color: var(--bad);
 }
+
+/* People (milestone 6.5): the list on the left, one person's page on the right. */
+.people {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.people-list input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.people-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.person-pick {
+  width: 100%;
+  text-align: left;
+  border-color: transparent;
+  background: none;
+}
+.person-pick:hover {
+  border-color: var(--line);
+}
+.person-pick.active {
+  background: #eef4fa;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.person-page {
+  max-width: 640px;
+}
+.person-page .detail-head h2 {
+  font-size: 18px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.person-page h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 14px 0 4px;
+}
+.person-page dl {
+  margin: 0;
+}
+.person-page dl > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.person-page dt {
+  color: var(--muted);
+}
+.person-page dd {
+  margin: 0;
+  min-height: 1.3em;
+}
+.person-page textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+@media (max-width: 900px) {
+  .people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .people-list ul {
+    max-height: 180px;
+  }
+}

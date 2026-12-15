@@ -290,7 +290,8 @@ Every subsystem follows the same pattern: **entities + world events → a resolv
   - *Registration lookup:* plate → owner and vehicle; owner (person or organization) → vehicles; partial plate + make/model/color → candidate list.
   - *Plate readers:* fixed readers at chokepoints log every passing plate with a timestamp. Searchable by plate, partial plate, or time window. Retention per world rules.
   - The same `vehicle_pass` events feed plate readers, cameras and witness sightings, so they cross-check automatically.
-- **Police records and dispatch:**
+- **Driver's licenses (built in milestone 6.5):** person → age, height, weight, build and home address as the registry has them. Everyone old enough has one, so a lookup works the same for a suspect and a stranger.
+- **Police records and dispatch** (the records about people, i.e. criminal history, field contacts and missing-person reports, were built in milestone 6.5; the rest is milestone 8)**:**
   - Prior incident reports, field contacts (including who else was present), parking tickets, calls for service and 911 or dispatch logs by address, person or time.
   - Criminal history and active warrants.
   - Good for background detail. In a campaign, earlier cases' reports appear here.
@@ -357,6 +358,12 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
 ### 6.6 Player workspace
 
 - **Timeline:** entries linked to evidence ids, in four lanes (confirmed / reported / unverified / hypothesis), with overlap and gap highlighting and conflicting entries shown side by side.
+- **People:** one page per known person, built only from the records the player holds: description, work and relationships, vehicles and police records, and the player's own notes.
+  - Everyone has the same fields. A field nothing has filled is **blank**: no prompt and no suggested action. (Revisit after playtests if players need more.)
+  - Every value links to its records. Records that disagree both show; the page never picks one.
+  - A check that found nothing shows as "Nothing on file", with the time it was made.
+  - Heights use the same words as footage (short, average, tall), so a page can be compared with a figure on camera. The comparison is the player's to make.
+  - A new subsystem adds fields for its records (phones, finances, property) when it is built, not before.
 - **Board:** a node graph of people, places, evidence, and events. Edges are player-made, and theory edges are styled differently from evidence-backed edges.
 - **Notebook:** open questions, flags, and free notes.
 
@@ -452,8 +459,9 @@ Each milestone should end with something runnable and with tests.
    - **Second toy case.** Add `cases/case-002/`: small, in different data, using only existing mechanisms. From here on it loads, bakes and validates in the test suite at every milestone, so case-specific code is caught as soon as it appears.
 5. **Evidence browser and cross-reference** across categories.
 6. **Timeline workspace** with four lanes and evidence links.
+   - **6.5. People pages.** One page per known person (§6.6), and the records that fill it: the missing-person report held at the start, driver's licenses, and the police records about people. Every character, background people included, gets a full description at bake, so a blank never shows who matters.
 7. **Interviews:** topic-based, with stance, confrontation and topic-specific disclosures.
-8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, police records, public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization.
+8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, the rest of police records (incident reports, parking tickets, dispatch), public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization.
 9. **Board and notebook.**
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.

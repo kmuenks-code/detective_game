@@ -65,7 +65,7 @@ describe("checked vocabulary", () => {
 
   it("rejects unknown subsystems in the manifest", () => {
     const errs = errorsOf((raw) => fileData(raw, "manifest.json").subsystems.push("phones"));
-    expectError(errs, "manifest.json", "subsystems[5]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
+    expectError(errs, "manifest.json", "subsystems[7]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
   });
 
   it("warns when the case uses names of a built subsystem the manifest doesn't list", () => {
@@ -80,10 +80,7 @@ describe("checked vocabulary", () => {
     const c = loadRaw(toyRaw());
     expect(c.warnings).toEqual([]);
     const awaiting = Object.entries(c.vocabularyUse).filter(([owner]) => !isImplemented(owner));
-    expect(awaiting).toEqual([
-      ["phone", ["attrs.number", "call"]],
-      ["police_records", ["report_filed"]],
-    ]);
+    expect(awaiting).toEqual([["phone", ["attrs.number", "call"]]]);
   });
 
   it("checks that concealed people are actors of the event", () => {

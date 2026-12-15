@@ -1,6 +1,6 @@
 import type { EntityKind } from "../model/ids";
 import type { EvidenceView } from "../model/evidence";
-import type { ColumnSpec } from "../subsystems/types";
+import type { AboutPerson, ColumnSpec } from "../subsystems/types";
 import type { IdentifierFormat } from "../subsystems/vocab-types";
 
 /**
@@ -21,6 +21,8 @@ export interface KnownEntity {
 export interface KindSpec {
   label: string;
   columns: readonly ColumnSpec[];
+  /** What the record says about people, for their pages. */
+  about?: readonly AboutPerson[];
 }
 
 export interface QueryContext {
