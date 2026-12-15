@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActId, CtrId, EntityId, EvId, EvtId, FactId, FlagId, LocId, RuleId, SubsystemId } from "./ids";
+import { ActId, CtrId, EntityId, EvtId, FactId, FlagId, LocId, RuleId, Slug, SubsystemId } from "./ids";
 import { Duration, GameTime } from "./time";
 import { LegalBasis } from "./legal";
 
@@ -31,16 +31,33 @@ const noMixedWindow = {
   message: { message: "withinLast is relative to now: don't combine it with before/after", path: ["withinLast"] },
 };
 
-/** Matches held evidence by what it shows, since evidence ids are only created when records are pulled. */
+/**
+ * Matches held evidence by what it shows, never by id: evidence ids exist only at runtime, when
+ * records are pulled. All given fields must match the same item.
+ */
 export const EvidenceMatch = z
   .strictObject({
+    /** It derives from an event that establishes this fact. */
     establishesFact: FactId.optional(),
+    /** It derives from this event (or an instance of this template). */
     derivedFromEvent: EvtId.optional(),
+    /** Its subsystem. */
     category: SubsystemId.optional(),
+    /** Its kind within the subsystem (`vehicle`, `read`, `registration`...). */
+    subtype: Slug.optional(),
+    /** The camera, reader, record or witness it came from. */
+    source: EntityId.optional(),
+    /** It identifies this entity (a legible full plate, a recognized face, a registration's vehicle or owner). */
+    shows: EntityId.optional(),
+    /** What it records happened in this window (`after` inclusive, `before` exclusive). */
+    eventTime: z
+      .strictObject({ after: GameTime.optional(), before: GameTime.optional() })
+      .refine((w) => w.after !== undefined || w.before !== undefined, { message: "Give after, before or both" })
+      .optional(),
     legalBasisIn: z.array(LegalBasis).min(1).optional(),
   })
   .refine((m) => Object.values(m).some((v) => v !== undefined), {
-    message: "hasEvidenceMatching needs at least one of establishesFact, derivedFromEvent, category, legalBasisIn",
+    message: "hasEvidenceMatching needs at least one field (establishesFact, derivedFromEvent, category, subtype, source, shows, eventTime, legalBasisIn)",
   });
 export type EvidenceMatch = z.infer<typeof EvidenceMatch>;
 
@@ -64,7 +81,6 @@ const CounterTest = z.tuple([CtrId, z.number().int()]);
 
 /** Operator → operand schema for every non-recursive form. */
 const LEAF_OPERANDS = {
-  hasEvidence: EvId,
   hasEvidenceMatching: EvidenceMatch,
   knowsEntity: EntityId,
   visited: LocId,
@@ -137,6 +153,15 @@ export const Condition: z.ZodType<Condition> = z.unknown().transform((input, ctx
     return z.NEVER;
   }
   const op = keys[0]!;
+  if (op === "hasEvidence") {
+    ctx.addIssue({
+      code: "custom",
+      message: `Evidence ids exist only at runtime, so case data can't name one: use "hasEvidenceMatching" (what the evidence shows: category, source, shows, eventTime...)`,
+      path: [op],
+      input,
+    });
+    return z.NEVER;
+  }
   const schema = operandSchema(op);
   if (!schema) {
     ctx.addIssue({

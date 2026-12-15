@@ -1,0 +1,44 @@
+import type { EntityCard, PlayerState, Session } from "../../engine/public";
+
+const KIND_LABELS: Record<string, string> = {
+  character: "People",
+  location: "Places",
+  organization: "Organizations",
+  vehicle: "Vehicles",
+  source: "Records sources",
+};
+
+/** What the player knows about, grouped by kind, with each entity's public attributes. */
+export function KnownEntities({ session, player }: { session: Session; player: PlayerState }) {
+  const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined);
+  const kinds = [...new Set(cards.map((c) => c.kind))].sort();
+  return (
+    <section className="panel">
+      <h2>Known</h2>
+      {kinds.map((k) => (
+        <details key={k} open={k !== "location"}>
+          <summary>
+            {KIND_LABELS[k] ?? k.replace(/_/g, " ")} ({cards.filter((c) => c.kind === k).length})
+          </summary>
+          <ul className="known">
+            {cards
+              .filter((c) => c.kind === k)
+              .sort((a, b) => a.label.localeCompare(b.label))
+              .map((c) => (
+                <li key={c.id}>
+                  {c.label}
+                  {Object.entries(c.attrs)
+                    .filter(([name]) => name !== "name")
+                    .map(([name, v]) => (
+                      <div key={name} className="attr">
+                        {name}: {String(v).replace(/_/g, " ")}
+                      </div>
+                    ))}
+                </li>
+              ))}
+          </ul>
+        </details>
+      ))}
+    </section>
+  );
+}

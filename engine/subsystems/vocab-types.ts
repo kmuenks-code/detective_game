@@ -1,0 +1,83 @@
+import type { z } from "zod";
+import type { EntityKind } from "../model/ids";
+
+/**
+ * Checked vocabulary (DESIGN §9 milestone 4, §11.1): the names case data may use for event types,
+ * entity attributes, link types and source types. Each name is registered by the subsystem that
+ * reads it (its `owner`), so a typo can't silently hide evidence. Pure data: this file and the
+ * `*.vocab.ts` files import nothing that projects evidence, so the model layer can read them.
+ */
+
+/**
+ * Which actors an event physically places where (used by the physical-consistency check, by
+ * cameras, and later by anything that asks "where was X at time t"):
+ *   colocated  every placeable actor is at `location` during [t, tEnd]
+ *   movement   actors are at `payload.from` at t and at `location` at tEnd
+ *   remote     actors are not placed by this event (calls, texts, records)
+ */
+export type Presence = "colocated" | "movement" | "remote";
+
+export interface PayloadRef {
+  /** Path inside `payload`. */
+  key: string;
+  id: string;
+  /** The id must also be one of the event's actors. */
+  mustBeActor?: boolean;
+}
+
+export interface EventTypeDef {
+  presence: Presence;
+  /** Movement types and the like need a `location`. */
+  requiresLocation?: boolean;
+  payload?: z.ZodType;
+  /** Ids inside the payload, so the loader can check they resolve. */
+  refs?: (payload: Record<string, unknown>) => PayloadRef[];
+  /**
+   * Whether a camera covering the place can see the actors (default true). False for events that
+   * exist only as network or paper records (a phone ping).
+   */
+  observable?: boolean;
+  /** People in a vehicle that is also an actor ride inside it: cameras see the vehicle, not them. */
+  occupantsHidden?: boolean;
+  doc: string;
+}
+
+export interface AttrDef {
+  name: string;
+  /** Entity kinds that may carry it. */
+  kinds: readonly EntityKind[];
+  /** For sources: only these source types (`attrs.sourceType`). Omit for every source. */
+  sourceTypes?: readonly string[];
+  schema: z.ZodType;
+  /** Shown to the player on the entity's card once they know the entity. */
+  public?: boolean;
+  doc: string;
+}
+
+export interface LinkDef {
+  from: readonly EntityKind[];
+  to: readonly EntityKind[];
+  doc: string;
+}
+
+export interface Vocabulary {
+  /** The subsystem that reads these names, or `core` (the engine itself: presence, knowledge, display). */
+  owner: string;
+  eventTypes?: Readonly<Record<string, EventTypeDef>>;
+  attrs?: readonly AttrDef[];
+  links?: Readonly<Record<string, LinkDef>>;
+  /** Values of a source's `attrs.sourceType`. */
+  sourceTypes?: Readonly<Record<string, { doc: string }>>;
+}
+
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** A payload reference, if the key holds a string. */
+export const refIf = (key: string, v: unknown, mustBeActor = false): PayloadRef[] => {
+  const id = str(v);
+  return id ? [{ key, id, mustBeActor }] : [];
+};
+
+/** Payload references for every string in an array. */
+export const refsIn = (key: string, v: unknown): PayloadRef[] =>
+  Array.isArray(v) ? v.flatMap((x, i) => refIf(`${key}.${i}`, x)) : [];

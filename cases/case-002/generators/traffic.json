@@ -1,0 +1,36 @@
+{
+  "generators": [
+    {
+      "id": "case-002:gen.cr7_traffic",
+      "type": "vehicle_traffic",
+      "description": "Through traffic on County Road 7, past the plate reader.",
+      "location": "case-002:loc.county_road_7",
+      "subsystem": "vehicles",
+      "window": { "from": "D-2 08:00", "to": "D2 08:00" },
+      "profile": "town_side_street",
+      "scale": 2,
+      "directions": ["north", "south"]
+    },
+    {
+      "id": "case-002:gen.gas_station_traffic",
+      "type": "vehicle_traffic",
+      "description": "Cars stopping at the pumps.",
+      "location": "case-002:loc.gas_station",
+      "subsystem": "cctv",
+      "window": { "from": "D-2 08:00", "to": "D2 08:00" },
+      "profile": "town_side_street",
+      "scale": 1.5,
+      "directions": ["in", "out"]
+    },
+    {
+      "id": "case-002:gen.crossing_traffic",
+      "type": "vehicle_traffic",
+      "description": "Traffic through the crossing.",
+      "location": "case-002:loc.crossing",
+      "subsystem": "cctv",
+      "window": { "from": "D-2 08:00", "to": "D2 08:00" },
+      "profile": "town_side_street",
+      "directions": ["north", "south", "east", "west"]
+    }
+  ]
+}

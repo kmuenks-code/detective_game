@@ -25,7 +25,7 @@ function delivery(extra: Record<string, unknown> = {}) {
     slots: { helper: { values: [{ who: N }, { who: E }] } },
     events: [
       { id: `${NS}:evt.delivery`, type: "delivery", actors: [O, "$helper.who"], location: BAKERY, tags: ["background"] },
-      { id: `${NS}:evt.delivery_note`, offset: "30m", duration: "10m", type: "paperwork", actors: [O], location: BAKERY, payload: { by: "$helper.who" }, tags: ["background"] },
+      { id: `${NS}:evt.delivery_note`, offset: "30m", duration: "10m", type: "document_prepared", actors: [O], location: BAKERY, payload: { by: "$helper.who" }, tags: ["background"] },
     ],
     ...extra,
   };
@@ -99,7 +99,7 @@ describe("event series expansion", () => {
     expect(times("x")).toEqual(a);
     expect(times("y")).not.toEqual(a);
     a.forEach((t, i) => expect(Math.abs(t - (-30 * 1440 - 120 + i * 1440))).toBeLessThanOrEqual(20));
-    const other = { ...delivery(), id: `${NS}:series.other`, events: [{ id: `${NS}:evt.other`, type: "x", actors: [N], location: MAIN, tags: ["background"] }] };
+    const other = { ...delivery(), id: `${NS}:series.other`, events: [{ id: `${NS}:evt.other`, type: "sighting", actors: [N], location: MAIN, tags: ["background"] }] };
     expect(times("x", other)).toEqual(a);
   });
 

@@ -17,6 +17,8 @@ export const ActCommand = z.strictObject({
   authorization: AuthorizationKind.optional(),
   /** Evidence cited as justification (graded from milestone 8). */
   citations: z.array(EvId).default([]),
+  /** For actions with a query (a plate search...): the query's fields. */
+  query: z.record(z.string(), z.json()).optional(),
 });
 export type ActCommand = z.infer<typeof ActCommand>;
 

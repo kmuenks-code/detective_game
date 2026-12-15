@@ -8,8 +8,9 @@ const id = (kind: string, slug: string) => `${NS}:${kind}.${slug}`;
 
 /** One example of every operator (all must parse). */
 const EXAMPLES: Record<string, unknown> = {
-  hasEvidence: { hasEvidence: id("ev", "footage") },
-  hasEvidenceMatching: { hasEvidenceMatching: { establishesFact: id("fact", "x"), legalBasisIn: ["consent"] } },
+  hasEvidenceMatching: {
+    hasEvidenceMatching: { establishesFact: id("fact", "x"), category: "cctv", subtype: "vehicle", source: id("src", "cam"), shows: id("veh", "van"), eventTime: { after: -60, before: 0 }, legalBasisIn: ["consent"] },
+  },
   knowsEntity: { knowsEntity: id("veh", "van") },
   visited: { visited: id("loc", "lot") },
   timeBefore: { timeBefore: 1440 },
@@ -63,6 +64,10 @@ describe("Condition parsing", () => {
     expect(issues[0]!.path).toEqual(["hasEvidnce"]);
   });
 
+  it("rejects hasEvidence (evidence ids exist only at runtime) and points to hasEvidenceMatching", () => {
+    expect(reject({ hasEvidence: id("ev", "x") })[0]!.message).toMatch(/hasEvidenceMatching/);
+  });
+
   it("points errors at the exact operand, through nesting", () => {
     const issues = reject({ all: [{ timeAfter: 0 }, { not: { counterAtLeast: ["case-000:loc.wrong", 2] } }] });
     expect(issues[0]!.path).toEqual(["all", 1, "not", "counterAtLeast", 0]);
@@ -74,6 +79,8 @@ describe("Condition parsing", () => {
     reject({ entityAt: [id("veh", "van"), id("char", "notaplace")] }); // second must be a location
     reject({ all: [] }); // empty combinator
     reject({ hasEvidenceMatching: {} }); // needs at least one field
+    reject({ hasEvidenceMatching: { eventTime: {} } }); // a window needs a bound
+    reject({ hasEvidenceMatching: { evidenceId: id("ev", "x") } }); // strict
     reject({ actionTaken: { id: id("act", "x"), minCount: 0 } });
     reject({ actionTaken: { id: id("act", "x"), extra: true } }); // strict
     reject({ campaignFlag: "case-000:char.x" });
@@ -84,7 +91,6 @@ describe("Condition parsing", () => {
 
 interface FakeState {
   now: number;
-  evidence: string[];
   matching: (m: EvidenceMatch) => boolean;
   known: string[];
   visited: string[];
@@ -100,7 +106,6 @@ interface FakeState {
 function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
   const s: FakeState = {
     now: 0,
-    evidence: [],
     matching: () => false,
     known: [],
     visited: [],
@@ -114,7 +119,6 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
   };
   return {
     now: () => s.now,
-    hasEvidence: (x) => s.evidence.includes(x),
     hasEvidenceMatching: (m) => s.matching(m),
     knowsEntity: (x) => s.known.includes(x),
     visited: (x) => s.visited.includes(x),
@@ -147,15 +151,12 @@ describe("Condition evaluation", () => {
     expect(ev({ counterBelow: [id("ctr", "missing"), 1] }, ctx)).toBe(true);
   });
 
-  it("player knowledge: evidence, matching, known entities, visited", () => {
+  it("player knowledge: evidence matching, known entities, visited", () => {
     const ctx = fakeContext({
-      evidence: [id("ev", "a")],
       matching: (m) => m.establishesFact === id("fact", "x"),
       known: [id("veh", "van")],
       visited: [id("loc", "lot")],
     });
-    expect(ev({ hasEvidence: id("ev", "a") }, ctx)).toBe(true);
-    expect(ev({ hasEvidence: id("ev", "b") }, ctx)).toBe(false);
     expect(ev({ hasEvidenceMatching: { establishesFact: id("fact", "x") } }, ctx)).toBe(true);
     expect(ev({ hasEvidenceMatching: { establishesFact: id("fact", "y") } }, ctx)).toBe(false);
     expect(ev({ knowsEntity: id("veh", "van") }, ctx)).toBe(true);

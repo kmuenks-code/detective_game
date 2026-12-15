@@ -22,7 +22,8 @@ const MANIFEST = "manifest.json";
  *  - subsystems used by actions / consent / evidence matches are listed in the manifest
  *  - outcome priorities are unique; a character's knowledge doesn't repeat a fact
  *  - authored ids don't use the reserved `gen.` slug prefix
- *  - registered event types have valid payloads (see model/event-types.ts)
+ *  - event payloads match their registered type (see engine/subsystems/*.vocab.ts; names are
+ *    checked in vocabulary-check.ts)
  *  - travel entries name locations, once per pair; generator configs reference real data
  *  - standard actions (`campaign:act.*`) exist and belong to a listed subsystem; cases don't redefine them
  *  - relocations move entities that have a location, and log an `entity_relocated` event
@@ -170,6 +171,9 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
       ref(ch, file, [...path, "unseen", i]);
       if (e.actors.includes(ch)) err(file, [...path, "unseen", i], `${ch} is an actor of this event, so it can't also be unseen`);
     });
+    e.concealed?.forEach((ch, i) => {
+      if (!e.actors.includes(ch)) err(file, [...path, "concealed", i], `${ch} must be an actor of this event to be concealed`);
+    });
     eventType(e, file, path);
     e.facts.forEach((f, i) => {
       ref(f, file, [...path, "facts", i]);
@@ -181,7 +185,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
 
   const eventType = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
     const def = eventTypeDef(e.type);
-    if (!def) return; // unregistered types are allowed (treated as colocated) and listed by case:check
+    if (!def) return; // unknown types are reported by the vocabulary check
     if (def.requiresLocation && !e.location) err(file, [...path, "location"], `"${e.type}" events need a location`);
     if (def.payload) {
       const r = def.payload.safeParse(e.payload);

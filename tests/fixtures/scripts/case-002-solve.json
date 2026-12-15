@@ -1,0 +1,27 @@
+{
+  "description": "Solve: gas station footage gives a partial plate, the County Road 7 reader puts the pickup on the road, a registration lookup on the partial plate names the owner.",
+  "commands": [
+    { "type": "act", "action": "campaign:act.visit", "target": "case-002:loc.gas_station" },
+    {
+      "type": "act",
+      "action": "campaign:act.request_footage",
+      "target": "case-002:src.gas_station_camera",
+      "window": { "from": -660, "to": -600 },
+      "authorization": "consent"
+    },
+    { "type": "act", "action": "campaign:act.visit", "target": "case-002:loc.county_road_7" },
+    {
+      "type": "act",
+      "action": "campaign:act.pull_plate_reads",
+      "target": "case-002:src.cr7_plate_reader",
+      "window": { "from": -660, "to": -600 }
+    },
+    { "type": "wait", "until": "inbox" },
+    { "type": "wait", "until": "inbox" },
+    {
+      "type": "act",
+      "action": "campaign:act.registration_lookup",
+      "query": { "plate": "K?R-44?1", "bodyType": "pickup" }
+    }
+  ]
+}

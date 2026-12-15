@@ -4,8 +4,6 @@ import { buildCase, parseStandardActions, parseWorldRules, type LoadedCase, type
 import type { ActionDef } from "../engine/model/action";
 import type { LoadError } from "../engine/load/errors";
 import type { WorldRules } from "../engine/model/world-rules";
-import type { EvidenceView } from "../engine/model/evidence";
-import type { EvtId, SubsystemId } from "../engine/model/ids";
 import type { Command } from "../engine/runtime/commands";
 import { makeRuntime, startGame, step, type GameOptions, type GameState, type Runtime } from "../engine/runtime/game";
 import type { Resolver } from "../engine/runtime/resolvers";
@@ -71,38 +69,8 @@ export function rulesCopy(): WorldRules {
 
 // ---------- Runtime helpers (milestone 3) ----------
 
-
-/**
- * Test stand-in for the CCTV resolver (the real one is milestone 4): one observation per
- * vehicle_pass at a place the camera covers, inside the requested window and the retention bound.
- */
-export const fakeCctv: Resolver = (input, world) => {
-  const cam = input.target;
-  if (!cam || !input.window) return { evidence: [], reveals: [] };
-  const covered = new Set(cam.links.filter((l) => l.rel === "covers").map((l) => l.to as string));
-  const from = Math.max(input.window.from, input.retainedFrom ?? -Infinity);
-  const evidence = world
-    .events()
-    .filter((e) => e.type === "vehicle_pass" && e.location && covered.has(e.location) && e.t >= from && e.t <= input.window!.to)
-    .map((e) => ({
-      view: {
-        category: "cctv" as SubsystemId,
-        subtype: "vehicle_observation",
-        source: cam.id,
-        eventTime: e.t,
-        characters: [],
-        locations: [e.location!],
-        data: { vehicle: e.payload["vehicle"] ?? null },
-        reliability: 0.95,
-      } satisfies Omit<EvidenceView, "id" | "acquiredAt">,
-      derivedFrom: [e.id as EvtId],
-      relevance: e.tags.includes("core") ? ("direct" as const) : ("background" as const),
-    }));
-  return { evidence, reveals: [] };
-};
-
-/** The toy case, baked, as a runtime (with the stand-in CCTV resolver unless `resolvers` says otherwise). */
-export function toyRuntime(raw: RawCaseFiles = toyRaw(), resolvers: Readonly<Record<string, Resolver>> = { cctv_pull: fakeCctv }, campaign?: unknown): Runtime {
+/** The toy case, baked, as a runtime (the subsystems' resolvers, with `resolvers` overriding some). */
+export function toyRuntime(raw: RawCaseFiles = toyRaw(), resolvers: Readonly<Record<string, Resolver>> = {}, campaign?: unknown): Runtime {
   const r = bakeCase(loadRaw(raw, loadWorldRules(), campaign));
   if (!r.ok) throw new Error(formatErrors(r.errors));
   return makeRuntime(r.baked, resolvers);

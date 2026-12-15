@@ -51,7 +51,7 @@ describe("case-000 loads", () => {
     expect(c.events).toHaveLength(8);
     expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(4); // the standard actions of its four subsystems
+    expect(c.actions.size).toBe(8); // the standard actions of its five subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -349,6 +349,10 @@ describe("parseStandardActions", () => {
       "campaign:act.visit",
       "campaign:act.interview",
       "campaign:act.request_footage",
+      "campaign:act.pull_plate_reads",
+      "campaign:act.search_plate_reads",
+      "campaign:act.registration_lookup",
+      "campaign:act.vehicles_by_owner",
       "campaign:act.media_appeal",
     ]);
   });

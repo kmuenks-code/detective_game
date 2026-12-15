@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "case-002",
+  "title": "The Crossing (toy case)",
+  "briefing": "Toy case for engine tests. Late last night a cyclist was struck at the rural crossing of County Road 7 and the farm lane. The driver did not stop. The cyclist was found by a passing motorist and is in hospital.",
+  "timeLimit": 2880,
+  "t0Calendar": "2026-04-03T08:00",
+  "t0DayNumber": 0,
+  "seed": "case-002",
+  "subsystems": ["field", "interviews", "cctv", "vehicles"],
+  "startLocation": "case-002:loc.sheriff_office",
+  "knownAtStart": [
+    "case-002:loc.crossing",
+    "case-002:loc.gas_station",
+    "case-002:loc.county_road_7",
+    "case-002:loc.farm_lane",
+    "case-002:org.gas_station",
+    "case-002:char.cyclist"
+  ],
+  "noise": {
+    "witnessInaccuracies": 1,
+    "deliberateLies": 1,
+    "redHerrings": 0,
+    "maliciousTips": 0
+  },
+  "outcomes": [
+    {
+      "id": "case-002:outcome.driver_identified",
+      "label": "Driver identified: registration and a plate read put the pickup on the road at the time",
+      "priority": 20,
+      "terminal": true,
+      "trigger": {
+        "all": [
+          { "hasEvidenceMatching": { "category": "vehicles", "subtype": "registration", "shows": "case-002:char.driver", "legalBasisIn": ["none", "consent"] } },
+          {
+            "hasEvidenceMatching": {
+              "category": "vehicles",
+              "subtype": "read",
+              "shows": "case-002:veh.pickup",
+              "eventTime": { "after": "D-1 21:10", "before": "D-1 22:10" },
+              "legalBasisIn": ["none", "consent"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "case-002:outcome.time_up",
+      "label": "Ran out of time",
+      "priority": 10,
+      "terminal": true,
+      "trigger": { "timeAfter": 2880 }
+    }
+  ]
+}

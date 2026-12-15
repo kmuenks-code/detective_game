@@ -52,7 +52,7 @@ export interface GeneratorStats {
 }
 
 export interface GeneratorOutput {
-  entities: Entity[];
+  entities: (Entity | Character)[];
   events: WorldEvent[];
   /** Which generator produced each generated id. */
   producedBy: Map<string, string>;

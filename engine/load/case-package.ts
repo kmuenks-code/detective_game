@@ -15,9 +15,11 @@ import { CampaignContext, emptyCampaignContext } from "../model/state";
 import { RuleOverride, WorldRules } from "../model/world-rules";
 import { formatPath, type DataPath, type LoadError, type Located } from "./errors";
 import { checkIntegrity } from "./integrity";
+import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
-import { isResolverKey } from "../runtime/resolvers";
+import { SUBSYSTEMS, SUBSYSTEM_RESOLVERS, querySpec } from "../subsystems/registry";
+import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
 import { applyOverrides } from "./overrides";
 import { anchorFrom, resolveTimeNotation } from "./time-notation";
 
@@ -151,6 +153,10 @@ export interface LoadedCase {
   setting?: SettingManifest | undefined;
   /** Files present in folders that this milestone doesn't load yet. */
   skipped: readonly string[];
+  /** Problems that don't stop the case from loading (e.g. a subsystem the data needs isn't listed). */
+  warnings: readonly LoadError[];
+  /** Registered names the case uses, by owning subsystem (see vocabulary-check.ts). */
+  vocabularyUse: Readonly<Record<string, readonly string[]>>;
 }
 
 export type LoadResult = { ok: true; case: LoadedCase } | { ok: false; errors: LoadError[] };
@@ -314,6 +320,8 @@ export function buildCase(
 
   const parsed: ParsedCase = { manifest: manifestResult.data, setting, collections, campaign: campaignResult.data, standardActions };
   errors.push(...checkIntegrity(parsed));
+  const vocabulary = checkVocabulary(parsed);
+  errors.push(...vocabulary.errors);
 
   const { rules: effectiveRules, errors: overrideErrors } = applyOverrides(worldRules, collections.overrides, parsed.setting?.root);
   errors.push(...overrideErrors);
@@ -326,10 +334,16 @@ export function buildCase(
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, case: assemble(parsed, effectiveRules, skipped) };
+  return { ok: true, case: { ...assemble(parsed, effectiveRules, skipped), warnings: vocabulary.warnings, vocabularyUse: vocabulary.use } };
 }
 
-/** World-rules keys that actions and sources name must exist in the effective rules; resolver keys must be registered. */
+/**
+ * Checks that need the effective world rules or the subsystem registry:
+ *  - world-rules keys that actions and sources name exist
+ *  - an action's resolver and query belong to the action's subsystem
+ *  - each listed subsystem's own entity checks pass
+ *  - a retention override for a key other than a source type is named by some source (`attrs.retention`)
+ */
 function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
   const errors: LoadError[] = [];
   const actions: Located<ActionDef>[] = [
@@ -343,7 +357,31 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
     if (a.processingTime !== undefined && typeof a.processingTime !== "number" && rules.requestTimes[a.processingTime.rule] === undefined) {
       errors.push({ file, path: formatPath([...path, "processingTime", "rule"]), message: `World rules have no requestTimes.${a.processingTime.rule}` });
     }
-    if (!isResolverKey(a.resolve)) errors.push({ file, path: formatPath([...path, "resolve"]), message: `No resolver "${a.resolve}" is registered` });
+    const r = SUBSYSTEM_RESOLVERS[a.resolve];
+    if (!r) errors.push({ file, path: formatPath([...path, "resolve"]), message: `No resolver "${a.resolve}" is registered` });
+    else if (r.subsystem !== a.subsystem) {
+      errors.push({ file, path: formatPath([...path, "resolve"]), message: `Resolver "${a.resolve}" belongs to subsystem "${r.subsystem}", not "${a.subsystem}"` });
+    }
+    if (a.params.query !== undefined && !querySpec(a.subsystem, a.params.query)) {
+      errors.push({ file, path: formatPath([...path, "params", "query"]), message: `Subsystem "${a.subsystem}" registers no query "${a.params.query}"` });
+    }
+  }
+  const listed = parsed.manifest.subsystems.map((s) => SUBSYSTEMS[s]).filter((s) => s !== undefined);
+  for (const { value: e, file, path } of [...parsed.collections.entities, ...parsed.collections.characters]) {
+    for (const s of listed) s.checkEntity?.(e, rules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
+  }
+  const namedRetention = new Set(parsed.collections.entities.map((l) => l.value.attrs["retention"]).filter((k): k is string => typeof k === "string"));
+  for (const { value: o, file, path } of parsed.collections.overrides) {
+    const segs = o.rule.split(".");
+    if (segs[0] !== "retention" || segs.length !== 2) continue;
+    const key = segs[1]!;
+    if (!SOURCE_TYPE_REGISTRY.has(key) && !namedRetention.has(key)) {
+      errors.push({
+        file,
+        path: formatPath([...path, "rule"]),
+        message: `No source uses retention "${key}": name it on the source it applies to (attrs.retention), or override a source type's default (retention.<sourceType>)`,
+      });
+    }
   }
   for (const { value: e, file, path } of parsed.collections.entities) {
     const key = e.attrs["retention"];
@@ -356,7 +394,7 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
   return errors;
 }
 
-function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[]): LoadedCase {
+function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[]): Omit<LoadedCase, "warnings" | "vocabularyUse"> {
   const c = parsed.collections;
 
   const knowledgeByChar = new Map<string, Character["knowledge"]>();

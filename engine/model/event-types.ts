@@ -1,79 +1,27 @@
-import { z } from "zod";
 import type { WorldEvent } from "./event";
-import { EntityId, LocId, Slug, VehId, parseId, type IdKind } from "./ids";
+import { parseId, type IdKind } from "./ids";
+import { EVENT_TYPE_REGISTRY } from "../subsystems/vocabulary";
+import type { EventTypeDef, Presence } from "../subsystems/vocab-types";
 
 /**
- * Registry of generic world-event types. Each type declares:
- *
- *  - `presence`: which actors the event physically places where (used by the physical-consistency
- *    check, and later by anything that asks "where was X at time t"):
- *      colocated  every placeable actor is at `location` during [t, tEnd]   (the default)
- *      movement   actors are at `payload.from` at t and at `location` at tEnd
- *      remote     actors are not placed by this event (calls, texts)
- *  - `payload`: an optional schema for `payload`.
- *  - `refs`: ids inside the payload, so the loader can check they resolve.
- *
- * Types not listed here are allowed and treated as `colocated`; `case:check` lists them so typos
- * stand out. Presence is never inferred from links: a phone is placed only by events it's in.
+ * Event types and where events put their actors. Types are registered by the subsystems that read
+ * them (engine/subsystems/*.vocab.ts); an unregistered type is a load error.
  */
 
-export type Presence = "colocated" | "movement" | "remote";
+export type { EventTypeDef, PayloadRef, Presence } from "../subsystems/vocab-types";
 
-export interface PayloadRef {
-  /** Path inside `payload`. */
-  key: string;
-  id: string;
-  /** The id must also be one of the event's actors. */
-  mustBeActor?: boolean;
-}
+export const EVENT_TYPES: Readonly<Record<string, EventTypeDef>> = Object.fromEntries([...EVENT_TYPE_REGISTRY].map(([name, o]) => [name, o.def]));
 
-export interface EventTypeDef {
-  presence: Presence;
-  /** Movement types and the like need a `location`. */
-  requiresLocation?: boolean;
-  payload?: z.ZodType;
-  refs?: (payload: Record<string, unknown>) => PayloadRef[];
-}
-
-const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
-const refIf = (key: string, v: unknown, mustBeActor = false): PayloadRef[] => {
-  const id = str(v);
-  return id ? [{ key, id, mustBeActor }] : [];
-};
-
-export const EVENT_TYPES: Readonly<Record<string, EventTypeDef>> = {
-  /**
-   * A vehicle passes a point (seen by cameras, plate readers, witnesses). Plate, color and body
-   * type come from the vehicle entity, never from the payload, so every record agrees.
-   */
-  vehicle_pass: {
-    presence: "colocated",
-    requiresLocation: true,
-    payload: z.strictObject({ vehicle: VehId, direction: Slug.optional() }),
-    refs: (p) => refIf("vehicle", p["vehicle"], true),
-  },
-  vehicle_parked: { presence: "colocated", requiresLocation: true },
-  sighting: { presence: "colocated", requiresLocation: true },
-  /** A journey: actors leave `payload.from` at t and arrive at `location` at tEnd. */
-  trip: {
-    presence: "movement",
-    requiresLocation: true,
-    payload: z.strictObject({ from: LocId, mode: Slug.optional() }),
-    refs: (p) => refIf("from", p["from"]),
-  },
-  /** An entity is moved (towed, carried) to `location`, optionally from `payload.from`. */
-  entity_relocated: {
-    presence: "movement",
-    requiresLocation: true,
-    payload: z.strictObject({ entity: EntityId, from: LocId.optional() }),
-    refs: (p) => [...refIf("entity", p["entity"], true), ...refIf("from", p["from"])],
-  },
-  call: { presence: "remote" },
-  text: { presence: "remote" },
-};
+/** Where a movement event's actors start: `payload.from`. */
+export const MOVEMENT_FROM = "from";
 
 export function eventTypeDef(type: string): EventTypeDef | undefined {
   return EVENT_TYPES[type];
+}
+
+/** The subsystem that registered an event type (`core` for engine-wide types). */
+export function eventTypeOwner(type: string): string | undefined {
+  return EVENT_TYPE_REGISTRY.get(type)?.owner;
 }
 
 export function presenceOf(type: string): Presence {
@@ -97,6 +45,8 @@ export interface Placement {
   eventId: string;
 }
 
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
 /** Where an event puts each of its placeable actors. */
 export function placementsOf(e: Pick<WorldEvent, "id" | "type" | "t" | "tEnd" | "actors" | "location" | "payload">): Placement[] {
   const presence = presenceOf(e.type);
@@ -108,7 +58,7 @@ export function placementsOf(e: Pick<WorldEvent, "id" | "type" | "t" | "tEnd" | 
     if (presence === "colocated") {
       out.push({ entity, location: e.location, t: e.t, tEnd: end, eventId: e.id });
     } else {
-      const from = str(e.payload["from"]);
+      const from = str(e.payload[MOVEMENT_FROM]);
       if (from) out.push({ entity, location: from, t: e.t, tEnd: e.t, eventId: e.id });
       out.push({ entity, location: e.location, t: end, tEnd: end, eventId: e.id });
     }

@@ -17,10 +17,15 @@ export type {
   CaseEnd,
   TimeWindow,
 } from "./model/state";
-// Runtime (milestone 3): what the player can do and what came of it. GameState itself is NOT
-// exported: it holds the hidden WorldRuntime. The UI will drive games through a facade that
-// hands it only PlayerState (milestone 4).
+// Runtime: what the player can do and what came of it. GameState itself is NOT exported: it holds
+// the hidden WorldRuntime. The UI drives games through Session, which hands out only player data.
 export type { Command, ActCommand, WaitCommand } from "./runtime/commands";
 export type { ActionOffer, ActionResult } from "./runtime/game";
+export type { QueryValues, ResultNote } from "./model/state";
+export type { QueryField, ColumnSpec, FieldFormat } from "./subsystems/types";
+export type { RawCaseFiles, RawFile, RawSettingFiles } from "./load/case-package";
+export type { LoadError } from "./load/errors";
+export { openCase, Session } from "./session";
+export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, ActInput, SessionStep, OpenResult } from "./session";
 export type { GameTime, Duration } from "./model/time";
 export { formatGameTime, MINUTE, HOUR, DAY } from "./model/time";

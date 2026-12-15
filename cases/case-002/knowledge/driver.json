@@ -1,0 +1,26 @@
+{
+  "knowledge": [
+    {
+      "character": "case-002:char.driver",
+      "entries": [
+        {
+          "factId": "case-002:fact.driver_was_driving",
+          "belief": "true",
+          "disclosure": {
+            "default": "if_confronted",
+            "lieWith": "case-002:fact.driver_home_all_evening",
+            "unlockedBy": [
+              {
+                "hasEvidenceMatching": {
+                  "category": "vehicles",
+                  "subtype": "read",
+                  "shows": "case-002:veh.pickup"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

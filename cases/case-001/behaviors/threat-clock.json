@@ -38,7 +38,7 @@
               "duration": "4m",
               "type": "tip_call",
               "actors": ["case-001:char.driver_b", "case-001:phone.driver_b"],
-              "payload": { "claim": "Saw Daniel at the Columbus bus station on Monday morning", "claimFact": "case-001:fact.columbus_sighting" },
+              "payload": { "claim": "Saw Daniel at the Columbus bus station on Monday morning", "claims": ["case-001:fact.columbus_sighting"] },
               "tags": ["red_herring"]
             }
           ]

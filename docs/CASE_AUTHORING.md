@@ -150,7 +150,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 {
   "id": "case-000:veh.van",
   "kind": "vehicle",
-  "attrs": { "type": "van", "color": "white", "plate": "TOY-001" },
+  "attrs": { "bodyType": "van", "color": "white", "plate": "TOY-001" },
   "links": [{ "rel": "registered_to", "to": "case-000:org.bakery" }],
   "initialLocation": "case-000:loc.river_lot"
 }
@@ -160,13 +160,15 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 |---|---|---|
 | `id` | entity id | kind prefix must match `kind` |
 | `kind` | `location` `vehicle` `phone` `account` `organization` `object` `social_account` `property` `source` | characters go in `characters` |
-| `attrs` | JSON object, default `{}` | free-form: plate, color, address, camera quality... |
-| `links` | `{ rel, to }[]`, default `[]` | `rel` is a slug (`owns`, `employs`, `covers`...); `to` must exist |
+| `attrs` | JSON object, default `{}` | only **registered** attributes for the entity's kind (§14.1): plate, color, address, camera quality... A typo is a load error |
+| `links` | `{ rel, to }[]`, default `[]` | `rel` is a registered link type (`owned_by`, `employed_by`, `covers`, `registered_to`...) joining the kinds it is registered for; `to` must exist |
 | `initialLocation` | `loc` id, optional | where a movable entity is **at T0**. Afterwards it changes only through relocation effects (§7.3); conditions test it with `entityAt` |
 
-**Vehicle attributes.** Use `plate`, `color` and `bodyType` (`sedan`, `pickup`, `van`...), the same keys generated vehicles get, so cameras and plate readers (milestone 4) treat authored and background vehicles alike. Plates must be unique across all vehicles, generated ones included.
+**Vehicle attributes.** `plate`, `color`, `bodyType` (`sedan`, `pickup`, `van`, `tow_truck`...), `make` and `registeredSince` (a GameTime), the same keys generated vehicles get, so cameras, plate readers and registration lookups treat authored and background vehicles alike. Plates must be unique across all vehicles, generated ones included. A `registered_to` link (to a character or organization) makes a registration record (§14.4).
 
-**Sources** (`kind: "source"`, `src.` ids) are anything evidence comes from: cameras, plate readers, a pharmacy's dispensing system, a phone carrier. Characters can hold consent authority over them (§5.2). A source's `attrs.sourceType` (`cctv`...) picks its standard actions and its world-rules retention; `attrs.retention` names a different retention key when this source keeps records for a different time, e.g. the toy bakery camera's `"retention": "cctv_budget_recorder"`, set by an override with an in-world reason (§9). The key must exist in the effective world rules.
+**Display.** The player sees an entity by its `name` attribute (characters: their `name` field), and on its card the attributes the vocabulary marks public (`description`, `address`, a vehicle's plate and look). Give places and sources a `name`: without one the UI falls back to the id's slug (`src.main_st_camera` shows as "main st camera"), so an id should never say more than the player may know. Use `description` for player-facing text and `note` for author notes.
+
+**Sources** (`kind: "source"`, `src.` ids) are anything evidence comes from: cameras, plate readers, a pharmacy's dispensing system, a phone carrier. Characters can hold consent authority over them (§5.2). A source's `attrs.sourceType` (`cctv`, `plate_reader`, or a type of a subsystem still to be built, §14.1) picks its standard actions and its world-rules retention; `attrs.retention` names a different retention key when this source keeps records for a different time, e.g. the toy bakery camera's `"retention": "cctv_budget_recorder"`, set by an override with an in-world reason (§9). The key must exist in the effective world rules.
 
 ### 5.2 Characters
 
@@ -244,29 +246,35 @@ Everything the player can ever find derives from these. There are no standalone 
 | `id` | `evt` id | |
 | `t` | GameTime | start |
 | `tEnd` | GameTime, optional | must be ≥ `t` |
-| `type` | slug | generic: `vehicle_pass`, `call`, `transaction`, `access`, `entity_relocated`... |
+| `type` | slug | a **registered** event type (§14.1): `vehicle_pass`, `call`, `meeting`, `source_outage`... An unknown type is a load error |
 | `actors` | entity ids, default `[]` | |
 | `location` | `loc` id, optional | |
 | `payload` | JSON object, default `{}` | type-specific details |
 | `tags` | ≥ 1 of `core` `conspiracy` `coincidental` `background` `red_herring` | |
 | `facts` | `fact` ids, default `[]` | facts this event **establishes**. Must all be `truth: true`; false facts enter the world only through what characters say. Every character among the `actors` learns them (§6.3) |
 | `conveys` | `fact` ids, default `[]` | facts **passed on** in this event (a call, a text, a conversation). At least one character actor must already know each fact, or be lying with it (`lieWith` or `asserts`, §6.3); the other character actors learn it. Conveyed facts may be false: this is how a lie or a rumor spreads |
-| `unseen` | `char` ids, optional | characters who were at this location during the event but whom the actors didn't meet (someone inside while a delivery is made outside). Marks a reviewed co-presence (§12.4); teaches nothing. Can't list the event's own actors |
+| `unseen` | `char` ids, optional | characters who were at this location during the event but whom the actors didn't meet (someone inside while a delivery is made outside). Marks a reviewed co-presence (§12.4); teaches nothing; cameras don't see them in this event. Can't list the event's own actors |
+| `concealed` | `char` ids, optional | actors whose faces can't be made out (a hood, a mask, a dark cab window). Cameras record them as a description with `face: "hidden"` and never name them. Must be actors of the event |
 
 The loader sorts events by `t`, then by `id`.
 
-**Event types.** `type` is free, but some generic types are registered with the engine. A registered type checks its `payload` and says which actors the event physically **places** where, which the physical-consistency check uses:
+**Event types.** Every type is registered by the subsystem that reads it (§14.1). A type checks its `payload` and says which actors the event physically **places** where, which the physical-consistency check and cameras use:
 
-| Presence | Means | Registered types |
+| Presence | Means | Examples |
 |---|---|---|
-| colocated | every actor is at `location` during `[t, tEnd]` | `vehicle_pass` (payload `{ vehicle, direction? }`; `vehicle` must also be an actor), `vehicle_parked`, `sighting` |
+| colocated | every actor is at `location` during `[t, tEnd]` (if the event has a location) | `vehicle_pass` (payload `{ vehicle, direction? }`; `vehicle` must also be an actor), `vehicle_parked`, `sighting` (these three need a `location`), `meeting`, `conversation`, `strike`, `delivery`... |
 | movement | actors are at `payload.from` at `t` and at `location` at `tEnd` | `trip` (`{ from, mode? }`), `entity_relocated` (`{ entity, from? }`; `entity` must also be an actor) |
-| remote | actors aren't placed (they may be anywhere) | `call`, `text` |
+| remote | actors aren't placed (they may be anywhere) | `call`, `text`, `source_outage`, `vehicle_registration`, `tip_call` |
 
-- Unregistered types are allowed and treated as **colocated**. `case:check` lists them.
+The full list, with each type's payload and owner, is in `engine/subsystems/*.vocab.ts`. If no type fits, ask for one: a new type is a generic engine change (CLAUDE.md), not case data.
+
+- **Occupants.** In `trip` and `vehicle_pass`, people riding in a vehicle that is also an actor are inside it: cameras see the vehicle, not them.
+- **Not observable.** Some types exist only as records (`cell_ping`, `phone_stationary`): no camera sees their actors.
 - Only characters, vehicles, phones and objects are placed. Organizations, accounts and sources have no position.
 - Presence is never inferred from links. A phone is placed only by events it's an actor in, so a phone can sit at home while its owner's car is on a plate reader.
 - `vehicle_pass` payloads hold the vehicle id only. Plate, color and body type come from the vehicle entity, so every record of the pass agrees.
+- **Outages.** `source_outage` (actors `[source]`, `t` to `tEnd`, payload `{ reason? }` with a slug reason such as `broken`) takes a camera or reader offline: a pull over that time returns a gap record derived from the outage event, and nothing recorded during it. Attach facts to it like any event (`fact.dock_camera_broken`).
+- **Tips.** `tip_call` payload `{ claim?, claims: fact ids }` says which facts a tip asserts (true or false), so the tip line (milestone 8) can check them.
 
 ### 6.3 Knowledge
 
@@ -406,6 +414,10 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.visit` | `field` | a location (on site) | travel + `actionTimes.visit` |
 | `campaign:act.interview` | `interviews` | a character | `actionTimes.interview` |
 | `campaign:act.request_footage` | `cctv` | a source with `sourceType: cctv`; takes a time `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.cctv` |
+| `campaign:act.pull_plate_reads` | `vehicles` | a source with `sourceType: plate_reader`; a `window` | `actionTimes.request_filing`, results after `requestTimes.plate_reader` |
+| `campaign:act.search_plate_reads` | `vehicles` | none; a `window` and query `plate` (a pattern, §14.3); searches every reader | as above |
+| `campaign:act.registration_lookup` | `vehicles` | none; query `registration` (`plate?`, `bodyType?`, `color?`, `make?`: a plate or a make is required) | `actionTimes.registration_lookup`, immediate |
+| `campaign:act.vehicles_by_owner` | `vehicles` | a known character or organization | `actionTimes.registration_lookup`, immediate |
 | `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
 
 Their times come from world rules (§9), so the same action costs the same in every case. A case changes one only with an override and an in-world reason. Reactions to standard actions (an appeal alarming someone) are case **behavior rules**, not changes to the action. A case may not define an action whose slug repeats a standard action's (`case-000:act.interview` is an error).
@@ -413,7 +425,7 @@ Their times come from world rules (§9), so the same action costs the same in ev
 **Case-local actions** (`actions/`) are for what is truly unique to the case:
 
 ```json
-{ "id": "case-000:act.examine", "label": "Examine", "subsystem": "field", "timeCost": 10, "target": { "kinds": ["vehicle"] }, "onSite": true, "resolve": "interview" }
+{ "id": "case-000:act.examine", "label": "Examine", "subsystem": "interviews", "timeCost": 10, "target": { "kinds": ["vehicle"] }, "onSite": true, "resolve": "interview" }
 ```
 
 | Field | Type | Notes |
@@ -425,13 +437,14 @@ Their times come from world rules (§9), so the same action costs the same in ev
 | `target` | `{ kinds: EntityKind[], attrs? }`, optional | what it can be aimed at. The player must know the entity; `attrs` must match exactly (`{ "sourceType": "cctv" }`) |
 | `onSite` | boolean, default `false` | the player travels first: to the place itself, or to where they **last saw** a thing (a visit reveals what is there). If the thing has moved by the time they arrive, the action comes back `not_there` and the time is spent |
 | `params.window` | boolean, default `false` | the player gives a time window `{ from, to }` (e.g. hours of footage). It can't reach past the moment of the request |
+| `params.query` | slug, optional | the player fills in a query registered by the action's subsystem (`plate`, `registration`, §14). It is validated before the action is taken |
 | `prerequisites` | Condition[] | all must hold for the action to be offered |
 | `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`). Justification is graded from milestone 8 |
 | `availability` | Condition[] | e.g. an entity at a reachable location. Don't hand-write retention deadlines: a records request already knows how long its source keeps records |
 | `effects` | `{ counter, delta }[]` | unconditional counter changes (case-local actions only). Use a behavior rule for conditional ones |
-| `resolve` | slug | resolver key: `visit`, `interview`, `cctv_pull`, `media_appeal` (milestone 3). Unknown keys are a load error |
+| `resolve` | slug | resolver key, registered by the action's own subsystem: `visit` (field), `interview` (interviews), `media_appeal` (media), `cctv_pull` (cctv), `plate_reader_pull`, `plate_reader_search`, `registration_lookup`, `registration_by_owner` (vehicles). Unknown keys, or a key of another subsystem, are a load error |
 
-**Resolvers** turn a completed action into what the player gets. At milestone 3, `visit` reveals the cameras covering the place and the things currently there; the others produce no evidence yet. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: footage older than that was overwritten before the player asked. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
+**Resolvers** turn a completed action into what the player gets: evidence records (§14), entities revealed, and **result notes** (codes the UI words: `overwritten`, `too_many_matches`, `no_records`). `visit` reveals the sources covering the place and the things currently there. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: records older than that were overwritten before the player asked, and the result carries an `overwritten` note. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
 
 ### 7.5 Outcomes (in manifest.json)
 
@@ -509,6 +522,9 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `reliability` | `{ sourceType: 0–1 }` |
 | `noise` | default noise budget (DESIGN §6.0). A case's `manifest.noise` values take precedence; `backgroundVolume` merges per subsystem |
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
+| `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face) |
+| `registration` | `maxResults` (a lookup matching more returns only a `too_many_matches` note), `defaultSince` (when a derived registration dates from) |
+| `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
 
 A case changes these only through `overrides/`, and **every override needs an in-world reason**:
@@ -517,7 +533,7 @@ A case changes these only through `overrides/`, and **every override needs an in
 { "rule": "retention.cctv_budget_recorder", "value": 2880, "reason": "The bakery's camera records to a cheap unit that keeps only two days of footage." }
 ```
 
-`rule` is a dot path into world rules. Overridable sections: `retention`, `requestTimes`, `actionTimes`, `legal`, `travel`, `reliability`, `noise`, `background`. The engine re-validates the rules after applying overrides, so an invalid value (such as a negative retention) is reported.
+`rule` is a dot path into world rules. Overridable sections: `retention`, `requestTimes`, `actionTimes`, `legal`, `travel`, `reliability`, `noise`, `background`. A retention override for a key that isn't a source type must be named by some source's `attrs.retention` (else it would change nothing). The engine re-validates the rules after applying overrides, so an invalid value (such as a negative retention) is reported.
 
 ---
 
@@ -527,8 +543,7 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 
 | Operator | Operand | True when |
 |---|---|---|
-| `hasEvidence` | `ev` id | the player holds that evidence item |
-| `hasEvidenceMatching` | `{ establishesFact?, derivedFromEvent?, category?, legalBasisIn? }` (at least one) | the player holds any item matching all given fields. Use this instead of `hasEvidence` in authored data, since evidence ids are created when records are pulled |
+| `hasEvidenceMatching` | `{ establishesFact?, derivedFromEvent?, category?, subtype?, source?, shows?, eventTime?, legalBasisIn? }` (at least one) | the player holds any item matching **all** given fields (see below) |
 | `knowsEntity` | entity id | the player knows the entity exists |
 | `visited` | `loc` id | the player has visited the location |
 | `timeBefore` | GameTime | now < t |
@@ -543,6 +558,15 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 | `all` | Condition[] (≥ 1) | every condition holds |
 | `any` | Condition[] (≥ 1) | at least one holds |
 | `not` | Condition | the condition does not hold |
+
+**Evidence is matched by what it shows**, never by id: evidence ids exist only once records are pulled (`hasEvidence` was removed at milestone 4 and is a load error). Fields:
+
+- `establishesFact`: it derives from an event that establishes the fact. `derivedFromEvent`: from that event (or an instance of that template).
+- `category` (subsystem) and `subtype` (`vehicle`, `person`, `gap`, `read`, `registration`).
+- `source`: the camera, reader or vehicle record it came from.
+- `shows`: it **identifies** that entity: a legible full plate (the vehicle), a recognized face (the person), a registration (the vehicle and its owner). A partial plate or an unnamed figure shows nobody.
+- `eventTime: { after?, before? }`: what it records happened in that window (`after` inclusive, `before` exclusive).
+- `legalBasisIn`: how it was obtained.
 
 **Windows:** `before` is exclusive and `after` is inclusive, so `{ "before": 720 }` means "strictly before T+12h". `withinLast: n` is relative to now: it happened in [now − n, now]. `withinLast: 0` is true only at the moment it happens, which is how repeatable rules react to each occurrence (§7.1). Don't combine `withinLast` with `before`/`after`.
 
@@ -574,8 +598,9 @@ Not yet expressible (planned):
 Background activity is world events too (DESIGN §4), generated from a few lines of config so the volume stays consistent with the simulation. `case:check` and the game **bake** the world: authored events plus everything the generators produce, in one log sorted by time, then id.
 
 - **Seed.** `manifest.seed` (default: the case id). The same case and seed always bake the same world, on every platform. Other seeds are only for checking that any seed would be valid (`--seeds N`).
-- **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`. Errors in generated data point at the generator's config.
+- **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`, their owners `case-000:char.gen.NNNN`. Errors in generated data point at the generator's config.
 - Generated events are tagged `background` and establish no facts.
+- **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4). `case:check` counts them as "events (derived)".
 
 ### 11.1 `vehicle_traffic`
 
@@ -608,8 +633,9 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 - **One shared fleet.** All traffic generators in a case draw from the town fleet in world rules, so the same car turns up at several cameras, and a few regulars pass often. A vehicle only passes a location if it could have got there from its previous pass under the travel table, so traffic is physically consistent by construction.
 - **Each generator has its own random stream**, so adding a generator doesn't change another's pass times (though which car makes each pass can change).
 - Only generated vehicles are used. Authored vehicles appear only in authored events for now (see the gaps below).
+- **Owners.** With world rules `background.names`, each generated vehicle is registered to a generated background person (`char.gen.NNNN`, caseRole `bystander`, a name from the catalog), drawn from its own random stream (`vehicle_owners`), so adding names never moves a pass.
 
-**Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), owners for background vehicles (registration lookup, milestone 4), parking-lot turnover and drive-thru traffic.
+**Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
 ---
 
@@ -653,6 +679,14 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
   - The setting named in the manifest exists, its `setting.json` matches, it defines only `campaign:` ids and references no case data. Campaign entity references resolve against it.
   - Series: ids and template ids are defined, slot references name existing slots and fields, every template is valid with every slot value, `weekly` has `t0Calendar`, and no authored id looks like a series instance.
   - `knowledge.asserts` is on a false fact with `belief: "false"`; `unseen` names existing characters that aren't the event's actors.
+- Milestone 4 (checked vocabulary, §14.1):
+  - `manifest.subsystems` names known subsystems.
+  - Every event type (in events, series and appended-event templates), attribute, link type and source type is registered. An unknown name is an error with the closest registered name (`Unknown attribute "body" for a vehicle (did you mean "bodyType"?)`).
+  - Attribute values match their schema (`quality` 0 to 1, `build` slight/medium/heavy...); attributes are checked per entity kind and source type; links join the kinds they're registered for.
+  - **Warning:** the case uses names a built subsystem reads, but the manifest doesn't list it (its records and actions wouldn't exist).
+  - Names of subsystems not built yet are accepted, and `case:check` lists them under "awaiting subsystem".
+  - A resolver belongs to its action's subsystem; a query key is registered; each listed subsystem's entity checks pass (a camera or reader covers at least one place; a vehicle has at most one `registered_to`).
+  - `concealed` names actors of the event.
 
 ### 12.2 World consistency (milestone 2, on the baked log)
 
@@ -667,13 +701,15 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
 
-Still to come: provenance (evidence, milestone 4), evidence-level contradictions, red-herring fairness, solvability and the admissible path (DESIGN §10).
+Still to come: evidence-level contradictions, red-herring fairness, solvability and the admissible path (DESIGN §10).
 
 ### 12.3 Runs (milestone 3, `case:run`)
 
 **Baseline run (milestone 3b).** `case:check` also plays the case with no player actions until it ends (the time limit or a terminal outcome), and runs the physical and knowledge validators on that run's log: the baked log plus what the world appends by itself (scheduled changes, time-triggered rules). So knowledge that a scheduled event brings after T0 (Lyle learns of the propane order on Ruth's Day 1 supply run) has its source, and the appended events are checked for physics too.
 
-Events that rules and scheduled changes append during a game are checked like baked ones: `case:run` reruns the physical and knowledge validators on the baked log plus everything the run appended. A repeat instance (`….n2`) is reported where its template was authored. `case:check` can't do this alone, because what gets appended depends on what the player does: cover each reactive path with a script. The toy case's scripts are in `tests/fixtures/scripts/`, and `tests/runtime-runs.test.ts` validates them on every test run.
+Events that rules and scheduled changes append during a game are checked like baked ones: `case:run` reruns the physical and knowledge validators on the baked log plus everything the run appended.
+
+**Provenance (milestone 4).** `case:run` (and the baseline run) also checks every evidence item the player holds: it derives from at least one event, every such event exists, none happened after the request, the request is in the action log, and the subsystem confirms the event was at a place the source covers, inside the requested window, not yet overwritten, and something that source records. A failure is an engine bug, reported at the derived event's origin. A repeat instance (`….n2`) is reported where its template was authored. `case:check` can't do this alone, because what gets appended depends on what the player does: cover each reactive path with a script. The toy case's scripts are in `tests/fixtures/scripts/`, and `tests/runtime-runs.test.ts` validates them on every test run.
 
 ### 12.4 Co-presence report (milestone 3b, `--copresence`)
 
@@ -686,9 +722,58 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - `engine/` has no DOM, React or Node imports and no `Math.random`. It is checked by `engine/tsconfig.json` (no DOM lib, no Node types) and by ESLint.
 - All randomness goes through `engine/rng/rng.ts`. Use `rng.fork("label")` to give each generator, subsystem or action its own independent stream.
 - Bake paths (`engine/bake`, `engine/generators`, `engine/model/calendar.ts`, `engine/rng`) use only + − × ÷, comparisons and floor/round: no `Math.log/exp/pow/sqrt/sin…` and no `**` (ESLint-enforced). JS engines may round those differently, and the baked world must be identical in Node and in a webview. `tests/bake.test.ts` pins a golden hash.
-- New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate). New event types go in `engine/model/event-types.ts`.
+- New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate).
+- Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
-- `ui/` (from milestone 4) may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, stored world-side).
-- The runtime is `engine/runtime/`. `game.ts` is the API: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`: the UI will get a facade that hands it only `PlayerState` (milestone 4).
-- Resolvers (`engine/runtime/resolvers.ts`) are generic and keyed by `ActionDef.resolve`. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests stand in later resolvers through `makeRuntime(baked, { cctv_pull: … })`.
+- `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo`, `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `actionLabel`, `formatTime` / `parseTime`. Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
+- The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
+- Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
 - Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.
+
+---
+
+## 14. Subsystems and the records they keep (milestone 4)
+
+A **subsystem** is one kind of record and the actions that reach it: CCTV, vehicles (plate readers and registration), field work, interviews, media. A case lists the ones it uses in `manifest.subsystems`.
+
+### 14.1 Vocabulary
+
+Every name case data uses is registered by the subsystem that reads it, so a typo can't silently hide evidence (§12.1):
+
+| Kind of name | Where it's used | Examples (owner) |
+|---|---|---|
+| event type | `events[].type`, series and appended-event templates | `meeting`, `trip`, `source_outage` (core); `vehicle_pass`, `vehicle_registration` (vehicles); `call` (phone); `tip_call` (tips) |
+| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `build`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
+| link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at` (core); `registered_to`, `driven_by` (vehicles) |
+| source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader` (vehicles), `business_records`, `access_log`... |
+
+Built subsystems: `cctv`, `vehicles`, `field`, `interviews`, `media`. The others (`phone`, `location_data`, `police_records`, `public_records`, `business_records`, `access_logs`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+
+**Character attributes** for cameras: `heightCm` (a number) and `build` (`slight`, `medium`, `heavy`). A camera shows height as a band (short below 165 cm, average to 180, tall above).
+
+### 14.2 CCTV (`cctv`)
+
+A camera (`sourceType: "cctv"`, `covers` one or more places, optional `quality` 0–1, default `cctv.defaultQuality`) records every vehicle and person that an event places at a covered place, inside the requested window and its retention, up to the moment of the request. One record per subject per event:
+
+- **Vehicle** (`subtype: vehicle`): color, body type, make (if quality ≥ `makeMinQuality`), plate, direction (from a `vehicle_pass`), and `until` for a stay. The plate is full at quality ≥ `plateFullMin`, partial (some characters `?`) at ≥ `platePartialMin`, else none. Which characters a partial plate loses is fixed for that camera, event and vehicle, so pulling the same footage twice reads the same. A full plate identifies the vehicle (`shows`).
+- **Person** (`subtype: person`): height band, build, face (`clear` at quality ≥ `identifyMinQuality`, else `unclear`; `hidden` if `concealed`) and a name **only** if the face is clear and the player already knows that person. Otherwise the record is a description, and the person stays unidentified, even if the player meets them later: the footage doesn't change, the player compares.
+- **Gap** (`subtype: gap`): a `source_outage` overlapping the window. Nothing is recorded inside it.
+- Not recorded: `unseen` characters, people riding inside a vehicle (`trip`, `vehicle_pass`), events that aren't observable (`cell_ping`).
+- Before the retention: an `overwritten` note; an empty window: a `no_records` note.
+
+Records never carry entity ids for what they don't identify: an unnamed figure has no character id, and a vehicle is known only by its plate.
+
+### 14.3 Plate readers (`vehicles`)
+
+A reader (`sourceType: "plate_reader"`, `covers` places) reads the full plate of every `vehicle_pass` at a covered place (`subtype: read`: plate, direction). Pull one reader's log for a window, or **search** every reader for a plate pattern: `?` is one character, `*` any run, the whole plate must match, case is ignored, and a pattern needs at least two known characters (`AB?-12*`). A search reveals the readers that hit. Readers have retention `retention.plate_reader` and outages like cameras.
+
+### 14.4 Registration (`vehicles`)
+
+Registration records derive from `vehicle_registration` events (actors `[vehicle, owner]`). The vehicles subsystem derives one at bake for each vehicle with a `registered_to` link, dated `attrs.registeredSince` (or `registration.defaultSince`), tagged `background`. **Author the event yourself** when the registration matters to the story: an authored one replaces the derived one and can carry facts and tags. A lookup returns each vehicle's latest registration on record at the time of the lookup (`subtype: registration`: plate, make, color, body type, owner name, owner kind, since), identifies the vehicle and the owner, and reveals both. Over `registration.maxResults` matches, the lookup returns only a `too_many_matches` note (the time is still spent). Background vehicles have generated owners (§11.1), so a partial plate can lead to a stranger.
+
+### 14.5 Toy cases
+
+- `cases/case-000` (the borrowed van) is the engine test case.
+- `cases/case-002` (a hit-and-run at a rural crossing) is a second toy case built only from these mechanisms. It shows how they combine: a camera that reads a partial plate, a low-quality camera that reads none, a plate reader, a registration lookup on a partial plate, a witness who misremembers, and a driver who lies. `tests/fixtures/scripts/case-002-solve.json` solves it.
+

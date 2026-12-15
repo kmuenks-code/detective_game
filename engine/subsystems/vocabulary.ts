@@ -1,0 +1,95 @@
+import type { EntityKind } from "../model/ids";
+import { CCTV_VOCABULARY } from "./cctv.vocab";
+import { CORE_VOCABULARY } from "./core.vocab";
+import { PLANNED_VOCABULARIES } from "./planned.vocab";
+import { VEHICLES_VOCABULARY } from "./vehicles.vocab";
+import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
+
+/**
+ * Every registered name, merged. A name is registered once, by its owner.
+ * Subsystems with code (resolvers, actions) are `IMPLEMENTED_SUBSYSTEMS`; the rest register only
+ * their vocabulary until they are built (milestone 8).
+ */
+
+export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "field", "interviews", "media"] as const;
+
+export const VOCABULARIES: readonly Vocabulary[] = [
+  CORE_VOCABULARY,
+  CCTV_VOCABULARY,
+  VEHICLES_VOCABULARY,
+  { owner: "field" },
+  { owner: "interviews" },
+  { owner: "media" },
+  ...PLANNED_VOCABULARIES,
+];
+
+export interface Owned<T> {
+  def: T;
+  owner: string;
+}
+
+function merge<T>(pick: (v: Vocabulary) => Readonly<Record<string, T>> | undefined, what: string): ReadonlyMap<string, Owned<T>> {
+  const out = new Map<string, Owned<T>>();
+  for (const v of VOCABULARIES) {
+    for (const [name, def] of Object.entries(pick(v) ?? {})) {
+      const prev = out.get(name);
+      if (prev) throw new Error(`${what} "${name}" is registered twice (by ${prev.owner} and ${v.owner})`);
+      out.set(name, { def, owner: v.owner });
+    }
+  }
+  return out;
+}
+
+export const EVENT_TYPE_REGISTRY = merge<EventTypeDef>((v) => v.eventTypes, "Event type");
+export const LINK_REGISTRY = merge<LinkDef>((v) => v.links, "Link type");
+export const SOURCE_TYPE_REGISTRY = merge<{ doc: string }>((v) => v.sourceTypes, "Source type");
+
+export const ATTR_REGISTRY: readonly Owned<AttrDef>[] = VOCABULARIES.flatMap((v) => (v.attrs ?? []).map((def) => ({ def, owner: v.owner })));
+
+/** Every subsystem id a manifest may list: built ones and ones with only a vocabulary so far. */
+export const KNOWN_SUBSYSTEMS: ReadonlySet<string> = new Set(VOCABULARIES.map((v) => v.owner).filter((o) => o !== "core"));
+
+export function isImplemented(subsystem: string): boolean {
+  return (IMPLEMENTED_SUBSYSTEMS as readonly string[]).includes(subsystem);
+}
+
+/** The attribute definitions that apply to an entity of this kind (and source type). */
+export function attrsFor(kind: EntityKind, sourceType: string | undefined): Owned<AttrDef>[] {
+  return ATTR_REGISTRY.filter(
+    (a) => a.def.kinds.includes(kind) && (a.def.sourceTypes === undefined || (sourceType !== undefined && a.def.sourceTypes.includes(sourceType))),
+  );
+}
+
+/** Edit distance, for "did you mean" hints. */
+function distance(a: string, b: string): number {
+  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0]!;
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j]!;
+      dp[j] = Math.min(dp[j]! + 1, dp[j - 1]! + 1, prev + (a[i - 1]!.toLowerCase() === b[j - 1]!.toLowerCase() ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length]!;
+}
+
+/** ` (did you mean "x"?)` for the closest known name, or a short list of known names. */
+export function suggest(name: string, known: Iterable<string>): string {
+  const list = [...known].sort();
+  let best: string | undefined;
+  let bestD = Infinity;
+  for (const k of list) {
+    const d = distance(name, k);
+    if (d < bestD) {
+      bestD = d;
+      best = k;
+    }
+  }
+  if (best !== undefined && bestD <= Math.max(2, Math.floor(name.length / 3))) return ` (did you mean "${best}"?)`;
+  const lower = name.toLowerCase();
+  const prefix = name.length >= 3 ? list.find((k) => k.toLowerCase().startsWith(lower) || lower.startsWith(k.toLowerCase())) : undefined;
+  if (prefix) return ` (did you mean "${prefix}"?)`;
+  return list.length <= 12 ? ` (known: ${list.join(", ")})` : "";
+}

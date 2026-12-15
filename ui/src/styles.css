@@ -1,0 +1,201 @@
+/* Plain working styles for milestone 4. The desk look comes later. */
+:root {
+  --ink: #1d1f22;
+  --muted: #6b7078;
+  --line: #d9dce1;
+  --paper: #fbfbf9;
+  --accent: #2f5d8a;
+  --bad: #a33a2b;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+}
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 22px;
+}
+h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+button {
+  font: inherit;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  text-decoration: underline;
+}
+input,
+select {
+  font: inherit;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: white;
+}
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: var(--bad);
+}
+
+.picker {
+  max-width: 640px;
+  margin: 40px auto;
+}
+.case-list li {
+  margin: 6px 0;
+}
+.errors code {
+  font-size: 12px;
+}
+
+.top {
+  display: flex;
+  gap: 20px;
+  align-items: baseline;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: white;
+}
+.top button {
+  margin-left: auto;
+}
+.clock,
+.time,
+.plate,
+table.records {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+.clock {
+  font-size: 16px;
+}
+.ended {
+  padding: 8px 16px;
+  background: #fff4d6;
+  border-bottom: 1px solid var(--line);
+}
+.briefing {
+  padding: 6px 16px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.panel label {
+  display: block;
+  margin: 6px 0;
+}
+.fields input.time,
+.filters input.time {
+  width: 9em;
+}
+.cost {
+  color: var(--muted);
+}
+.wait {
+  margin-top: 10px;
+}
+.message {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #eef4fa;
+  border-radius: 4px;
+}
+.message.error {
+  background: #fbecea;
+  color: var(--bad);
+}
+.inbox,
+.known {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inbox li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.note {
+  font-size: 12px;
+  color: var(--bad);
+}
+.known li {
+  padding: 2px 0;
+}
+.attr {
+  font-size: 12px;
+  color: var(--muted);
+  padding-left: 10px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tab.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.filters label {
+  display: inline-block;
+}
+.only {
+  margin-bottom: 6px;
+}
+table.records {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+table.records th {
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 2px solid var(--line);
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+table.records td {
+  border-bottom: 1px solid var(--line);
+  padding: 3px 8px;
+}
+table.records tbody tr:hover {
+  background: #f3f6f9;
+}

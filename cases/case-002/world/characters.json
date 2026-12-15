@@ -1,0 +1,32 @@
+{
+  "characters": [
+    {
+      "id": "case-002:char.driver",
+      "kind": "character",
+      "name": "Toy Driver",
+      "attrs": { "heightCm": 186, "build": "heavy" },
+      "initialLocation": "case-002:loc.driver_home",
+      "profile": { "age": 44, "personality": ["defensive"] },
+      "motivations": ["keep his licence"],
+      "caseRole": "perpetrator"
+    },
+    {
+      "id": "case-002:char.cyclist",
+      "kind": "character",
+      "name": "Toy Cyclist",
+      "attrs": { "heightCm": 171, "build": "slight" },
+      "profile": { "age": 31 },
+      "caseRole": "victim"
+    },
+    {
+      "id": "case-002:char.clerk",
+      "kind": "character",
+      "name": "Toy Clerk",
+      "links": [{ "rel": "employed_by", "to": "case-002:org.gas_station" }],
+      "initialLocation": "case-002:loc.gas_station",
+      "profile": { "age": 58 },
+      "caseRole": "witness",
+      "consentAuthority": [{ "subsystem": "cctv", "sourceIds": ["case-002:src.gas_station_camera"] }]
+    }
+  ]
+}

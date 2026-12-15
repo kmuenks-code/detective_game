@@ -1,0 +1,16 @@
+{
+  "entities": [
+    { "id": "case-002:loc.crossing", "kind": "location", "attrs": { "name": "County Road 7 crossing", "description": "Where the farm lane crosses County Road 7. A county traffic camera on a pole." } },
+    { "id": "case-002:loc.gas_station", "kind": "location", "attrs": { "name": "Route 7 gas station", "description": "The only gas station on the county road, open until 23:00." } },
+    { "id": "case-002:loc.county_road_7", "kind": "location", "attrs": { "name": "County Road 7, north stretch", "description": "Two-lane road north of the crossing, with a plate reader on the speed sign." } },
+    { "id": "case-002:loc.farm_lane", "kind": "location", "attrs": { "name": "Farm lane", "description": "Gravel lane running east from the crossing past a few farms." } },
+    { "id": "case-002:loc.driver_home", "kind": "location", "attrs": { "name": "Farmhouse on the lane" } },
+    { "id": "case-002:loc.sheriff_office", "kind": "location", "attrs": { "name": "Sheriff's office" } },
+    {
+      "id": "case-002:org.gas_station",
+      "kind": "organization",
+      "attrs": { "name": "Route 7 Gas" },
+      "links": [{ "rel": "located_at", "to": "case-002:loc.gas_station" }]
+    }
+  ]
+}

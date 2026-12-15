@@ -1,0 +1,15 @@
+{
+  "knowledge": [
+    {
+      "character": "case-002:char.clerk",
+      "entries": [
+        {
+          "factId": "case-002:fact.clerk_saw_pickup",
+          "belief": "distorted",
+          "distortion": { "plateRemembered": "KT?-44??", "timeOffsetMinutes": 15 },
+          "disclosure": { "default": "volunteer" }
+        }
+      ]
+    }
+  ]
+}

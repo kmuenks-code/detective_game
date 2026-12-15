@@ -3,25 +3,25 @@
     {
       "id": "campaign:src.hollis_front_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug" },
+      "attrs": { "sourceType": "cctv", "description": "Hollis Drug front camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.main_st" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_drive_thru_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug" },
+      "attrs": { "sourceType": "cctv", "description": "Hollis Drug drive-thru camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_drive_thru" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_dock_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "owner": "Hollis Drug", "covers": "rear loading dock" },
+      "attrs": { "sourceType": "cctv", "description": "Hollis Drug rear loading dock camera" },
       "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
-    { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "system": "alarm arm and disarm by user code" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "system": "register and system logins" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_dispensing", "kind": "source", "attrs": { "sourceType": "business_records", "records": "pharmacy dispensing log (controlled drugs)" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
-    { "id": "campaign:src.hollis_store_records", "kind": "source", "attrs": { "sourceType": "business_records", "records": "employee schedules, shrink and inventory reports, maintenance tickets" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Alarm system: arm and disarm by user code" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Register and system logins" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_dispensing", "kind": "source", "attrs": { "sourceType": "business_records", "description": "Pharmacy dispensing log (controlled drugs)" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
+    { "id": "campaign:src.hollis_store_records", "kind": "source", "attrs": { "sourceType": "business_records", "description": "Employee schedules, shrink and inventory reports, maintenance tickets" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
     {
       "id": "campaign:src.depot_cam",
       "kind": "source",
@@ -40,10 +40,10 @@
     {
       "id": "campaign:src.linden_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "owner": "Linden Court landlord", "retention": "cctv_linden_court" },
+      "attrs": { "sourceType": "cctv", "description": "Linden Court landlord's building camera", "retention": "cctv_linden_court" },
       "links": [{ "rel": "covers", "to": "campaign:loc.linden_court" }]
     },
-    { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "owner": "Harlan Farm and Feed" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
-    { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "records": "bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
+    { "id": "campaign:src.feed_store_cam", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Harlan Farm and Feed store camera" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_feed" }] },
+    { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "description": "Bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
   ]
 }

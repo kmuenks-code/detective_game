@@ -5,7 +5,7 @@ import { buildCase, parseStandardActions, parseWorldRules, type LoadedCase } fro
 import type { ActionDef } from "../engine/model/action";
 import type { WorldRules } from "../engine/model/world-rules";
 import { formatError, type LoadError } from "../engine/load/errors";
-import { EVENT_TYPES } from "../engine/model/event-types";
+import { isImplemented } from "../engine/subsystems/vocabulary";
 import { readCaseDir, readJsonFile } from "./read-case";
 import { validateCase, type Finding } from "./validate";
 import { findCopresence, formatCopresence } from "./validate/copresence";
@@ -90,7 +90,10 @@ export function checkCase(caseDir: string, worldRulesPath = DEFAULT_WORLD_RULES,
 
   const findings = validateCase(baked);
   const errors: LoadError[] = findings.filter((f) => f.severity === "error");
-  const warnings = findings.filter((f) => f.severity === "warning");
+  const warnings: Finding[] = [
+    ...loaded.warnings.map((w) => ({ ...w, severity: "warning" as const, check: "vocabulary" })),
+    ...findings.filter((f) => f.severity === "warning"),
+  ];
 
   for (let i = 1; i <= (opts.seeds ?? 0); i++) {
     const seed = `${baked.bake.seed}~${i}`;
@@ -174,7 +177,8 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
 
   lines.push(`  baked (seed "${b.bake.seed}", hash ${b.bake.hash.slice(0, 12)})`);
   lines.push(`    ${"events (generated)".padEnd(18)} ${b.bake.generatedEvents}`);
-  lines.push(`    ${"vehicles (generated)".padEnd(18)} ${b.bake.generatedEntities}`);
+  lines.push(`    ${"events (derived)".padEnd(18)} ${b.bake.derivedEvents}`);
+  lines.push(`    ${"entities (generated)".padEnd(18)} ${b.bake.generatedEntities}`);
   for (const [id, s] of Object.entries(b.bake.generators)) {
     const perHour = s.minutes > 0 ? ((s.events * 60) / s.minutes).toFixed(1) : "0";
     lines.push(`    ${id}: ${s.events} events, ${perHour}/h average`);
@@ -186,8 +190,11 @@ function summary(caseDir: string, b: BakedCase, warnings: Finding[], opts: Check
     lines.push(`    vehicles seen more than once: ${repeat} of ${sightings.size}`);
   }
 
-  const unregistered = [...new Set(b.events.map((e) => e.type).filter((t) => !EVENT_TYPES[t]))].sort();
-  if (unregistered.length) lines.push(`  unregistered event types (treated as colocated): ${unregistered.join(", ")}`);
+  const awaiting = Object.entries(b.vocabularyUse).filter(([owner]) => !isImplemented(owner));
+  if (awaiting.length) {
+    lines.push(`  awaiting subsystem (names registered, records not built yet):`);
+    for (const [owner, names] of awaiting) lines.push(`    ${owner}: ${names.join(", ")}`);
+  }
   if (opts.seeds) lines.push(`  ${opts.seeds} other seed${opts.seeds === 1 ? "" : "s"} baked and validated`);
   if (b.skipped.length) lines.push(`  not loaded yet:    ${b.skipped.join(", ")}`);
   lines.push(...warningLines(warnings));

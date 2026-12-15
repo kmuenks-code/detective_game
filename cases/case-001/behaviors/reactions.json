@@ -121,7 +121,7 @@
               "duration": "6m",
               "type": "tip_call",
               "actors": ["case-001:char.lyle", "case-001:phone.lyle"],
-              "payload": { "claim": "Emergency propane fill ordered for a Harlan County cabin nobody uses in winter" },
+              "payload": { "claim": "Emergency propane fill ordered for a Harlan County cabin nobody uses in winter", "claims": ["case-001:fact.cabin_propane_order"] },
               "tags": ["core"],
               "facts": ["case-001:fact.cabin_propane_order"]
             }

@@ -8,7 +8,7 @@
   "t0DayNumber": 1,
   "seed": "case-001",
   "setting": "bellwether",
-  "subsystems": ["interviews", "field", "cctv", "media", "business_records", "access_logs", "physical"],
+  "subsystems": ["interviews", "field", "cctv", "vehicles", "media", "business_records", "access_logs", "physical"],
   "knownAtStart": [
     "case-001:char.erin",
     "case-001:char.daniel",

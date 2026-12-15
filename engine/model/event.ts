@@ -28,6 +28,11 @@ const eventBodyShape = {
    * co-presence (`case:check --copresence`): the pair is no longer listed. Teaches nothing.
    */
   unseen: z.array(CharId).optional(),
+  /**
+   * Character actors whose faces can't be made out (a hood, a mask, a turned back). Cameras and
+   * witnesses see them, but can describe only their height and build.
+   */
+  concealed: z.array(CharId).optional(),
 };
 
 /** A timestamped entry in the world event log: the single source of truth for all evidence. */

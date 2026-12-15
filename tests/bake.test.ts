@@ -11,14 +11,14 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "e97da79dee78c96d6448f6771b586296";
+const GOLDEN_HASH = "fb316a59d27534a81759439807ce9e43";
 
 describe("bake", () => {
   const baked = bakeRaw();
 
   it("merges authored and generated events, sorted by time then id", () => {
     expect(baked.bake.authoredEvents).toBe(8);
-    expect(baked.events).toHaveLength(baked.bake.authoredEvents + baked.bake.generatedEvents);
+    expect(baked.events).toHaveLength(baked.bake.authoredEvents + baked.bake.generatedEvents + baked.bake.derivedEvents);
     for (let i = 1; i < baked.events.length; i++) {
       const a = baked.events[i - 1]!;
       const b = baked.events[i]!;
@@ -57,7 +57,7 @@ describe("bake", () => {
   });
 
   it("points generated ids at their generator", () => {
-    const evt = baked.events.find((e) => isGeneratedId(e.id))!;
+    const evt = baked.events.find((e) => isGeneratedId(e.id) && !baked.derivedBy.has(e.id))!;
     expect(baked.generatedBy.get(evt.id)).toMatch(/^case-000:gen\./);
     expect(baked.origins.get(evt.id)?.file).toBe("generators/traffic.json");
     const veh = baked.generatedEntities[0]!;
@@ -75,7 +75,11 @@ describe("bake", () => {
     raw.files = raw.files.filter((f) => !f.path.startsWith("generators/"));
     const b = bakeRaw(raw);
     expect(b.bake.generatedEvents).toBe(0);
-    expect(b.events).toHaveLength(8);
+    // Plus the van's registration, which the vehicles subsystem derives from its registered_to link.
+    expect(b.bake.derivedEvents).toBe(1);
+    expect(b.events).toHaveLength(9);
+    const reg = b.events.find((e) => b.derivedBy.get(e.id) === "vehicles")!;
+    expect(reg).toMatchObject({ type: "vehicle_registration", actors: ["case-000:veh.van", "case-000:org.bakery"], tags: ["background"] });
   });
 
   it("reports a fleet too small for the traffic at the generator", () => {

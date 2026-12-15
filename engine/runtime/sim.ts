@@ -11,7 +11,7 @@ import type { WorldEvent } from "../model/event";
 import type { ActId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
 import type { AuthorizationKind } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
-import type { CampaignContext, PlayerState, TimeWindow, WorldRuntime } from "../model/state";
+import type { CampaignContext, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
 import type { GameTime } from "../model/time";
 import { makeTravelTime, type TravelTime } from "../model/travel";
 import type { RngState } from "../rng/rng";
@@ -20,6 +20,8 @@ import { jsonClone } from "../util/clone";
 import { analyze, type CaseAnalysis } from "./analysis";
 import type { ActCommand } from "./commands";
 import type { Resolver, ResolverWorld } from "./resolvers";
+import { evidenceSpec, querySpec } from "../subsystems/registry";
+import { sourceRetention } from "../subsystems/common";
 
 /**
  * The world simulation (DESIGN §6.1). A Sim wraps a private copy of the game state and moves it
@@ -54,6 +56,8 @@ export interface ActionResult {
   evidence: EvId[];
   /** For records requests: when the results will arrive. */
   readyAt?: GameTime;
+  /** Notes on immediate results (a search too broad...). Async requests put theirs on the inbox item. */
+  notes: ResultNote[];
 }
 
 /** An authoring or engine fault (e.g. rules that keep re-triggering each other). Not a player error. */
@@ -109,7 +113,6 @@ export class Sim {
     const now = this.now;
     return {
       now: () => now,
-      hasEvidence: (id) => Object.hasOwn(player.evidence, id),
       hasEvidenceMatching: (m) => this.hasEvidenceMatching(m),
       knowsEntity: (id) => player.knownEntities.includes(id),
       visited: (id) => player.visited.includes(id),
@@ -153,7 +156,16 @@ export class Sim {
     for (const [id, entry] of Object.entries(player.evidence)) {
       const hidden = world.evidenceProvenance[id as EvId];
       if (!hidden) continue;
-      if (m.category !== undefined && entry.item.category !== m.category) continue;
+      const item = entry.item;
+      if (m.category !== undefined && item.category !== m.category) continue;
+      if (m.subtype !== undefined && item.subtype !== m.subtype) continue;
+      if (m.source !== undefined && item.source !== m.source) continue;
+      if (m.shows !== undefined && !hidden.identifies.includes(m.shows)) continue;
+      if (m.eventTime !== undefined) {
+        if (item.eventTime === undefined) continue;
+        if (m.eventTime.after !== undefined && item.eventTime < m.eventTime.after) continue;
+        if (m.eventTime.before !== undefined && item.eventTime >= m.eventTime.before) continue;
+      }
       if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(entry.item.legalBasis ?? "none")) continue;
       const ev = m.derivedFromEvent;
       if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) continue;
@@ -337,6 +349,7 @@ export class Sim {
               facts: [...t.facts],
               conveys: [...t.conveys],
               ...(t.unseen !== undefined ? { unseen: [...t.unseen] } : {}),
+              ...(t.concealed !== undefined ? { concealed: [...t.concealed] } : {}),
             };
             world.appendedEvents.push(ev);
             this.indexAppended(ev);
@@ -425,6 +438,12 @@ export class Sim {
       else if (cmd.window.to > this.now) errors.push("The time window can't reach into the future");
     } else if (cmd.window) errors.push(`"${action.label}" takes no time window`);
 
+    if (action.params.query !== undefined) {
+      const spec = querySpec(action.subsystem, action.params.query);
+      const r = spec?.schema.safeParse(cmd.query ?? {});
+      if (!r || !r.success) errors.push(...(r?.error.issues.map((i) => `${["query", ...i.path].join(".")}: ${i.message}`) ?? [`No query "${action.params.query}"`]));
+    } else if (cmd.query) errors.push(`"${action.label}" takes no query`);
+
     if (action.authorization) {
       if (!cmd.authorization) errors.push(`"${action.label}" needs a legal basis (${action.authorization.kinds.join(", ")})`);
       else if (!action.authorization.kinds.includes(cmd.authorization)) {
@@ -494,11 +513,12 @@ export class Sim {
       startedAt: f.startedAt,
       at: this.now,
       ...(f.cmd.window ? { window: f.cmd.window } : {}),
+      ...(f.cmd.query ? { query: jsonClone(f.cmd.query) } : {}),
       ...(f.cmd.authorization ? { authorization: f.cmd.authorization } : {}),
       citations: [...f.cmd.citations],
       result: code,
     });
-    const result: ActionResult = { seq, code, evidence: [] };
+    const result: ActionResult = { seq, code, evidence: [], notes: [] };
     if (code === "ok") {
       for (const d of f.action.effects) this.applyEffects([{ type: "adjustCounter", counter: d.counter, delta: d.delta }], 1, false);
       if (f.action.processingTime !== undefined) {
@@ -508,12 +528,15 @@ export class Sim {
           actionId: f.action.id as ActId,
           ...(f.cmd.target ? { target: f.cmd.target } : {}),
           ...(f.cmd.window ? { window: f.cmd.window } : {}),
+          ...(f.cmd.query ? { query: jsonClone(f.cmd.query) } : {}),
           requestedAt: this.now,
           readyAt,
         });
         result.readyAt = readyAt;
       } else {
-        result.evidence = this.resolve(f.action, f.cmd.target, f.cmd.window, this.now, seq, f.cmd.authorization);
+        const r = this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq, f.cmd.authorization);
+        result.evidence = r.evidence;
+        result.notes = r.notes;
       }
     }
     this.lastResult = result;
@@ -529,8 +552,8 @@ export class Sim {
     for (const r of ready) {
       const action = this.b.actions.get(r.actionId)!;
       const basis = p.log[r.seq]?.authorization;
-      const evidence = this.resolve(action, r.target, r.window, r.requestedAt, r.seq, basis);
-      p.inbox.push({ seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence });
+      const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq, basis);
+      p.inbox.push({ seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: out.evidence, notes: out.notes });
     }
     return true;
   }
@@ -539,30 +562,45 @@ export class Sim {
 
   /** How long a source keeps records: world rules `retention[attrs.retention ?? attrs.sourceType]`. */
   retentionOf(e: Entity | Character): number | undefined {
-    const key = e.attrs["retention"] ?? e.attrs["sourceType"];
-    return typeof key === "string" ? this.b.worldRules.retention[key] : undefined;
+    return sourceRetention(this.b.worldRules.retention, e);
   }
 
   private resolve(
     action: ActionDef,
     targetId: EntityId | undefined,
     window: TimeWindow | undefined,
+    query: Readonly<Record<string, unknown>> | undefined,
     requestedAt: GameTime,
     seq: number,
     basis: AuthorizationKind | undefined,
-  ): EvId[] {
+  ): { evidence: EvId[]; notes: ResultNote[] } {
     const resolver = this.resolvers[action.resolve];
     if (!resolver) throw new RuntimeError(`No resolver "${action.resolve}"`);
     const target = targetId ? this.b.entities.get(targetId) : undefined;
     const retention = target ? this.retentionOf(target) : undefined;
+    const p = this.s.player;
     const out = resolver(
-      { action, target, window, requestedAt, now: this.now, retainedFrom: retention === undefined ? undefined : requestedAt - retention },
+      {
+        action,
+        target,
+        window,
+        query,
+        requestedAt,
+        now: this.now,
+        retainedFrom: retention === undefined ? undefined : requestedAt - retention,
+        known: new Set(p.knownEntities),
+      },
       this.resolverWorld(),
     );
 
-    const p = this.s.player;
     const ids: EvId[] = [];
     out.evidence.forEach((d, i) => {
+      const spec = evidenceSpec(d.view.category, d.view.subtype);
+      if (!spec) throw new RuntimeError(`Resolver "${action.resolve}" made "${d.view.category}/${d.view.subtype}" evidence, which no subsystem registers`);
+      const checked = spec.data.safeParse(d.view.data);
+      if (!checked.success) {
+        throw new RuntimeError(`Resolver "${action.resolve}" made invalid ${d.view.category}/${d.view.subtype} data: ${checked.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`);
+      }
       const id = `${this.s.caseId}:ev.r${seq}_${i + 1}` as EvId;
       p.evidence[id] = {
         item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: d.view.legalBasis ?? basis ?? "none" },
@@ -570,13 +608,19 @@ export class Sim {
         notes: "",
         tags: [],
       };
-      this.s.world.evidenceProvenance[id] = { evidenceId: id, derivedFrom: [...d.derivedFrom], relevance: d.relevance };
+      this.s.world.evidenceProvenance[id] = {
+        evidenceId: id,
+        derivedFrom: [...d.derivedFrom],
+        relevance: d.relevance,
+        identifies: [...(d.identifies ?? [])],
+        requestSeq: seq,
+      };
       ids.push(id);
     });
     for (const id of out.reveals) if (!p.knownEntities.includes(id)) p.knownEntities.push(id);
     p.knownEntities.sort(cmpStr);
     for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
-    return ids;
+    return { evidence: ids, notes: jsonClone(out.notes ?? []) };
   }
 
   private resolverWorld(): ResolverWorld {
@@ -585,6 +629,7 @@ export class Sim {
       events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now).sort(byTimeThenId),
       entity: (id) => this.b.entities.get(id),
       entityLocation: (id) => this.s.world.entityLocations[id as EntityId],
+      retentionOf: (e) => this.retentionOf(e),
     };
   }
 }

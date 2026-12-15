@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Slug, SubsystemId } from "./ids";
 import { AuthorizationKind } from "./legal";
-import { Duration } from "./time";
+import { Duration, GameTime } from "./time";
 
 /** Per-case noise budget (DESIGN §6.0). Defaults come from world rules; the manifest may override. */
 export const NoiseSettings = z.strictObject({
@@ -53,12 +53,48 @@ export const BackgroundVehicles = z.strictObject({
 });
 export type BackgroundVehicles = z.infer<typeof BackgroundVehicles>;
 
+const WeightedName = z.strictObject({ value: z.string().min(1), weight: z.number().min(0) });
+
+/** Name catalog for background people (the owners of background vehicles). A setting may override it. */
+export const BackgroundNames = z.strictObject({
+  first: z.array(WeightedName).min(1),
+  last: z.array(WeightedName).min(1),
+});
+export type BackgroundNames = z.infer<typeof BackgroundNames>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
+  /** With names, every background vehicle gets a named owner, so registration lookups return people. */
+  names: BackgroundNames.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
+
+/**
+ * What camera image quality (0–1) is enough for what. A camera's `quality` attribute (default
+ * `defaultQuality`) is compared with these: a full plate needs `plateFullMin`, a partial one
+ * `platePartialMin`; below that the plate can't be read.
+ */
+export const CctvRules = z
+  .strictObject({
+    defaultQuality: z.number().min(0).max(1),
+    plateFullMin: z.number().min(0).max(1),
+    platePartialMin: z.number().min(0).max(1),
+    makeMinQuality: z.number().min(0).max(1),
+    /** A face is clear enough to recognize someone the player knows. */
+    identifyMinQuality: z.number().min(0).max(1),
+  })
+  .refine((c) => c.platePartialMin < c.plateFullMin, { message: "platePartialMin must be below plateFullMin", path: ["platePartialMin"] });
+export type CctvRules = z.infer<typeof CctvRules>;
+
+export const RegistrationRules = z.strictObject({
+  /** A lookup matching more vehicles than this returns none: narrow the search. */
+  maxResults: z.number().int().min(1),
+  /** When a registration began, for vehicles without `registeredSince` (game time, usually long before T0). */
+  defaultSince: GameTime,
+});
+export type RegistrationRules = z.infer<typeof RegistrationRules>;
 
 /**
  * Campaign-level rules of the world (DESIGN §11.2): the same action costs and behaves the same
@@ -86,6 +122,8 @@ export const WorldRules = z.strictObject({
   reliability: z.record(Slug, z.number().min(0).max(1)).default({}),
   noise: NoiseSettings.default({}),
   background: BackgroundRules.default({ trafficProfiles: {} }),
+  cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75 }),
+  registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
 });
 export type WorldRules = z.infer<typeof WorldRules>;
 

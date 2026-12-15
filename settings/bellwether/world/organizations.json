@@ -3,14 +3,14 @@
     {
       "id": "campaign:org.hollis_drug",
       "kind": "organization",
-      "attrs": { "name": "Hollis Drug", "kind": "drug store with pharmacy" },
+      "attrs": { "name": "Hollis Drug", "description": "Drug store with a pharmacy" },
       "links": [{ "rel": "located_at", "to": "campaign:loc.hollis_drug" }, { "rel": "part_of", "to": "campaign:org.hollis_corporate" }]
     },
     { "id": "campaign:org.hollis_corporate", "kind": "organization", "attrs": { "name": "Hollis Drug corporate" } },
     {
       "id": "campaign:org.pruitt_towing",
       "kind": "organization",
-      "attrs": { "name": "Pruitt Towing and Recovery LLC", "fleetColor": "dark maroon", "cityContractTower": true },
+      "attrs": { "name": "Pruitt Towing and Recovery LLC", "description": "Towing company with a dark maroon fleet; holds the city towing contract" },
       "links": [{ "rel": "located_at", "to": "campaign:loc.pruitt_towing" }]
     },
     { "id": "campaign:org.the_lantern", "kind": "organization", "attrs": { "name": "The Lantern" }, "links": [{ "rel": "located_at", "to": "campaign:loc.the_lantern" }] },

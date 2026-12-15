@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BakedCase } from "../engine/bake/bake";
+import type { Character } from "../engine/model/character";
 import { clockAt, isWeekend, parseT0Calendar, weekdayOf } from "../engine/model/calendar";
 import { checkPhysical } from "../compiler/validate/physical";
 import { bakeRaw, fileData, loadWorldRules, toyRaw } from "./helpers";
@@ -99,22 +100,49 @@ describe("vehicle_traffic", () => {
       }
       expect(Math.max(...count.values())).toBeGreaterThanOrEqual(5);
       expect([...seen.values()].filter((s) => s.size === 2).length).toBeGreaterThan(5);
-      expect(b.generatedEntities.length).toBe(count.size);
+      expect(b.generatedEntities.filter((e) => e.kind === "vehicle").length).toBe(count.size);
     }
   });
 
   it("creates vehicles with catalog attributes and unique plates that never match an authored one", () => {
     const rules = loadWorldRules().background.vehicles!;
     for (const b of baked) {
-      const plates = b.generatedEntities.map((v) => v.attrs["plate"] as string);
+      const plates = b.generatedEntities.filter((e) => e.kind === "vehicle").map((v) => v.attrs["plate"] as string);
       expect(new Set(plates).size).toBe(plates.length);
       expect(plates).not.toContain("TOY-001");
-      for (const v of b.generatedEntities) {
+      for (const v of b.generatedEntities.filter((e) => e.kind === "vehicle")) {
         expect(v.attrs["plate"]).toMatch(/^[A-Z]{3}-\d{4}$/);
         expect(rules.bodyTypes.map((x) => x.value)).toContain(v.attrs["bodyType"]);
         expect(rules.colors.map((x) => x.value)).toContain(v.attrs["color"]);
       }
     }
+  });
+
+  it("registers each generated vehicle to a named background owner", () => {
+    const first = new Set(loadWorldRules().background.names!.first.map((n) => n.value));
+    for (const b of baked.slice(0, 3)) {
+      const vehicles = b.generatedEntities.filter((e) => e.kind === "vehicle");
+      const owners = b.generatedEntities.filter((e) => e.kind === "character") as Character[];
+      expect(owners).toHaveLength(vehicles.length);
+      for (const v of vehicles) {
+        const reg = v.links.filter((l) => l.rel === "registered_to");
+        expect(reg).toHaveLength(1);
+        const owner = b.entities.get(reg[0]!.to) as Character;
+        expect(owner).toMatchObject({ kind: "character", caseRole: "bystander" });
+        expect(first.has(owner.name.split(" ")[0]!)).toBe(true);
+        expect(owner.id).toMatch(/^case-000:char\.gen\.\d{4}$/);
+      }
+    }
+  });
+
+  it("names owners from their own stream: the same seed gives the same owners, and owners never move pass times", () => {
+    const again = bakeRaw(toyRaw(), { seed: SEEDS[0]! });
+    expect(again.generatedEntities).toEqual(baked[0]!.generatedEntities);
+    const rules = loadWorldRules();
+    delete (rules.background as { names?: unknown }).names;
+    const noOwners = bakeRaw(toyRaw(), { seed: SEEDS[0]!, rules });
+    expect(noOwners.generatedEntities.every((e) => e.kind === "vehicle")).toBe(true);
+    expect(passesOf(noOwners, MAIN).map((e) => [e.t, e.actors[0]])).toEqual(passesOf(baked[0]!, MAIN).map((e) => [e.t, e.actors[0]]));
   });
 
   it("is physically consistent by construction", () => {

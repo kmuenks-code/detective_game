@@ -1,0 +1,65 @@
+{
+  "events": [
+    {
+      "id": "case-002:evt.driver_to_gas_station",
+      "t": "D-1 21:05",
+      "tEnd": "D-1 21:15",
+      "type": "trip",
+      "actors": ["case-002:veh.pickup", "case-002:char.driver"],
+      "location": "case-002:loc.gas_station",
+      "payload": { "from": "case-002:loc.driver_home", "mode": "drive" },
+      "tags": ["core"],
+      "facts": ["case-002:fact.driver_was_driving"]
+    },
+    {
+      "id": "case-002:evt.pickup_at_pumps",
+      "t": "D-1 21:15",
+      "tEnd": "D-1 21:25",
+      "type": "vehicle_parked",
+      "actors": ["case-002:char.driver", "case-002:veh.pickup"],
+      "location": "case-002:loc.gas_station",
+      "tags": ["core"],
+      "facts": ["case-002:fact.driver_was_driving"]
+    },
+    {
+      "id": "case-002:evt.clerk_sees_pickup",
+      "t": "D-1 21:20",
+      "type": "sighting",
+      "actors": ["case-002:char.clerk", "case-002:veh.pickup"],
+      "unseen": ["case-002:char.driver"],
+      "location": "case-002:loc.gas_station",
+      "tags": ["coincidental"],
+      "facts": ["case-002:fact.clerk_saw_pickup"]
+    },
+    {
+      "id": "case-002:evt.pickup_passes_reader",
+      "t": "D-1 21:32",
+      "type": "vehicle_pass",
+      "actors": ["case-002:veh.pickup", "case-002:char.driver"],
+      "location": "case-002:loc.county_road_7",
+      "payload": { "vehicle": "case-002:veh.pickup", "direction": "south" },
+      "tags": ["core"],
+      "facts": ["case-002:fact.pickup_on_cr7", "case-002:fact.driver_was_driving"]
+    },
+    {
+      "id": "case-002:evt.collision",
+      "t": "D-1 21:40",
+      "type": "strike",
+      "actors": ["case-002:veh.pickup", "case-002:char.cyclist"],
+      "unseen": ["case-002:char.driver"],
+      "location": "case-002:loc.crossing",
+      "tags": ["core"],
+      "facts": ["case-002:fact.pickup_struck_cyclist"]
+    },
+    {
+      "id": "case-002:evt.driver_flees_home",
+      "t": "D-1 21:40",
+      "tEnd": "D-1 21:52",
+      "type": "trip",
+      "actors": ["case-002:veh.pickup", "case-002:char.driver"],
+      "location": "case-002:loc.driver_home",
+      "payload": { "from": "case-002:loc.crossing", "mode": "drive" },
+      "tags": ["core"]
+    }
+  ]
+}

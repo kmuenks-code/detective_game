@@ -25,13 +25,14 @@ function walk(cond: Condition, path: RefPath, out: ConditionRef[]): void {
   if ("any" in cond) return cond.any.forEach((c, i) => walk(c, [...path, "any", i], out));
   if ("not" in cond) return walk(cond.not, [...path, "not"], out);
 
-  if ("hasEvidence" in cond) return id(cond.hasEvidence, [...path, "hasEvidence"]);
   if ("hasEvidenceMatching" in cond) {
     const m = cond.hasEvidenceMatching;
     const p = [...path, "hasEvidenceMatching"];
     if (m.establishesFact) id(m.establishesFact, [...p, "establishesFact"]);
     if (m.derivedFromEvent) id(m.derivedFromEvent, [...p, "derivedFromEvent"]);
     if (m.category) out.push({ id: m.category, role: "subsystem", path: [...p, "category"] });
+    if (m.source) id(m.source, [...p, "source"]);
+    if (m.shows) id(m.shows, [...p, "shows"]);
     return;
   }
   if ("knowsEntity" in cond) return id(cond.knowsEntity, [...path, "knowsEntity"]);

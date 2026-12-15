@@ -7,6 +7,8 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { Command, type ActCommand } from "./commands";
+import { querySpec } from "../subsystems/registry";
+import type { QueryField } from "../subsystems/types";
 import { resolverTable, type Resolver } from "./resolvers";
 import { Sim, type ActionResult, type GameState } from "./sim";
 
@@ -50,6 +52,8 @@ export interface ActionOffer {
   authorization?: AuthorizationKind[];
   /** Known entities it can be aimed at (absent for untargeted actions). Travel is shown only for places. */
   targets?: { id: EntityId; travelMinutes?: number }[];
+  /** For actions that take a query (a plate search): its inputs, for the UI. */
+  queryFields?: QueryField[];
 }
 
 export type StepResult =
@@ -154,6 +158,8 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
       ...(a.processingTime !== undefined ? { processingTime: s.timeOf(a.processingTime, b.worldRules.requestTimes) } : {}),
       ...(a.authorization ? { authorization: [...a.authorization.kinds] } : {}),
     };
+    const q = a.params.query === undefined ? undefined : querySpec(a.subsystem, a.params.query);
+    if (q) offer.queryFields = q.fields(b.worldRules);
     if (a.target) {
       const targets: { id: EntityId; travelMinutes?: number }[] = [];
       for (const id of state.player.knownEntities) {

@@ -1,5 +1,5 @@
 import type { ActionMatch, Condition, EvidenceMatch } from "../model/condition";
-import type { ActId, CtrId, EntityId, EvId, EvtId, FlagId, LocId, RuleId } from "../model/ids";
+import type { ActId, CtrId, EntityId, EvtId, FlagId, LocId, RuleId } from "../model/ids";
 import type { GameTime } from "../model/time";
 
 /**
@@ -11,7 +11,6 @@ import type { GameTime } from "../model/time";
  */
 export interface ConditionContext {
   now(): GameTime;
-  hasEvidence(id: EvId): boolean;
   hasEvidenceMatching(match: EvidenceMatch): boolean;
   knowsEntity(id: EntityId): boolean;
   visited(id: LocId): boolean;
@@ -49,7 +48,6 @@ export function evaluate(cond: Condition, ctx: ConditionContext): boolean {
   if ("any" in cond) return cond.any.some((c) => evaluate(c, ctx));
   if ("not" in cond) return !evaluate(cond.not, ctx);
 
-  if ("hasEvidence" in cond) return ctx.hasEvidence(cond.hasEvidence);
   if ("hasEvidenceMatching" in cond) return ctx.hasEvidenceMatching(cond.hasEvidenceMatching);
   if ("knowsEntity" in cond) return ctx.knowsEntity(cond.knowsEntity);
   if ("visited" in cond) return ctx.visited(cond.visited);

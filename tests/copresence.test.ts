@@ -21,9 +21,9 @@ describe("co-presence report", () => {
 
   it("lists two characters at one place at overlapping times with no event between them", () => {
     const b = withEvents(
-      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "walk", actors: [O], location: RIVER, tags: ["background"] },
-      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "fishing", actors: [N], location: RIVER, tags: ["background"] },
-      { id: `${NS}:evt.neighbor_fishes_again`, t: -1920, tEnd: -1910, type: "fishing", actors: [N], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "sighting", actors: [O], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "sighting", actors: [N], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.neighbor_fishes_again`, t: -1920, tEnd: -1910, type: "sighting", actors: [N], location: RIVER, tags: ["background"] },
     );
     const notes = findCopresence(b);
     expect(notes).toEqual([
@@ -34,8 +34,8 @@ describe("co-presence report", () => {
 
   it("an event with both of them settles it", () => {
     const b = withEvents(
-      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "walk", actors: [O], location: RIVER, tags: ["background"] },
-      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "fishing", actors: [N], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "sighting", actors: [O], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "sighting", actors: [N], location: RIVER, tags: ["background"] },
       { id: `${NS}:evt.they_chat`, t: -1930, tEnd: -1925, type: "conversation", actors: [O, N], location: RIVER, tags: ["background"] },
     );
     expect(findCopresence(b)).toEqual([]);
@@ -43,8 +43,8 @@ describe("co-presence report", () => {
 
   it("an event's unseen list marks the pair as reviewed", () => {
     const b = withEvents(
-      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "walk", actors: [O], location: RIVER, tags: ["background"], unseen: [N] },
-      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "fishing", actors: [N], location: RIVER, tags: ["background"] },
+      { id: `${NS}:evt.owner_walks`, t: -2000, tEnd: -1900, type: "sighting", actors: [O], location: RIVER, tags: ["background"], unseen: [N] },
+      { id: `${NS}:evt.neighbor_fishes`, t: -1950, tEnd: -1800, type: "sighting", actors: [N], location: RIVER, tags: ["background"] },
     );
     expect(findCopresence(b)).toEqual([]);
   });
@@ -52,7 +52,7 @@ describe("co-presence report", () => {
   it("unseen names characters, not the event's own actors", () => {
     const raw = toyRaw();
     fileData(raw, "truth/events.json").events.push(
-      { id: `${NS}:evt.owner_walks`, t: -2000, type: "walk", actors: [O], location: RIVER, tags: ["background"], unseen: [O] },
+      { id: `${NS}:evt.owner_walks`, t: -2000, type: "sighting", actors: [O], location: RIVER, tags: ["background"], unseen: [O] },
     );
     const r = buildCase(raw, loadWorldRules(), undefined, loadStandardActions());
     expect(r.ok).toBe(false);

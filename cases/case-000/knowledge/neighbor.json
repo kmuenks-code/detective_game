@@ -17,7 +17,7 @@
             "topics": ["case-000:topic.van_direction"],
             "unlockedBy": [
               {
-                "any": [{ "hasEvidence": "case-000:ev.main_st_footage" }, { "knowsEntity": "case-000:veh.van" }]
+                "any": [{ "hasEvidenceMatching": { "category": "cctv", "source": "case-000:src.main_st_camera", "shows": "case-000:veh.van" } }, { "knowsEntity": "case-000:veh.van" }]
               }
             ]
           }

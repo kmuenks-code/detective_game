@@ -1,17 +1,20 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. Minimal values so the engine and case-000 have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only).",
+  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background vehicle owners.",
   "retention": {
-    "cctv": 43200
+    "cctv": 43200,
+    "plate_reader": 43200
   },
   "requestTimes": {
-    "cctv": 120
+    "cctv": 120,
+    "plate_reader": 60
   },
   "actionTimes": {
     "visit": 20,
     "interview": 30,
     "request_filing": 15,
-    "media_appeal": 60
+    "media_appeal": 60,
+    "registration_lookup": 10
   },
   "legal": {
     "justification": {
@@ -24,7 +27,20 @@
   },
   "reliability": {
     "cctv": 0.95,
+    "plate_reader": 0.98,
+    "registration": 0.99,
     "witness": 0.7
+  },
+  "cctv": {
+    "defaultQuality": 0.7,
+    "plateFullMin": 0.8,
+    "platePartialMin": 0.5,
+    "makeMinQuality": 0.75,
+    "identifyMinQuality": 0.75
+  },
+  "registration": {
+    "maxResults": 25,
+    "defaultSince": -525600
   },
   "noise": {
     "witnessInaccuracies": 1,
@@ -61,6 +77,30 @@
         { "count": 6000, "weight": 0.2 }
       ],
       "minRepassMinutes": 15
+    },
+    "names": {
+      "first": [
+        { "value": "James", "weight": 1 }, { "value": "Mary", "weight": 1 }, { "value": "Robert", "weight": 1 }, { "value": "Patricia", "weight": 1 }, { "value": "John", "weight": 1 }, { "value": "Jennifer", "weight": 1 },
+        { "value": "Michael", "weight": 1 }, { "value": "Linda", "weight": 1 }, { "value": "David", "weight": 1 }, { "value": "Elizabeth", "weight": 1 }, { "value": "William", "weight": 1 }, { "value": "Barbara", "weight": 1 },
+        { "value": "Richard", "weight": 1 }, { "value": "Susan", "weight": 1 }, { "value": "Joseph", "weight": 1 }, { "value": "Jessica", "weight": 1 }, { "value": "Thomas", "weight": 1 }, { "value": "Karen", "weight": 1 },
+        { "value": "Christopher", "weight": 1 }, { "value": "Sarah", "weight": 1 }, { "value": "Daniel", "weight": 1 }, { "value": "Lisa", "weight": 1 }, { "value": "Matthew", "weight": 1 }, { "value": "Nancy", "weight": 1 },
+        { "value": "Anthony", "weight": 1 }, { "value": "Sandra", "weight": 1 }, { "value": "Mark", "weight": 1 }, { "value": "Ashley", "weight": 1 }, { "value": "Steven", "weight": 1 }, { "value": "Kimberly", "weight": 1 },
+        { "value": "Paul", "weight": 1 }, { "value": "Donna", "weight": 1 }, { "value": "Andrew", "weight": 1 }, { "value": "Carol", "weight": 1 }, { "value": "Joshua", "weight": 1 }, { "value": "Michelle", "weight": 1 },
+        { "value": "Kenneth", "weight": 1 }, { "value": "Emily", "weight": 1 }, { "value": "Kevin", "weight": 1 }, { "value": "Amanda", "weight": 1 }, { "value": "Brian", "weight": 1 }, { "value": "Melissa", "weight": 1 },
+        { "value": "Timothy", "weight": 1 }, { "value": "Deborah", "weight": 1 }, { "value": "Ronald", "weight": 1 }, { "value": "Stephanie", "weight": 1 }, { "value": "Jason", "weight": 1 }, { "value": "Rebecca", "weight": 1 },
+        { "value": "Jeffrey", "weight": 1 }, { "value": "Laura", "weight": 1 }
+      ],
+      "last": [
+        { "value": "Smith", "weight": 1 }, { "value": "Johnson", "weight": 1 }, { "value": "Williams", "weight": 1 }, { "value": "Brown", "weight": 1 }, { "value": "Jones", "weight": 1 }, { "value": "Miller", "weight": 1 },
+        { "value": "Davis", "weight": 1 }, { "value": "Wilson", "weight": 1 }, { "value": "Anderson", "weight": 1 }, { "value": "Taylor", "weight": 1 }, { "value": "Thomas", "weight": 1 }, { "value": "Moore", "weight": 1 },
+        { "value": "Martin", "weight": 1 }, { "value": "Jackson", "weight": 1 }, { "value": "Thompson", "weight": 1 }, { "value": "White", "weight": 1 }, { "value": "Harris", "weight": 1 }, { "value": "Clark", "weight": 1 },
+        { "value": "Lewis", "weight": 1 }, { "value": "Robinson", "weight": 1 }, { "value": "Walker", "weight": 1 }, { "value": "Young", "weight": 1 }, { "value": "Allen", "weight": 1 }, { "value": "King", "weight": 1 },
+        { "value": "Wright", "weight": 1 }, { "value": "Scott", "weight": 1 }, { "value": "Hill", "weight": 1 }, { "value": "Green", "weight": 1 }, { "value": "Adams", "weight": 1 }, { "value": "Baker", "weight": 1 },
+        { "value": "Nelson", "weight": 1 }, { "value": "Carter", "weight": 1 }, { "value": "Mitchell", "weight": 1 }, { "value": "Roberts", "weight": 1 }, { "value": "Turner", "weight": 1 }, { "value": "Phillips", "weight": 1 },
+        { "value": "Campbell", "weight": 1 }, { "value": "Parker", "weight": 1 }, { "value": "Evans", "weight": 1 }, { "value": "Edwards", "weight": 1 }, { "value": "Collins", "weight": 1 }, { "value": "Stewart", "weight": 1 },
+        { "value": "Morris", "weight": 1 }, { "value": "Murphy", "weight": 1 }, { "value": "Cook", "weight": 1 }, { "value": "Rogers", "weight": 1 }, { "value": "Morgan", "weight": 1 }, { "value": "Cooper", "weight": 1 },
+        { "value": "Peterson", "weight": 1 }, { "value": "Reed", "weight": 1 }
+      ]
     },
     "trafficProfiles": {
       "town_main_road": {

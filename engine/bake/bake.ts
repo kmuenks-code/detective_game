@@ -13,6 +13,7 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { traceKnowledge } from "./knowledge";
 import { expandSeries } from "./series";
+import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
 /**
  * Bake the world (DESIGN §4): authored events + background generators → one world event log.
@@ -29,6 +30,8 @@ export interface BakeInfo {
   /** Events made from event series (counted apart from authoredEvents). */
   seriesEvents: number;
   generatedEvents: number;
+  /** Events subsystems derived from entity data (registrations from `registered_to` links). */
+  derivedEvents: number;
   generatedEntities: number;
   /** Per generator id. */
   generators: Record<string, GeneratorStats>;
@@ -39,14 +42,16 @@ export interface BakeInfo {
 export interface BakedCase extends Omit<LoadedCase, "events" | "entities"> {
   /** Authored and generated entities, characters included. */
   entities: ReadonlyMap<string, Entity | Character>;
-  /** Generated entities only, in creation order. */
-  generatedEntities: readonly Entity[];
+  /** Generated entities only (vehicles and their owners), in creation order. */
+  generatedEntities: readonly (Entity | Character)[];
   /** The whole world event log, authored and generated, sorted by time, then id. */
   events: readonly WorldEvent[];
   /** Authored and generated ids → where they came from (generated ids point at their generator). */
   origins: ReadonlyMap<string, Origin>;
   /** Generated id → the id of the generator that made it. */
   generatedBy: ReadonlyMap<string, string>;
+  /** Derived event id → the subsystem that derived it from entity data. */
+  derivedBy: ReadonlyMap<string, string>;
   /** Series occurrence id (`<template>.s<k>`) → its template id. */
   seriesTemplateOf: ReadonlyMap<string, string>;
   /** knowledgeKey(character, fact) → the earliest time the character could know it. */
@@ -71,7 +76,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
 
   const entities = new Map<string, Entity | Character>(c.entities);
   const origins = new Map<string, Origin>(c.origins);
-  const generated: { entities: Entity[]; events: WorldEvent[] } = { entities: [], events: [] };
+  const generated: { entities: (Entity | Character)[]; events: WorldEvent[] } = { entities: [], events: [] };
   const stats: Record<string, GeneratorStats> = {};
   const generatedBy = new Map<string, string>();
 
@@ -108,7 +113,23 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     Object.assign(stats, out.stats);
   }
 
-  const events = [...c.events, ...series.events, ...generated.events].sort(byTimeThenId);
+  // Events subsystems derive from entity data (registrations from `registered_to` links), for the
+  // subsystems this case uses, in a fixed order.
+  const derived: WorldEvent[] = [];
+  const derivedBy = new Map<string, string>();
+  for (const id of SUBSYSTEM_ORDER) {
+    const def = SUBSYSTEMS[id]!;
+    if (!def.bakeEvents || !(c.manifest.subsystems as readonly string[]).includes(id)) continue;
+    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events] });
+    derived.push(...out.events);
+    for (const e of out.events) derivedBy.set(e.id, id);
+    for (const [evtId, entityId] of out.origin) {
+      const o = origins.get(entityId);
+      if (o) origins.set(evtId, o);
+    }
+  }
+
+  const events = [...c.events, ...series.events, ...generated.events, ...derived].sort(byTimeThenId);
   const { knownFrom } = traceKnowledge(events, c.characters);
 
   const baked: BakedCase = {
@@ -118,6 +139,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     events,
     origins,
     generatedBy,
+    derivedBy,
     seriesTemplateOf: series.templateOf,
     knownFrom,
     bake: {
@@ -125,6 +147,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
       authoredEvents: c.events.length,
       seriesEvents: series.events.length,
       generatedEvents: generated.events.length,
+      derivedEvents: derived.length,
       generatedEntities: generated.entities.length,
       generators: stats,
       hash: stateHash({ events, generatedEntities: generated.entities }),

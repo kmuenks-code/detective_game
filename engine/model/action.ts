@@ -32,6 +32,8 @@ export type TimeSpec = z.infer<typeof TimeSpec>;
 export const ActionParams = z.strictObject({
   /** The player must give a time window (`{ from, to }`), e.g. which hours of footage to request. */
   window: z.boolean().default(false),
+  /** The player fills in a query (a plate pattern...): the name of a query the action's subsystem registers. */
+  query: Slug.optional(),
 });
 
 /**

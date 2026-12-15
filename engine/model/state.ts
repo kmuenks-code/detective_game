@@ -69,6 +69,21 @@ export const ActionResultCode = z.enum([
 ]);
 export type ActionResultCode = z.infer<typeof ActionResultCode>;
 
+/** Query fields the player filled in (validated against the action's query schema). */
+export const QueryValues = z.record(z.string(), z.json());
+export type QueryValues = z.infer<typeof QueryValues>;
+
+/**
+ * Something about a request's results that isn't evidence, as a code the UI turns into text:
+ * records that were overwritten before the request, a search too broad to answer, nothing found.
+ */
+export const ResultNote = z.discriminatedUnion("code", [
+  z.strictObject({ code: z.literal("overwritten"), source: EntityId.optional(), from: GameTime, to: GameTime }),
+  z.strictObject({ code: z.literal("too_many_matches"), count: z.number().int().min(0), limit: z.number().int().min(0) }),
+  z.strictObject({ code: z.literal("no_records") }),
+]);
+export type ResultNote = z.infer<typeof ResultNote>;
+
 export const ActionLogEntry = z.strictObject({
   seq: z.number().int().min(0),
   actionId: ActId,
@@ -77,6 +92,7 @@ export const ActionLogEntry = z.strictObject({
   /** When the action completed. Conditions (`actionTaken`) count actions from this time. */
   at: GameTime,
   window: TimeWindow.optional(),
+  query: QueryValues.optional(),
   authorization: AuthorizationKind.optional(),
   /** Evidence cited to justify the action (subpoenas, warrants). */
   citations: z.array(EvId).default([]),
@@ -100,6 +116,7 @@ export const PendingRequest = z.strictObject({
   actionId: ActId,
   target: EntityId.optional(),
   window: TimeWindow.optional(),
+  query: QueryValues.optional(),
   requestedAt: GameTime,
   readyAt: GameTime,
 });
@@ -113,6 +130,7 @@ export const InboxItem = z.strictObject({
   target: EntityId.optional(),
   at: GameTime,
   evidence: z.array(EvId),
+  notes: z.array(ResultNote).default([]),
 });
 export type InboxItem = z.infer<typeof InboxItem>;
 

@@ -1,0 +1,43 @@
+import type { Resolver } from "../runtime/resolvers";
+import { CCTV_SUBSYSTEM } from "./cctv";
+import { FIELD, INTERVIEWS, MEDIA } from "./field";
+import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
+import { VEHICLES_SUBSYSTEM } from "./vehicles";
+import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
+
+/**
+ * Every built subsystem. Add one here once and every case can list it in its manifest. Subsystems
+ * not built yet register only their vocabulary (planned.vocab.ts).
+ */
+export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
+  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM].map((s) => [s.id, s]),
+);
+
+/** Fixed order for bake-time derived events. */
+export const SUBSYSTEM_ORDER: readonly string[] = Object.keys(SUBSYSTEMS).sort();
+
+for (const id of IMPLEMENTED_SUBSYSTEMS) if (!SUBSYSTEMS[id]) throw new Error(`Subsystem "${id}" is marked implemented but not registered`);
+
+/** Resolver key → the resolver and the subsystem it belongs to. */
+export const SUBSYSTEM_RESOLVERS: Readonly<Record<string, { resolver: Resolver; subsystem: string }>> = (() => {
+  const out: Record<string, { resolver: Resolver; subsystem: string }> = {};
+  for (const s of Object.values(SUBSYSTEMS)) {
+    for (const [key, resolver] of Object.entries(s.resolvers)) {
+      if (out[key]) throw new Error(`Resolver "${key}" is registered by ${out[key].subsystem} and ${s.id}`);
+      out[key] = { resolver, subsystem: s.id };
+    }
+  }
+  return out;
+})();
+
+export function subsystemDef(id: string): SubsystemDef | undefined {
+  return SUBSYSTEMS[id];
+}
+
+export function evidenceSpec(category: string, subtype: string): EvidenceSpec | undefined {
+  return SUBSYSTEMS[category]?.evidence[subtype];
+}
+
+export function querySpec(subsystem: string, key: string): QuerySpec | undefined {
+  return SUBSYSTEMS[subsystem]?.queries?.[key];
+}

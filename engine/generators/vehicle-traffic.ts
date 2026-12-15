@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { clockAt, isWeekend } from "../model/calendar";
+import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import { GenId, LocId, Slug, SubsystemId, parseId } from "../model/ids";
 import { GameTime } from "../model/time";
 import type { BackgroundVehicles } from "../model/world-rules";
+import { REGISTERED_TO, VEHICLE_ATTR } from "../subsystems/vehicles.vocab";
 import type { Rng } from "../rng/rng";
 import { GenerationError, type GeneratorContext, type GeneratorDef, type GeneratorOutput } from "./types";
 
@@ -19,6 +21,9 @@ import { GenerationError, type GeneratorContext, type GeneratorDef, type Generat
  *    up at several cameras, and the output is physically consistent by construction.
  * 3. Vehicles are created the first time they're seen (`veh.gen.NNNN`), with attributes from the
  *    world-rule catalog (fork `vehicle_attrs`) and a plate unique across every vehicle in the case.
+ * 4. With world rules `background.names`, each vehicle also gets a registered owner, a background
+ *    person `char.gen.NNNN` named from the catalog (fork `vehicle_owners`), so registration
+ *    lookups return a realistic list of strangers.
  *
  * Only + − × ÷ and comparisons: no Math.log/exp/pow, so every platform bakes the same world.
  */
@@ -107,18 +112,22 @@ function generate(configs: readonly VehicleTrafficConfig[], ctx: GeneratorContex
   // Plates already in use (authored vehicles), so generated ones never collide.
   const plates = new Set<string>();
   for (const e of ctx.entities.values()) {
-    const plate = e.attrs["plate"];
+    const plate = e.attrs[VEHICLE_ATTR.plate];
     if (typeof plate === "string") plates.add(plate);
   }
 
   const poolRng = ctx.rng.fork("vehicle_pool");
   const attrRng = ctx.rng.fork("vehicle_attrs");
+  const ownerRng = ctx.rng.fork("vehicle_owners");
+  const names = ctx.rules.background.names;
   const classWeights = vrules.fleet.map((c, i) => [i, c.count * c.weight] as const);
   const fleet = new Map<string, FleetVehicle>(); // "class:index" → vehicle
   const fleetSize = vrules.fleet.reduce((n, c) => n + c.count, 0);
 
+  let vehicleCount = 0;
   const materialize = (slot: string, generatorId: string): FleetVehicle => {
-    const id = `${ctx.namespace}:veh.gen.${pad(out.entities.length + 1, 4)}`;
+    vehicleCount++;
+    const id = `${ctx.namespace}:veh.gen.${pad(vehicleCount, 4)}`;
     let plate = makePlate(vrules.platePattern, attrRng);
     for (let i = 0; plates.has(plate); i++) {
       if (i >= MAX_PLATE_TRIES) throw new GenerationError(generatorId, `Can't find a free plate for pattern "${vrules.platePattern}"`);
@@ -126,11 +135,34 @@ function generate(configs: readonly VehicleTrafficConfig[], ctx: GeneratorContex
     }
     plates.add(plate);
     const attrs = {
-      bodyType: attrRng.weighted(vrules.bodyTypes.map((b) => [b.value, b.weight] as const)),
-      color: attrRng.weighted(vrules.colors.map((c) => [c.value, c.weight] as const)),
-      plate,
+      [VEHICLE_ATTR.bodyType]: attrRng.weighted(vrules.bodyTypes.map((b) => [b.value, b.weight] as const)),
+      [VEHICLE_ATTR.color]: attrRng.weighted(vrules.colors.map((c) => [c.value, c.weight] as const)),
+      [VEHICLE_ATTR.plate]: plate,
     };
-    out.entities.push({ id, kind: "vehicle", attrs, links: [] } as unknown as Entity);
+    const links: { rel: string; to: string }[] = [];
+    if (names) {
+      const ownerId = `${ctx.namespace}:char.gen.${pad(vehicleCount, 4)}`;
+      const first = ownerRng.weighted(names.first.map((n) => [n.value, n.weight] as const));
+      const last = ownerRng.weighted(names.last.map((n) => [n.value, n.weight] as const));
+      const owner = {
+        id: ownerId,
+        kind: "character",
+        name: `${first} ${last}`,
+        attrs: {},
+        links: [],
+        profile: { age: ownerRng.int(18, 86), personality: [], routine: [] },
+        motivations: [],
+        secrets: [],
+        caseRole: "bystander",
+        knowledge: [],
+        consentAuthority: [],
+      } as unknown as Character;
+      links.push({ rel: REGISTERED_TO, to: ownerId });
+      out.entities.push({ id, kind: "vehicle", attrs, links } as unknown as Entity, owner);
+      out.producedBy.set(ownerId, generatorId);
+    } else {
+      out.entities.push({ id, kind: "vehicle", attrs, links } as unknown as Entity);
+    }
     out.producedBy.set(id, generatorId);
     const v: FleetVehicle = { id, lastLocation: "", lastT: Number.NEGATIVE_INFINITY };
     fleet.set(slot, v);

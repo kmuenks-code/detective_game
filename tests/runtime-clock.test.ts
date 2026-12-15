@@ -73,7 +73,16 @@ describe("available actions", () => {
 
   it("lists standard actions with known targets, costs and travel to places", () => {
     const offers = availableActions(rt, startGame(rt));
-    expect(offers.map((o) => o.id)).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.visit"]);
+    // Untargeted records actions (plate searches, registration lookups) are always on offer; the
+    // footage request waits until a camera is known, and no plate reader exists in this case.
+    expect(offers.map((o) => o.id)).toEqual([
+      "campaign:act.interview",
+      "campaign:act.media_appeal",
+      "campaign:act.registration_lookup",
+      "campaign:act.search_plate_reads",
+      "campaign:act.vehicles_by_owner",
+      "campaign:act.visit",
+    ]);
     const visit = offers.find((o) => o.id === "campaign:act.visit")!;
     expect(visit.timeCost).toBe(20);
     expect(visit.targets).toContainEqual({ id: loc("bakery"), travelMinutes: 8 });
@@ -135,7 +144,7 @@ describe("on-site actions at things go where the player last saw them", () => {
       path: "actions/extra.json",
       data: {
         actions: [
-          { id: `${NS}:act.examine`, label: "Examine", subsystem: "field", timeCost: 10, target: { kinds: ["vehicle"] }, onSite: true, resolve: "interview" },
+          { id: `${NS}:act.examine`, label: "Examine", subsystem: "interviews", timeCost: 10, target: { kinds: ["vehicle"] }, onSite: true, resolve: "interview" },
         ],
       },
     },

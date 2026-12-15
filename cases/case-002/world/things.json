@@ -1,0 +1,29 @@
+{
+  "entities": [
+    {
+      "id": "case-002:veh.pickup",
+      "kind": "vehicle",
+      "attrs": { "bodyType": "pickup", "color": "dark green", "make": "Ford", "plate": "KTR-4471" },
+      "links": [{ "rel": "registered_to", "to": "case-002:char.driver" }],
+      "initialLocation": "case-002:loc.driver_home"
+    },
+    {
+      "id": "case-002:src.gas_station_camera",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "quality": 0.7, "description": "Camera over the pumps, facing the forecourt." },
+      "links": [{ "rel": "covers", "to": "case-002:loc.gas_station" }]
+    },
+    {
+      "id": "case-002:src.crossing_camera",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "quality": 0.45, "description": "Low-resolution county traffic camera at the crossing." },
+      "links": [{ "rel": "covers", "to": "case-002:loc.crossing" }]
+    },
+    {
+      "id": "case-002:src.cr7_plate_reader",
+      "kind": "source",
+      "attrs": { "sourceType": "plate_reader", "description": "Plate reader on the speed sign, both directions." },
+      "links": [{ "rel": "covers", "to": "case-002:loc.county_road_7" }]
+    }
+  ]
+}

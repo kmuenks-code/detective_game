@@ -111,6 +111,6 @@ if (findings.length) {
   console.log(`✗ run log invalid (${findings.length}):`);
   for (const f of findings) console.log(`  ${formatError(f)}`);
   failed = true;
-} else console.log("✓ run log valid (baked + appended events pass physical and knowledge checks)");
+} else console.log("✓ run log valid (baked + appended events pass physical and knowledge checks; every evidence item traces to events its source could record)");
 
 process.exit(failed ? 1 : 0);

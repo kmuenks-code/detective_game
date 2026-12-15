@@ -38,5 +38,9 @@ export const EvidenceHidden = z.strictObject({
   /** World events this record was projected from. Always at least one: no standalone clues. */
   derivedFrom: z.array(EvtId).min(1, "Evidence must derive from at least one world event"),
   relevance: Relevance,
+  /** Entities this record identifies (a legible full plate, a recognized face, a registration's owner). `shows` matches it. */
+  identifies: z.array(EntityId).default([]),
+  /** The action log `seq` of the request that produced it. */
+  requestSeq: z.number().int().min(0).optional(),
 });
 export type EvidenceHidden = z.infer<typeof EvidenceHidden>;

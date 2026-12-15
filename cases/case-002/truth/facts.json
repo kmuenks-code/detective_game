@@ -1,0 +1,34 @@
+{
+  "facts": [
+    {
+      "id": "case-002:fact.pickup_struck_cyclist",
+      "statement": "A dark green pickup struck the cyclist at the crossing at about 21:40 and drove off down the farm lane.",
+      "truth": true,
+      "importance": "critical"
+    },
+    {
+      "id": "case-002:fact.driver_was_driving",
+      "statement": "The driver was driving his pickup on County Road 7 that evening.",
+      "truth": true,
+      "importance": "critical"
+    },
+    {
+      "id": "case-002:fact.pickup_on_cr7",
+      "statement": "The pickup drove south on County Road 7 eight minutes before the crash.",
+      "truth": true,
+      "importance": "supporting"
+    },
+    {
+      "id": "case-002:fact.clerk_saw_pickup",
+      "statement": "The clerk saw a dark green pickup at the pumps around 21:20 and noticed part of its plate.",
+      "truth": true,
+      "importance": "supporting"
+    },
+    {
+      "id": "case-002:fact.driver_home_all_evening",
+      "statement": "The driver was at home all evening.",
+      "truth": false,
+      "importance": "none"
+    }
+  ]
+}

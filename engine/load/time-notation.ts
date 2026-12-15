@@ -72,6 +72,15 @@ export function parseGameTime(s: string, anchor: TimeAnchor | undefined): number
   return { error: `Not a time: "${s}". ${NOTATION_HINT}` };
 }
 
+/** The inverse of the day form: `D-1 23:30` (round-trips through parseGameTime). */
+export function formatDayTime(t: number, anchor: TimeAnchor): string {
+  const abs = t + anchor.t0MinuteOfDay;
+  const day = Math.floor(abs / DAY) + anchor.t0DayNumber;
+  const m = ((abs % DAY) + DAY) % DAY;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `D${day} ${two(Math.floor(m / HOUR))}:${two(m % HOUR)}`;
+}
+
 /** Parses a duration ("1d 6h", "90m", "-2h"). Returns minutes, or an error message. */
 export function parseDuration(s: string): number | { error: string } {
   const m = DURATION_FORM.exec(s);

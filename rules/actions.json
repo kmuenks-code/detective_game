@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "Standard actions shared by every case. Times come from world-rules.json (actionTimes, requestTimes); a case changes them only through overrides/ with an in-world reason. Resolvers that produce evidence arrive with their subsystems (CCTV at milestone 4).",
+  "notes": "Standard actions shared by every case. Times come from world-rules.json (actionTimes, requestTimes); a case changes them only through overrides/ with an in-world reason. Each action's resolver (and query) belongs to its subsystem (engine/subsystems).",
   "actions": [
     {
       "id": "campaign:act.visit",
@@ -29,6 +29,41 @@
       "params": { "window": true },
       "authorization": { "kinds": ["consent", "subpoena"] },
       "resolve": "cctv_pull"
+    },
+    {
+      "id": "campaign:act.pull_plate_reads",
+      "label": "Pull plate reader log",
+      "subsystem": "vehicles",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "plate_reader" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "plate_reader" } },
+      "params": { "window": true },
+      "resolve": "plate_reader_pull"
+    },
+    {
+      "id": "campaign:act.search_plate_reads",
+      "label": "Search plate readers for a plate",
+      "subsystem": "vehicles",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "plate_reader" },
+      "params": { "window": true, "query": "plate" },
+      "resolve": "plate_reader_search"
+    },
+    {
+      "id": "campaign:act.registration_lookup",
+      "label": "Look up vehicle registration",
+      "subsystem": "vehicles",
+      "timeCost": { "rule": "registration_lookup" },
+      "params": { "query": "registration" },
+      "resolve": "registration_lookup"
+    },
+    {
+      "id": "campaign:act.vehicles_by_owner",
+      "label": "List vehicles registered to",
+      "subsystem": "vehicles",
+      "timeCost": { "rule": "registration_lookup" },
+      "target": { "kinds": ["character", "organization"] },
+      "resolve": "registration_by_owner"
     },
     {
       "id": "campaign:act.media_appeal",

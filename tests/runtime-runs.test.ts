@@ -31,7 +31,9 @@ describe("records requests and the inbox", () => {
     expect(item.evidence[0]).toBe(`${NS}:ev.r1_1`);
     const views = item.evidence.map((id) => s.player.evidence[id]!.item);
     expect(views.every((v) => v.category === "cctv" && v.acquiredAt === 161 && v.legalBasis === "consent")).toBe(true);
-    expect(views.find((v) => v.data["vehicle"] === `${NS}:veh.van`)).toMatchObject({ eventTime: -409 });
+    // The street camera is good enough to read the van's whole plate; the data never names the vehicle id.
+    expect(views.find((v) => v.data["plate"] === "TOY-001")).toMatchObject({ subtype: "vehicle", eventTime: -409 });
+    expect(JSON.stringify(views)).not.toContain(`${NS}:veh.`);
   });
 
   it("waiting for the inbox with nothing pending is refused", () => {
@@ -68,8 +70,8 @@ describe("outcomes", () => {
     expect(s.player.ended).toMatchObject({ at: 161, outcome: `${NS}:outcome.van_recovered` });
   });
 
-  it("quiet run without evidence (built-in placeholder resolver) does not end", () => {
-    const s = run(toyRuntime(toyRaw(), {}), readScript("case-000-quiet"));
+  it("quiet run without evidence (a camera that recorded nothing) does not end", () => {
+    const s = run(toyRuntime(toyRaw(), { cctv_pull: () => ({ evidence: [], reveals: [] }) }), readScript("case-000-quiet"));
     expect(s.player.ended).toBeUndefined();
   });
 

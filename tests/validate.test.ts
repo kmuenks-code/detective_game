@@ -102,7 +102,7 @@ describe("physical consistency", () => {
   it("doesn't place actors of remote events, or entities that have no position", () => {
     const f = findingsOf((raw) => {
       addEvent(raw, { id: "case-000:evt.call", t: -400, type: "call", actors: [E, O], location: "case-000:loc.main_street" });
-      addEvent(raw, { id: "case-000:evt.order", t: -400, type: "order", actors: ["case-000:org.bakery"], location: "case-000:loc.river_lot" });
+      addEvent(raw, { id: "case-000:evt.order", t: -400, type: "announcement", actors: ["case-000:org.bakery"], location: "case-000:loc.river_lot" });
     });
     expect(f).toEqual([]);
   });
@@ -314,7 +314,8 @@ describe("case:check", () => {
       expect(report.text).toMatch(/events \(generated\)\s+\d+/);
       expect(report.text).toMatch(/case-000:gen\.main_street_traffic: \d+ events, 1\d\.\d\/h average/);
       expect(report.text).toMatch(/3 other seeds baked and validated/);
-      expect(report.text).toMatch(/unregistered event types \(treated as colocated\): letter_received, report_filed, vehicle_taken/);
+      expect(report.text).toMatch(/events \(derived\)\s+\d+/);
+      expect(report.text).toMatch(/awaiting subsystem[^\n]*\n\s+phone: attrs\.number, call\n\s+police_records: report_filed/);
       const written = JSON.parse(readFileSync(report.written!, "utf8")) as { hash: string; events: unknown[] };
       expect(written.hash).toBe(report.baked!.bake.hash);
       expect(written.events).toHaveLength(report.baked!.events.length);
