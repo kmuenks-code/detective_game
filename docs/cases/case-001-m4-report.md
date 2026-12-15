@@ -6,7 +6,25 @@ As of 2026-12-14. Milestone 4 built CCTV, plate readers and vehicle registration
 - **In data**: Case 001's events and sources produce it today.
 - **Needs data** or **Engine gap**: what is missing.
 
-**Status:** Case 001 loads, bakes and validates clean under the new checks: the vocabulary, subsystem ownership, retention overrides and provenance. It now lists `vehicles`; its vehicles use `bodyType`; its camera sources use `description`; the dock camera has its `source_outage`; and its tip calls carry `claims`. **No further changes were made to Case 001's content.** Everything below is a proposal waiting for your decision.
+**Status: decisions applied (2026-12-14).** You approved every recommendation. The data changes and the engine fixes G1 and G2 are in, the bible is updated, and Case 001 checks clean (`case:check -- cases/case-001 --seeds 5 --copresence`, all three run scripts). `tests/case-001.test.ts` now also plays the camera, plate-reader and registration paths below. The cell-by-cell walk that follows is the state **before** the changes, kept as the record of why each was made; "Applied" lists what changed.
+
+## Applied
+
+| Item | What changed |
+| --- | --- |
+| N1 | `concealed: [Cody]` on `evt.hooded_driver` and `evt.cody_walks_to_car`. The depot camera now shows one record at 00:22: average height, heavy, face hidden, unnamed |
+| N2 | Daniel 183 cm, slight (camera: tall, slight); Cody 170 cm, heavy (average, heavy); Ruth 163 cm, medium (short); Travis 188 cm, heavy (tall). Values I chose; the bible only says Cody is shorter and heavier |
+| N3 | Daniel: silver Honda Civic sedan `HKM-3082`. Ruth: blue Subaru Forester SUV `DWT-5619`. Cody: black Chevrolet Silverado pickup `JPF-7240`. Tow trucks (dark maroon Ford F-550): Travis `LVS-2958`, driver A `NZB-6031`, driver B `RCE-4476`. The three family plates share no letters, so a partial read can't confuse them. Colors are from the traffic catalog, so filters match background cars |
+| N4 | `generators/traffic.json`: Main St and Route 9 (main-road profile, half volume), depot approach (side street), depot lot, CR-14 and Linden Court (side street, half). Window D-3 00:00 to D4 08:00: about 3,700 passes by 1,700 background vehicles, each with a named owner. The bake takes a few seconds |
+| N5 | Hollis Drug is three places: `campaign:loc.hollis_drug` (front, sales floor, back office), `…_pharmacy` and `…_dock` (rear lot and loading dock), with `part_of` links and 1-minute travel edges. Dispensing, logins, the photographs, the late stays and the confrontation moved to the pharmacy; the abduction (disarm, parking, struggle, loading, rearm, the ping and both departures) and the dock evidence moved to the dock. The front camera covers Main St and the front; the dock camera covers the dock |
+| N6 | `campaign:src.hollis_pharmacy_cam` (30-day default retention, owned by Hollis Drug); Gary can consent to it. It shows Daniel alone on Day -9 and with Kendra on Days -8 and -6, which settles Kendra's mistake |
+| N7 | `evt.ruth_leaves_home` D-1 22:35 to 22:51 (her car, no phone), to the side street where she picks Cody up. The doorbell camera shows her car leaving |
+| G1 | Cameras merge a subject's sightings at one place within `cctv.mergeWithinMinutes` (5) into one record; the face is hidden only if every merged sighting concealed it |
+| G2 | New `listed_driver` link. Registration records list the drivers; "vehicles by owner" on a person also finds vehicles listing them. The three trucks list their drivers, so Travis's name leads to `LVS-2958`, registered to Pruitt Towing |
+| Visits | A visit now also reveals the visited place's parts and wholes (`part_of`) and their cameras, so the player can reach the pharmacy and dock cameras from the store |
+| D3, D4, D6 | Kept: default camera quality 0.7 everywhere, plate readers 30 days, access-event consolidation at milestone 8 |
+
+Still open: the registration record's "Source" is the vehicle itself (no registry source yet), and vehicles have no `markings` (G3). Neither blocks a bible path.
 
 How this was checked: a scan of every story event (tags `core`, `conspiracy`, `red_herring`, `coincidental`) that each camera and reader covers, using the same placement rules the subsystems use, plus a read of the sources, vehicles, characters and retention rules. The scan covers baked events only. Scheduled events (supply runs) and threat-clock events (tailing) are added at run time, and the subsystems read those too.
 
@@ -47,7 +65,7 @@ How this was checked: a scan of every story event (tags `core`, `conspiracy`, `r
 | Ruth's home (locations table) | Doorbell camera across the street | Partly. `orchard_rd_doorbell` sees her car arrive home at D0 02:15. No event shows her leaving home that evening | **N7** (optional): a departure event, if the doorbell should support "her car left at …" |
 | Retention schedule | Store 30 d, depot camera and lot reader 14 d, Linden Court 48 h | In data: `cctv` 30 d by default, plus overrides `cctv_depot`, `plate_reader_depot`, `cctv_linden_court` | Readers default to 30 days (provisional). That means Route 9 shows only the last month of the 14-month pickup pattern (D4) |
 
-## Proposed data changes (need your approval)
+## Proposed data changes (approved)
 
 | # | Change | Files |
 | --- | --- | --- |
@@ -66,7 +84,7 @@ How this was checked: a scan of every story event (tags `core`, `conspiracy`, `r
 - **G3 (optional): vehicle markings.** A public vehicle attribute `markings` (lettering or livery, for example "Pruitt Towing") that cameras report above a quality threshold. Without it, the drive-thru footage points at "a dark maroon tow truck".
 - **Registration source label.** The record's "Source" column currently shows the vehicle itself. It should name the registry (a world-rules or setting source such as a state motor-vehicle registry). Small and generic; needs a setting source entity for Bellwether.
 
-## Decisions for you
+## Decisions (approved as recommended)
 
 - **D1:** Approve N1, N4, N5 and N6 as proposed?
 - **D2:** For N2 and N3, will you supply the heights, builds, plates, makes and colors, or should I pick values that satisfy the constraints?

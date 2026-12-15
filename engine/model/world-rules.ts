@@ -84,6 +84,8 @@ export const CctvRules = z
     makeMinQuality: z.number().min(0).max(1),
     /** A face is clear enough to recognize someone the player knows. */
     identifyMinQuality: z.number().min(0).max(1),
+    /** Sightings of one subject at one place this close together (minutes) are one record. */
+    mergeWithinMinutes: z.number().int().min(0).default(5),
   })
   .refine((c) => c.platePartialMin < c.plateFullMin, { message: "platePartialMin must be below plateFullMin", path: ["platePartialMin"] });
 export type CctvRules = z.infer<typeof CctvRules>;
@@ -122,7 +124,7 @@ export const WorldRules = z.strictObject({
   reliability: z.record(Slug, z.number().min(0).max(1)).default({}),
   noise: NoiseSettings.default({}),
   background: BackgroundRules.default({ trafficProfiles: {} }),
-  cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75 }),
+  cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
 });
 export type WorldRules = z.infer<typeof WorldRules>;

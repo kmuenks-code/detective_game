@@ -4,6 +4,7 @@
       "id": "case-001:char.daniel",
       "kind": "character",
       "name": "Daniel Mercer",
+      "attrs": { "heightCm": 183, "build": "slight" },
       "initialLocation": "case-001:loc.kessler_cabin",
       "links": [{ "rel": "employed_by", "to": "campaign:org.hollis_drug" }],
       "profile": { "age": 29, "job": "campaign:org.hollis_drug" },
@@ -25,6 +26,7 @@
       "id": "case-001:char.ruth",
       "kind": "character",
       "name": "Ruth Kessler",
+      "attrs": { "heightCm": 163, "build": "medium" },
       "links": [{ "rel": "parent_of", "to": "case-001:char.cody" }, { "rel": "pharmacist_in_charge_at", "to": "campaign:org.hollis_drug" }],
       "profile": { "age": 56, "job": "campaign:org.hollis_drug" },
       "motivations": ["protect Cody above all", "keep Daniel alive and hidden from Wade"],
@@ -39,6 +41,7 @@
       "id": "case-001:char.cody",
       "kind": "character",
       "name": "Cody Kessler",
+      "attrs": { "heightCm": 170, "build": "heavy" },
       "links": [{ "rel": "employed_by", "to": "campaign:org.tire_shop" }],
       "profile": { "age": 26, "job": "campaign:org.tire_shop" },
       "motivations": ["shield Ruth"],
@@ -59,6 +62,7 @@
       "id": "case-001:char.travis",
       "kind": "character",
       "name": "Travis Dunn",
+      "attrs": { "heightCm": 188, "build": "heavy" },
       "links": [{ "rel": "employed_by", "to": "campaign:org.pruitt_towing" }],
       "profile": { "age": 34, "job": "campaign:org.pruitt_towing" },
       "secrets": [{ "factId": "case-001:fact.apartment_search", "relatedToCase": true, "protectiveness": 1 }],
@@ -82,7 +86,7 @@
       "caseRole": "red_herring",
       "consentAuthority": [
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
-        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
+        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
       ]
     },
     {

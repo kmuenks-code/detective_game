@@ -35,14 +35,15 @@ describe("CCTV", () => {
     }
     // The van's pass: plate legible at quality 0.8. The employee drives it, unseen inside.
     const van = items.filter((v) => v.data["plate"] === "TOY-001");
-    expect(van.map((v) => v.eventTime)).toEqual([-409, -408]);
+    // The pass and the neighbor's sighting a minute later are one appearance on camera.
+    expect(van.map((v) => v.eventTime)).toEqual([-409]);
     expect(items.some((v) => v.subtype === "person" && v.eventTime === -409)).toBe(false);
   });
 
   it("records relevance and identification only in the hidden provenance", () => {
     const { s, items } = footage(toyRaw(), -480, -360);
     const pass = items.find((v) => v.eventTime === -409)!;
-    expect(hidden(s, pass)).toMatchObject({ derivedFrom: [`${NS}:evt.van_pass_main_st`], relevance: "direct", identifies: [`${NS}:veh.van`] });
+    expect(hidden(s, pass)).toMatchObject({ derivedFrom: [`${NS}:evt.van_pass_main_st`, `${NS}:evt.neighbor_sees_van`], relevance: "direct", identifies: [`${NS}:veh.van`] });
     expect(pass.data).not.toHaveProperty("vehicle");
   });
 
@@ -77,6 +78,49 @@ describe("CCTV", () => {
     addEvent(raw, { id: `${NS}:evt.neighbor_nearby`, t: -470, type: "sighting", actors: [NEIGHBOR], location: MAIN, unseen: [OWNER] });
     const people = footage(raw, -480, -460).items.filter((v) => v.subtype === "person");
     expect(people).toHaveLength(2); // one each, from their own events
+  });
+
+  it("joins sightings of one person within the merge window into one record; farther apart stays two", () => {
+    const raw = toyRaw();
+    addEvent(raw, { id: `${NS}:evt.owner_a`, t: -470, type: "sighting", actors: [OWNER], location: MAIN });
+    addEvent(raw, { id: `${NS}:evt.owner_b`, t: -466, type: "sighting", actors: [OWNER], location: MAIN });
+    addEvent(raw, { id: `${NS}:evt.owner_c`, t: -450, type: "sighting", actors: [OWNER], location: MAIN });
+    const { s, items } = footage(raw, -480, -440);
+    const owner = items.filter((v) => v.subtype === "person" && v.characters.includes(OWNER as never));
+    expect(owner.map((v) => [v.eventTime, v.data["until"]])).toEqual([
+      [-470, -466],
+      [-450, null],
+    ]);
+    expect(hidden(s, owner[0]!).derivedFrom).toEqual([`${NS}:evt.owner_a`, `${NS}:evt.owner_b`]);
+  });
+
+  it("a merged record hides the face only if it was concealed in every sighting", () => {
+    const hooded = (secondConcealed: boolean) => {
+      const raw = toyRaw();
+      addEvent(raw, { id: `${NS}:evt.owner_a`, t: -470, type: "sighting", actors: [OWNER], location: MAIN, concealed: [OWNER] });
+      addEvent(raw, { id: `${NS}:evt.owner_b`, t: -468, type: "sighting", actors: [OWNER], location: MAIN, ...(secondConcealed ? { concealed: [OWNER] } : {}) });
+      return footage(raw, -480, -460).items.filter((v) => v.subtype === "person").map((v) => v.data["face"]);
+    };
+    expect(hooded(true)).toEqual(["hidden"]);
+    expect(hooded(false)).toEqual(["clear"]);
+  });
+
+  it("a visit reveals the place's parts and wholes (part_of) and the cameras over them", () => {
+    const raw = toyRaw();
+    const ents = fileData(raw, "world/entities.json").entities as unknown[];
+    const BACK = `${NS}:loc.bakery_back`;
+    const BACK_CAM = `${NS}:src.bakery_back_camera`;
+    ents.push({ id: BACK, kind: "location", attrs: { name: "Bakery back room" }, links: [{ rel: "part_of", to: `${NS}:loc.bakery` }] });
+    ents.push({ id: BACK_CAM, kind: "source", attrs: { sourceType: "cctv" }, links: [{ rel: "covers", to: BACK }] });
+    (fileData(raw, "world/travel.json").travel as unknown[]).push({ between: [BACK, `${NS}:loc.bakery`], minutes: 1 });
+    const rt = toyRuntime(raw);
+    const known = run(rt, [V(`${NS}:loc.bakery`)]).player.knownEntities;
+    expect(known).toEqual(expect.arrayContaining([BACK, BACK_CAM, BAKERY_CAM]));
+    // From the part, the whole and its camera.
+    const fromPart = run(rt, [V(`${NS}:loc.bakery`), V(BACK)]).player.knownEntities;
+    expect(fromPart).toEqual(expect.arrayContaining([BACK_CAM, BAKERY_CAM]));
+    // Main Street isn't part of the bakery: its camera stays unknown until visited.
+    expect(known).not.toContain(MAIN_CAM);
   });
 
   it("reads partial plates below the full-read threshold, the same way every time", () => {

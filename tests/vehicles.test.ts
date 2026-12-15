@@ -121,6 +121,21 @@ describe("registration", () => {
     expect(look.state.player.knownEntities).toContain(veh.links[0]!.to);
   });
 
+  it("lists a fleet vehicle's listed drivers, and finds it by a listed driver", () => {
+    const raw = toyRaw();
+    const EMPLOYEE = `${NS}:char.employee`;
+    fileData(raw, "world/entities.json").entities.find((e: { id: string }) => e.id === VAN).links.push({ rel: "listed_driver", to: EMPLOYEE });
+    const rt2 = toyRuntime(raw);
+    expect(rt2.baked.events.find((e) => e.type === "vehicle_registration" && e.actors[0] === VAN)!.actors).toEqual([VAN, BAKERY, EMPLOYEE]);
+    const s = run(rt2, [act("vehicles_by_owner", { target: EMPLOYEE })]);
+    const regs = resultItems(s, Object.keys(s.player.evidence));
+    expect(regs).toHaveLength(1);
+    expect(regs[0]).toMatchObject({ characters: [EMPLOYEE], data: { plate: "TOY-001", owner: "The Bakery", ownerKind: "organization", listedDrivers: "Toy Employee" } });
+    // Without the link, the employee has no vehicles on record.
+    const none = run(rt, [act("vehicles_by_owner", { target: EMPLOYEE })]);
+    expect(none.player.inbox.length + Object.keys(none.player.evidence).length).toBe(0);
+  });
+
   it("a registration dated after the lookup isn't on record yet", () => {
     const raw = toyRaw();
     const van = fileData(raw, "world/entities.json").entities.find((e: { id: string }) => e.id === VAN);

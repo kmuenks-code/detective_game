@@ -59,7 +59,7 @@
     },
     {
       "id": "campaign:act.vehicles_by_owner",
-      "label": "List vehicles registered to",
+      "label": "List vehicles by owner or listed driver",
       "subsystem": "vehicles",
       "timeCost": { "rule": "registration_lookup" },
       "target": { "kinds": ["character", "organization"] },

@@ -9,7 +9,7 @@ import type { ResultNote } from "../model/state";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import { checkSourceProvenance } from "./cctv";
 import { GAP_SPEC, PlatePattern, cmpStr, coveredLocations, gapDrafts, inOutage, outagesOf, plateMatches, platePattern, relevanceOf, retainedWindow } from "./common";
-import { PLATE_READER, REGISTERED_TO, VEHICLES_VOCABULARY, VEHICLE_ATTR } from "./vehicles.vocab";
+import { LISTED_DRIVER, PLATE_READER, REGISTERED_TO, VEHICLES_VOCABULARY, VEHICLE_ATTR } from "./vehicles.vocab";
 import type { BakeEventsContext, SubsystemDef } from "./types";
 
 /**
@@ -18,9 +18,10 @@ import type { BakeEventsContext, SubsystemDef } from "./types";
  *
  * - Plate readers log every vehicle that passes a place they cover: the full plate, time and
  *   direction. Pull one reader's log for a window, or search every reader for a plate pattern.
- * - Registration records derive from `vehicle_registration` events. Authored ones win; the rest
- *   are derived at bake from each vehicle's `registered_to` link. Look up by plate pattern (with
- *   body type, color, make), or list the vehicles registered to a person or organization.
+ * - Registration records derive from `vehicle_registration` events (actors: vehicle, owner, listed
+ *   drivers). Authored ones win; the rest are derived at bake from each vehicle's `registered_to`
+ *   and `listed_driver` links. Look up by plate pattern (with body type, color, make), or list the
+ *   vehicles registered to a person or organization or listing a person as a driver.
  */
 
 const VEHICLES = "vehicles";
@@ -38,6 +39,8 @@ export const Registration = z.strictObject({
   bodyType: z.string().nullable(),
   owner: z.string(),
   ownerKind: z.enum(["person", "organization"]),
+  /** Drivers named on the registration (fleet vehicles), comma-separated; null if none. */
+  listedDrivers: z.string().nullable(),
   since: GameTime,
 });
 
@@ -146,6 +149,11 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
   if (!veh || !owner || !plate) return undefined;
   const isPerson = owner.kind === "character";
   const ownerName = isPerson ? (owner as Character).name : (str(owner.attrs["name"]) ?? owner.id);
+  const drivers = e.actors
+    .slice(2)
+    .map((a) => world.entity(a))
+    .filter((d): d is Entity | Character => d !== undefined && d.kind === "character");
+  const people = [...(isPerson ? [owner.id] : []), ...drivers.map((d) => d.id)] as CharId[];
   return {
     draft: {
       view: {
@@ -153,7 +161,7 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
         subtype: "registration",
         source: veh.id as EntityId,
         eventTime: e.t,
-        characters: isPerson ? [owner.id as CharId] : [],
+        characters: people,
         locations: [],
         data: {
           plate,
@@ -162,15 +170,16 @@ function registrationDraft(world: ResolverWorld, e: WorldEvent): { draft: Eviden
           bodyType: str(veh.attrs[VEHICLE_ATTR.bodyType]),
           owner: ownerName,
           ownerKind: isPerson ? "person" : "organization",
+          listedDrivers: drivers.length ? drivers.map((d) => (d as Character).name).join(", ") : null,
           since: e.t,
         },
         reliability: world.baked.worldRules.reliability["registration"] ?? 0.99,
       },
       derivedFrom: [e.id as EvtId],
       relevance: relevanceOf([e]),
-      identifies: [veh.id as EntityId, owner.id as EntityId],
+      identifies: [veh.id as EntityId, owner.id as EntityId, ...drivers.map((d) => d.id as EntityId)],
     },
-    reveals: [veh.id, owner.id],
+    reveals: [veh.id, owner.id, ...drivers.map((d) => d.id)],
   };
 }
 
@@ -204,13 +213,14 @@ const registrationLookup: Resolver = (input, world) => {
   return lookupResult(world, matches);
 };
 
+/** Vehicles registered to the target, or listing the target as a driver. */
 const vehiclesByOwner: Resolver = (input, world) => {
-  const owner = input.target;
-  if (!owner) return { evidence: [], reveals: [] };
-  return lookupResult(world, [...registrations(world, input.requestedAt).values()].filter((e) => e.actors[1] === owner.id));
+  const who = input.target;
+  if (!who) return { evidence: [], reveals: [] };
+  return lookupResult(world, [...registrations(world, input.requestedAt).values()].filter((e) => e.actors.slice(1).includes(who.id as EntityId)));
 };
 
-/** One registration event per `registered_to` link, unless the case authored one for that vehicle. */
+/** One registration event per `registered_to` link (plus its listed drivers), unless the case authored one for that vehicle. */
 function bakeRegistrations(ctx: BakeEventsContext): { events: WorldEvent[]; origin: Map<string, string> } {
   const authored = new Set(ctx.events.filter((e) => e.type === "vehicle_registration").map((e) => e.actors[0]));
   const events: WorldEvent[] = [];
@@ -227,7 +237,7 @@ function bakeRegistrations(ctx: BakeEventsContext): { events: WorldEvent[]; orig
       id,
       t: typeof since === "number" ? since : ctx.rules.registration.defaultSince,
       type: "vehicle_registration",
-      actors: [v.id as EntityId, link.to],
+      actors: [v.id as EntityId, link.to, ...v.links.filter((l) => l.rel === LISTED_DRIVER).map((l) => l.to).sort(cmpStr)],
       payload: {},
       tags: ["background"],
       facts: [],
@@ -280,6 +290,7 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
         { key: "bodyType", label: "Body", format: "enum" },
         { key: "make", label: "Make", format: "text" },
         { key: "owner", label: "Registered owner", format: "text" },
+        { key: "listedDrivers", label: "Listed drivers", format: "text" },
         { key: "since", label: "Since", format: "time" },
       ],
     },

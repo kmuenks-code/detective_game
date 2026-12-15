@@ -3,8 +3,14 @@
     {
       "id": "campaign:src.hollis_front_cam",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "description": "Hollis Drug front camera" },
-      "links": [{ "rel": "covers", "to": "campaign:loc.main_st" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+      "attrs": { "sourceType": "cctv", "description": "Hollis Drug front camera: the entrance, sales floor and the street outside" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.main_st" }, { "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+    },
+    {
+      "id": "campaign:src.hollis_pharmacy_cam",
+      "kind": "source",
+      "attrs": { "sourceType": "cctv", "description": "Hollis Drug pharmacy-area camera" },
+      "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_pharmacy" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     {
       "id": "campaign:src.hollis_drive_thru_cam",
@@ -16,7 +22,7 @@
       "id": "campaign:src.hollis_dock_cam",
       "kind": "source",
       "attrs": { "sourceType": "cctv", "description": "Hollis Drug rear loading dock camera" },
-      "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
+      "links": [{ "rel": "covers", "to": "campaign:loc.hollis_drug_dock" }, { "rel": "owned_by", "to": "campaign:org.hollis_drug" }]
     },
     { "id": "campaign:src.hollis_alarm", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Alarm system: arm and disarm by user code" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },
     { "id": "campaign:src.hollis_registers", "kind": "source", "attrs": { "sourceType": "access_log", "description": "Register and system logins" }, "links": [{ "rel": "owned_by", "to": "campaign:org.hollis_drug" }] },

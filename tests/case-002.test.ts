@@ -46,7 +46,9 @@ describe("case-002 (toy hit-and-run)", () => {
   it("the gas station camera sees the pickup with a partial plate and the driver as a description", () => {
     const footage = items(solved, 1);
     const pickup = footage.filter((v) => v.subtype === "vehicle" && v.data["color"] === "dark green" && v.data["bodyType"] === "pickup");
-    expect(pickup.length).toBeGreaterThanOrEqual(2);
+    // Arriving, parking and the clerk's sighting are one stretch of footage: one record.
+    expect(pickup).toHaveLength(1);
+    expect(pickup[0]!.data["until"]).not.toBeNull();
     for (const v of pickup) {
       expect(v.data["plateRead"]).toBe("partial");
       expect(v.data["plate"]).toMatch(/^[K?][T?][R?]-[4?][4?][7?][1?]$/);

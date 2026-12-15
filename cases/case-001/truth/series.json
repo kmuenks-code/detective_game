@@ -31,7 +31,7 @@
           "id": "case-001:evt.forged_fill",
           "type": "dispense",
           "actors": ["case-001:char.ruth"],
-          "location": "campaign:loc.hollis_drug",
+          "location": "campaign:loc.hollis_drug_pharmacy",
           "payload": { "prescriber": "Dr. Alan Voss", "drug": "opioid", "payment": "cash", "pickup": "drive-thru" },
           "tags": ["conspiracy"],
           "facts": ["case-001:fact.scheme"]

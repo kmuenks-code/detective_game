@@ -2,6 +2,11 @@
   "travel": [
     { "between": ["campaign:loc.main_st", "campaign:loc.hollis_drug"], "minutes": 1 },
     { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_drive_thru"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_pharmacy"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_dock"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug_pharmacy", "campaign:loc.hollis_drug_dock"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug_pharmacy", "campaign:loc.hollis_drug_drive_thru"], "minutes": 1 },
+    { "between": ["campaign:loc.hollis_drug_dock", "campaign:loc.main_st"], "minutes": 1 },
     { "between": ["campaign:loc.main_st", "campaign:loc.the_lantern"], "minutes": 4 },
     { "between": ["campaign:loc.main_st", "campaign:loc.voss_clinic"], "minutes": 5 },
     { "between": ["campaign:loc.main_st", "campaign:loc.tire_shop"], "minutes": 7 },

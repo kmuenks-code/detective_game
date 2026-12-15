@@ -36,7 +36,8 @@
     "plateFullMin": 0.8,
     "platePartialMin": 0.5,
     "makeMinQuality": 0.75,
-    "identifyMinQuality": 0.75
+    "identifyMinQuality": 0.75,
+    "mergeWithinMinutes": 5
   },
   "registration": {
     "maxResults": 25,

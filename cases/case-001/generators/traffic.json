@@ -1,0 +1,69 @@
+{
+  "generators": [
+    {
+      "id": "case-001:gen.main_st_traffic",
+      "type": "vehicle_traffic",
+      "description": "Main St outside Hollis Drug, in view of the front camera.",
+      "location": "campaign:loc.main_st",
+      "subsystem": "cctv",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_main_road",
+      "scale": 0.5,
+      "directions": ["east", "west"]
+    },
+    {
+      "id": "case-001:gen.route9_traffic",
+      "type": "vehicle_traffic",
+      "description": "Route 9 past the plate reader, between town and the tow lot.",
+      "location": "campaign:loc.route9",
+      "subsystem": "vehicles",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_main_road",
+      "scale": 0.5,
+      "directions": ["north", "south"]
+    },
+    {
+      "id": "case-001:gen.depot_approach_traffic",
+      "type": "vehicle_traffic",
+      "description": "The road into the bus depot area, past the depot-area plate reader.",
+      "location": "campaign:loc.depot_approach",
+      "subsystem": "vehicles",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_side_street",
+      "directions": ["toward_depot", "leaving_depot"]
+    },
+    {
+      "id": "case-001:gen.depot_lot_traffic",
+      "type": "vehicle_traffic",
+      "description": "Cars in and out of the bus depot lot (lot plate reader and depot camera).",
+      "location": "campaign:loc.bus_depot_lot",
+      "subsystem": "vehicles",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_side_street",
+      "scale": 0.5,
+      "directions": ["entering", "leaving"]
+    },
+    {
+      "id": "case-001:gen.cr14_traffic",
+      "type": "vehicle_traffic",
+      "description": "County Road 14 junction: light rural traffic past the reader.",
+      "location": "campaign:loc.cr14_junction",
+      "subsystem": "vehicles",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_side_street",
+      "scale": 0.5,
+      "directions": ["toward_harlan", "toward_town"]
+    },
+    {
+      "id": "case-001:gen.linden_court_traffic",
+      "type": "vehicle_traffic",
+      "description": "Residents' cars at Linden Court, in view of the building camera.",
+      "location": "campaign:loc.linden_court",
+      "subsystem": "cctv",
+      "window": { "from": "D-3 00:00", "to": "D4 08:00" },
+      "profile": "town_side_street",
+      "scale": 0.5,
+      "directions": ["in", "out"]
+    }
+  ]
+}

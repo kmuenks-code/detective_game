@@ -16,12 +16,13 @@ import type { ProvenanceInput, SubsystemDef } from "./types";
 
 /**
  * CCTV (DESIGN §6.2): a camera "sees" every vehicle and person that an event places at a place it
- * covers, inside the requested window and its retention. One evidence item per subject per event.
+ * covers, inside the requested window and its retention. One evidence item per appearance: a
+ * subject's sightings at one place within `cctv.mergeWithinMinutes` of each other are one record.
  *
  * What can be read depends on the camera's quality (world rules `cctv`): full or partial plates,
  * the make, and whether a face is clear. A clear, unconcealed face is named only if the player
  * already knows that person; anyone else is a description (height band, build). The masked
- * characters of a partial plate come from a fork of the bake seed keyed by camera, event and
+ * characters of a partial plate come from a fork of the bake seed keyed by camera, first event and
  * vehicle, so the same pass always reads the same, however often it is pulled.
  *
  * People riding in a vehicle (`occupantsHidden` event types) aren't seen; `unseen` actors aren't
@@ -78,6 +79,41 @@ export function partialPlate(plate: string, quality: number, rules: CctvRules, r
 
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
+/** One subject at one covered place during one event, clipped to the request. */
+interface Sighting {
+  kind: "veh" | "char";
+  entity: string;
+  location: string;
+  tFrom: number;
+  tTo: number;
+  events: WorldEvent[];
+  /** The face is hidden: concealed in every merged sighting (one clear look is enough). */
+  concealed: boolean;
+  direction: string | null;
+}
+
+/**
+ * Joins sightings of the same subject at the same place that overlap or follow within `within`
+ * minutes. A merged sighting spans them all and derives from all their events; its face is hidden
+ * only if every part was concealed; its direction is the first one recorded.
+ */
+export function mergeSightings(sightings: readonly Sighting[], within: number): Sighting[] {
+  const sorted = [...sightings].sort(
+    (a, b) => cmpStr(a.entity, b.entity) || cmpStr(a.location, b.location) || a.tFrom - b.tFrom || cmpStr(a.events[0]!.id, b.events[0]!.id),
+  );
+  const out: Sighting[] = [];
+  for (const s of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.entity === s.entity && last.location === s.location && s.tFrom <= last.tTo + within) {
+      last.tTo = Math.max(last.tTo, s.tTo);
+      last.events.push(...s.events);
+      last.concealed = last.concealed && s.concealed;
+      last.direction ??= s.direction;
+    } else out.push({ ...s, events: [...s.events] });
+  }
+  return out;
+}
+
 /** Cameras see what's at their places; a camera covering several places sees each. */
 const cctvPull: Resolver = (input, world) => {
   const cam = input.target;
@@ -97,6 +133,8 @@ const cctvPull: Resolver = (input, world) => {
   const evidence: EvidenceDraft[] = gapDrafts(CCTV, cam, outages, from, to, reliability);
   const seed = world.baked.bake.seed;
 
+  // 1. Every sighting: one per subject, place and event.
+  const sightings: Sighting[] = [];
   for (const e of events) {
     if (e.type === "source_outage" || eventTypeDef(e.type)?.observable === false) continue;
     const hasVehicle = e.actors.some((a) => parseId(a)?.kind === "veh");
@@ -114,68 +152,83 @@ const cctvPull: Resolver = (input, world) => {
       const key = `${p.entity}|${p.location}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const ent = world.entity(p.entity);
-      if (!ent) continue;
-      const until = tTo > tFrom ? tTo : null;
-      const base = {
-        category: CCTV as SubsystemId,
-        source: cam.id as EntityId,
-        eventTime: tFrom,
-        locations: [p.location as LocId],
-        reliability,
-      };
-      if (kind === "veh") {
-        const plate = str(ent.attrs[VEHICLE_ATTR.plate]);
-        let shown: string | null = null;
-        let plateRead: "full" | "partial" | "none" = "none";
-        if (plate && quality >= rules.plateFullMin) {
-          shown = plate;
-          plateRead = "full";
-        } else if (plate && quality >= rules.platePartialMin) {
-          shown = partialPlate(plate, quality, rules, new Rng(seed).fork(`cctv:${cam.id}:${e.id}:${ent.id}`));
-          plateRead = "partial";
-        }
-        evidence.push({
-          view: {
-            ...base,
-            subtype: "vehicle",
-            characters: [],
-            data: {
-              until,
-              color: str(ent.attrs[VEHICLE_ATTR.color]),
-              bodyType: str(ent.attrs[VEHICLE_ATTR.bodyType]),
-              make: quality >= rules.makeMinQuality ? str(ent.attrs[VEHICLE_ATTR.make]) : null,
-              plate: shown,
-              plateRead,
-              direction: e.type === "vehicle_pass" ? str(e.payload["direction"]) : null,
-            },
-          },
-          derivedFrom: [e.id as EvtId],
-          relevance: relevanceOf([e]),
-          identifies: plateRead === "full" ? [ent.id as EntityId] : [],
-        });
-      } else {
-        const concealed = e.concealed?.includes(p.entity as CharId) === true;
-        const face = concealed ? "hidden" : quality >= rules.identifyMinQuality ? "clear" : "unclear";
-        const named = face === "clear" && input.known.has(ent.id) && ent.kind === "character";
-        evidence.push({
-          view: {
-            ...base,
-            subtype: "person",
-            characters: named ? [ent.id as CharId] : [],
-            data: {
-              until,
-              height: heightBand(ent.attrs["heightCm"]),
-              build: buildOf(ent.attrs["build"]),
-              face,
-              name: named ? (ent as Character).name : null,
-            },
-          },
-          derivedFrom: [e.id as EvtId],
-          relevance: relevanceOf([e]),
-          identifies: named ? [ent.id as EntityId] : [],
-        });
+      sightings.push({
+        kind,
+        entity: p.entity,
+        location: p.location,
+        tFrom,
+        tTo,
+        events: [e],
+        concealed: e.concealed?.includes(p.entity as CharId) === true,
+        direction: e.type === "vehicle_pass" ? str(e.payload["direction"]) : null,
+      });
+    }
+  }
+
+  // 2. One record per stretch of footage: sightings of the same subject at the same place that
+  //    overlap or follow within `mergeWithinMinutes` are one appearance on camera.
+  for (const s of mergeSightings(sightings, rules.mergeWithinMinutes)) {
+    const ent = world.entity(s.entity);
+    if (!ent) continue;
+    const until = s.tTo > s.tFrom ? s.tTo : null;
+    const derivedFrom = s.events.map((e) => e.id as EvtId);
+    const base = {
+      category: CCTV as SubsystemId,
+      source: cam.id as EntityId,
+      eventTime: s.tFrom,
+      locations: [s.location as LocId],
+      reliability,
+    };
+    if (s.kind === "veh") {
+      const plate = str(ent.attrs[VEHICLE_ATTR.plate]);
+      let shown: string | null = null;
+      let plateRead: "full" | "partial" | "none" = "none";
+      if (plate && quality >= rules.plateFullMin) {
+        shown = plate;
+        plateRead = "full";
+      } else if (plate && quality >= rules.platePartialMin) {
+        shown = partialPlate(plate, quality, rules, new Rng(seed).fork(`cctv:${cam.id}:${derivedFrom[0]}:${ent.id}`));
+        plateRead = "partial";
       }
+      evidence.push({
+        view: {
+          ...base,
+          subtype: "vehicle",
+          characters: [],
+          data: {
+            until,
+            color: str(ent.attrs[VEHICLE_ATTR.color]),
+            bodyType: str(ent.attrs[VEHICLE_ATTR.bodyType]),
+            make: quality >= rules.makeMinQuality ? str(ent.attrs[VEHICLE_ATTR.make]) : null,
+            plate: shown,
+            plateRead,
+            direction: s.direction,
+          },
+        },
+        derivedFrom,
+        relevance: relevanceOf(s.events),
+        identifies: plateRead === "full" ? [ent.id as EntityId] : [],
+      });
+    } else {
+      const face = s.concealed ? "hidden" : quality >= rules.identifyMinQuality ? "clear" : "unclear";
+      const named = face === "clear" && input.known.has(ent.id) && ent.kind === "character";
+      evidence.push({
+        view: {
+          ...base,
+          subtype: "person",
+          characters: named ? [ent.id as CharId] : [],
+          data: {
+            until,
+            height: heightBand(ent.attrs["heightCm"]),
+            build: buildOf(ent.attrs["build"]),
+            face,
+            name: named ? (ent as Character).name : null,
+          },
+        },
+        derivedFrom,
+        relevance: relevanceOf(s.events),
+        identifies: named ? [ent.id as EntityId] : [],
+      });
     }
   }
   evidence.sort((a, b) => (a.view.eventTime ?? 0) - (b.view.eventTime ?? 0) || cmpStr(a.derivedFrom[0]!, b.derivedFrom[0]!) || cmpStr(a.view.subtype, b.view.subtype));

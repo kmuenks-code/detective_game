@@ -13,6 +13,7 @@ export const VEHICLE_ATTR = {
 } as const;
 
 export const REGISTERED_TO = "registered_to";
+export const LISTED_DRIVER = "listed_driver";
 export const PLATE_READER = "plate_reader";
 
 export const VEHICLES_VOCABULARY: Vocabulary = {
@@ -31,6 +32,11 @@ export const VEHICLES_VOCABULARY: Vocabulary = {
   ],
   links: {
     [REGISTERED_TO]: { from: ["vehicle"], to: ["character", "organization"], doc: "The registered owner. Registration lookups return it." },
+    [LISTED_DRIVER]: {
+      from: ["vehicle"],
+      to: ["character"],
+      doc: "A driver named on the registration (fleet and company vehicles). Registration records list them, and a lookup by person finds the vehicle.",
+    },
     driven_by: { from: ["vehicle"], to: ["character"], doc: "Who usually drives it (not a record: a fact about the world)." },
   },
   sourceTypes: {
@@ -48,7 +54,7 @@ export const VEHICLES_VOCABULARY: Vocabulary = {
     vehicle_registration: {
       presence: "remote",
       payload: z.strictObject({}),
-      doc: "A vehicle is registered to its owner. Actors: the vehicle, then the owner. Derived at bake from `registered_to` links unless authored (author one to attach facts).",
+      doc: "A vehicle is registered to its owner. Actors: the vehicle, the owner, then any listed drivers. Derived at bake from `registered_to` and `listed_driver` links unless authored (author one to attach facts).",
     },
   },
 };

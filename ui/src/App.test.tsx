@@ -44,9 +44,9 @@ describe("UI smoke test", () => {
     const rows = () => within(table).getAllByRole("row").length - 1;
     expect(rows()).toBeGreaterThan(5);
     fireEvent.change(screen.getByPlaceholderText("plate, color…"), { target: { value: "TOY-001" } });
-    // The van's pass, and the neighbor's sighting of it a minute later (one record per event).
-    expect(rows()).toBe(2);
-    expect(within(table).getAllByText("TOY-001")).toHaveLength(2);
+    // The van's pass and the neighbor's sighting a minute later: one appearance, one record.
+    expect(rows()).toBe(1);
+    expect(within(table).getAllByText("TOY-001")).toHaveLength(1);
     expect(within(table).getByText("D0 00:11")).toBeTruthy();
 
     // Sorting: clicking Time twice puts the latest first.
