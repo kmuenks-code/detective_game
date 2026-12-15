@@ -371,3 +371,124 @@ button.link.small {
   border-left: 3px solid var(--accent);
   background: #fafbfc;
 }
+
+/* Timeline (milestone 6): time down the page, one column per lane. */
+.timeline-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.timeline-grid th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding: 4px 6px;
+}
+.timeline-grid th:first-child {
+  width: 150px;
+}
+.timeline-grid td {
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 6px;
+}
+.timeline-grid td.time {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.timeline-grid tr.tl-gap td {
+  color: var(--muted);
+  font-style: italic;
+  background: repeating-linear-gradient(135deg, transparent 0 6px, #f0f1f3 6px 12px);
+  text-align: center;
+}
+.tl-card {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: white;
+  padding: 4px 6px;
+  margin-bottom: 4px;
+}
+.tl-card.conflict {
+  border-left-color: var(--bad);
+}
+.tl-card .warn,
+.tl-conflict {
+  color: var(--bad);
+}
+.tl-meta,
+.tl-conflict {
+  font-size: 12px;
+}
+.tl-meta {
+  color: var(--muted);
+}
+.tl-group {
+  font-style: italic;
+}
+.tl-actions button.link.small {
+  margin-right: 6px;
+}
+button.link.danger {
+  color: var(--bad);
+}
+.tl-form {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px;
+  margin: 8px 0;
+  background: white;
+}
+.tl-form h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.tl-form fieldset {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 6px 0;
+}
+.tl-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tl-what textarea {
+  font: inherit;
+}
+.tl-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  max-height: 120px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+.tl-records {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+.tl-form-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.confirm {
+  margin-left: 6px;
+}
+.tl-ongoing {
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 3px dotted var(--line);
+  padding: 1px 6px;
+  margin-bottom: 4px;
+}
+.tl-ongoing.conflict {
+  border-left-color: var(--bad);
+  color: var(--bad);
+}

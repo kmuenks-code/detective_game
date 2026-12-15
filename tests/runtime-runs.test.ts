@@ -116,7 +116,7 @@ describe("determinism and saves", () => {
     for (const name of scripts) {
       const cmds = readScript(name);
       const half = run(rt, cmds.slice(0, 2));
-      const restored = fromSave(rt, JSON.parse(JSON.stringify(toSave(half))));
+      const restored = fromSave(rt, JSON.parse(JSON.stringify(toSave(rt, half))));
       expect(gameHash(restored)).toBe(gameHash(half));
       const resumed = run(rt, cmds.slice(2), {}, restored);
       expect(gameHash(resumed)).toBe(gameHash(run(rt, cmds)));
@@ -131,7 +131,7 @@ describe("determinism and saves", () => {
   });
 
   it("a save from another case is refused", () => {
-    const save = { ...toSave(startGame(rt)), caseId: "case-001" };
+    const save = { ...toSave(rt, startGame(rt)), caseId: "case-001" };
     expect(() => fromSave(rt, save)).toThrow(/for case-001/);
   });
 });

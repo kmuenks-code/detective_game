@@ -40,6 +40,9 @@ function describe(c: Command): string {
   if (c.type === "wait") return "minutes" in c ? `wait ${c.minutes} min` : "wait for the inbox";
   if (c.type === "save_query") return `save filter "${c.name}"`;
   if (c.type === "delete_query") return `delete filter ${c.id}`;
+  if (c.type === "timeline_add") return `timeline: add ${c.entry.lane} entry at ${t(c.entry.from)} "${c.entry.text}"`;
+  if (c.type === "timeline_edit") return `timeline: edit ${c.id} (${c.entry.lane}, ${t(c.entry.from)})`;
+  if (c.type === "timeline_delete") return `timeline: delete ${c.id}`;
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
   if (c.window) parts.push(`[${t(c.window.from)} … ${t(c.window.to)}]`);

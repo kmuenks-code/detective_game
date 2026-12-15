@@ -28,7 +28,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 5): evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 6): the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -477,9 +477,13 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 { "type": "wait", "until": "inbox" }
 { "type": "save_query", "name": "The van", "query": { "involving": ["case-000:veh.van"] } }
 { "type": "delete_query", "id": "q1" }
+{ "type": "timeline_add", "entry": { "lane": "confirmed", "from": -409, "text": "The van passes Main Street",
+  "place": "case-000:loc.main_street", "entities": ["case-000:veh.van"], "evidence": ["case-000:ev.r1_3"] } }
+{ "type": "timeline_edit", "id": "t1", "entry": { "lane": "reported", "from": -420, "text": "…" } }
+{ "type": "timeline_delete", "id": "t1" }
 ```
 
-`save_query` and `delete_query` (milestone 5) are **workspace** commands: they keep the player's saved evidence filters (§15) in player state, take no game time, are not logged as actions, and work after the case ends.
+`save_query`, `delete_query` (milestone 5) and the `timeline_*` commands (milestone 6) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
 
 **An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox.
 
@@ -738,10 +742,11 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
-- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15). Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15), the timeline's `timeline`, `addTimelineEntry` / `editTimelineEntry` / `deleteTimelineEntry`, `draftFromRecord`, `entriesLinking` (§16), and `save` (§16.3). Its state is in ES private fields. `tests/session.test.ts` walks everything it returns for hidden keys.
 - The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
 - Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
-- `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` the Session builds from known entities only. ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time` and the subsystem type declarations, so it can't read provenance, the event log or truth.
+- `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` built from known entities only (`engine/runtime/known.ts`, shared by the Session and the runtime's workspace commands). ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time` and the subsystem type declarations, so it can't read provenance, the event log or truth.
+- `engine/player/` (milestone 6) is the player's workspace: the timeline's checks and layout (§16). Like `engine/query/`, ESLint lets it read only player data: `model/timeline`, `model/evidence` (not `EvidenceHidden`), `model/ids`, `model/time` and `query/context`.
 - When a result lands, the engine checks that every entity a record names (source, people, places, `entity` columns) is known to the player once the result's reveals and places are added. A resolver that breaks this is an engine bug (`RuntimeError`), so an unknown entity's id never reaches the UI.
 - Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.
 
@@ -854,3 +859,46 @@ Every record also has fixed columns: `@time`, `@kind`, `@source`, `@place`, `@pe
 **Saved filters** are stored in player state (`savedQueries`) by the `save_query` command (§7.6): ids `q1`, `q2`…, no game time.
 
 **Reliability** shows in words, from world rules `reliabilityBands` (§9).
+
+---
+
+## 16. The timeline workspace and saves (milestone 6)
+
+The player keeps a timeline of what they think happened (DESIGN §6.6). Like the evidence browser it is player state only: **case authors write nothing for it**, and nothing in it is checked against the truth. It reads the player's own entries, the entities they know and the records they hold, never the event log or provenance (`engine/player/timeline.ts`, ESLint-fenced).
+
+### 16.1 Entries
+
+| Field | |
+|---|---|
+| `id` | `t1`, `t2`… assigned by the engine |
+| `lane` | `confirmed`, `reported`, `unverified` or `hypothesis`: the player's own judgment |
+| `from`, `to` | when (game time). Without `to` (or with `to` = `from`) the entry is a moment |
+| `text` | what happened, in the player's words |
+| `place` | optional: a known location |
+| `entities` | known people and things involved (not places: those go in `place`) |
+| `evidence` | held records the entry rests on. **At least one, except for a hypothesis** |
+| `sameAs` | optional: another entry this one is an account of (the same event, maybe at another time) |
+
+The engine refuses an entry that names an entity the player doesn't know, a record they don't hold, a place that isn't a location, a `sameAs` that doesn't exist or would make a loop, or an end before its start. Deleting an entry re-points entries that were accounts of it to whatever it pointed to, so groups hold together.
+
+`Session.draftFromRecord(id)` fills a new entry from a record: its event time, its known people and named things (not sources or places), its first place, the record itself, lane `unverified`, and text from the record's kind and summary.
+
+### 16.2 Layout: rows, conflicts, gaps
+
+`analyzeTimeline` (and `Session.timeline({ focus?, lanes?, gapMinutes? })`) returns rows in time order:
+
+- **Rows.** One row per start time: entries that start at the same minute share it. Accounts of the same event (`sameAs` chains) sit in the row of the earliest, and each carries its `group` (the chain's root) and `offset`: minutes after the group's earliest account. This is how a reported "around ten" sits next to a confirmed 21:15.
+- **Overlap.** Each row lists as `ongoing` the shown entries from earlier rows still going on at its time (a moment is `[from, from]`). A long entry ("held at the cabin for two days") therefore shows alongside every row it spans instead of swallowing them into one, and two overlapping entries always appear together in the later one's row.
+- **Conflicts.** Two entries conflict when they name the same entity, their times overlap, both have places, and neither place is the other or inside it (`part_of` among known places). Every entry lists its partners, shown or not. A conflict only means two of the player's entries disagree.
+- **Gaps.** A stretch longer than `gapMinutes` (default 60) that no shown entry covers (long entries cover their whole span) is a gap row.
+- **Focus** narrows to entries involving one entity, or for a place, entries at it or inside it. **Lanes** narrows to some lanes. Gaps follow what is shown.
+
+### 16.3 Saves
+
+`Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's localStorage, one per case) and never reads it: it holds the hidden world runtime.
+
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 2**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. A new version adds a step to `MIGRATIONS`.
+- Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
+

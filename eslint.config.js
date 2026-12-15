@@ -89,6 +89,34 @@ export default tseslint.config(
     },
   },
 
+  // engine/player/: the player's own workspace (timeline; board and notebook later). Like queries,
+  // it reads only player data: its own model, ids, time and the query context (known entities).
+  {
+    files: ["engine/player/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["react", "react-*", "react/*"], message: "engine/ must not import React." },
+            { group: ["node:*", "fs", "path", "os", "crypto"], message: "engine/ must stay free of Node built-ins; do I/O in compiler/." },
+            { group: ["**/ui/**", "**/compiler/**"], message: "engine/ must not depend on ui/ or compiler/." },
+            {
+              group: ["../*", "!../model", "!../query"],
+              message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time and query/context.",
+            },
+            {
+              group: ["../model/*", "!../model/timeline", "!../model/evidence", "!../model/ids", "!../model/time"],
+              message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time.",
+            },
+            { group: ["../query/*", "!../query/context"], message: "engine/player may import only the query context." },
+            { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach the player's workspace." },
+          ],
+        },
+      ],
+    },
+  },
+
   // compiler/: may use Node, but still no unseeded randomness.
   {
     files: ["compiler/**/*.ts"],

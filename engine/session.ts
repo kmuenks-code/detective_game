@@ -1,19 +1,20 @@
 import { bakeCase } from "./bake/bake";
 import { buildCase, parseStandardActions, parseWorldRules, type RawCaseFiles, type RawFile } from "./load/case-package";
 import type { LoadError } from "./load/errors";
-import { anchorFrom, formatDayTime, parseGameTime, type TimeAnchor } from "./load/time-notation";
+import { anchorFrom, parseGameTime, type TimeAnchor } from "./load/time-notation";
 import type { Character } from "./model/character";
 import type { Entity } from "./model/entity";
 import type { EntityKind } from "./model/ids";
-import type { PlayerState, QueryValues, TimeWindow } from "./model/state";
-import { formatGameTime, type GameTime } from "./model/time";
+import { CaseSave, migrateSave, type PlayerState, type QueryValues, type TimeWindow } from "./model/state";
+import type { GameTime } from "./model/time";
 import type { AuthorizationKind } from "./model/legal";
-import { act, availableActions, makeRuntime, startGame, step, type ActionOffer, type ActionResult, type GameState, type Runtime } from "./runtime/game";
+import { act, availableActions, fromSave, makeRuntime, SaveError, startGame, step, toSave, type ActionOffer, type ActionResult, type GameState, type Runtime } from "./runtime/game";
 import type { EvidenceView } from "./model/evidence";
 import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
+import type { TimelineEntry, TimelineEntryInput } from "./model/timeline";
+import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./player/timeline";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
-import type { KnownEntity } from "./query/context";
-import { PART_OF } from "./subsystems/core.vocab";
+import { playerTimeFormatter, entityLabel, knownContext } from "./runtime/known";
 import { attrsFor } from "./subsystems/vocabulary";
 import { DESKS } from "./subsystems/desks";
 import { evidenceSpec, subsystemDef } from "./subsystems/registry";
@@ -26,9 +27,13 @@ import { jsonClone } from "./util/clone";
  * offers, entity cards built from public attributes, and evidence column specs. Nothing it returns
  * carries derivedFrom, relevance, identifies, counters, facts, rules or character knowledge.
  *
- * Saving is not offered yet: a save holds the world runtime, which is hidden; it comes back with
- * the save format work (milestone 6), as an opaque blob.
+ * A save holds the world runtime, which is hidden, so `save()` hands it out as an opaque blob: the
+ * UI stores it and gives it back to `openCase`, and never reads it.
  */
+
+declare const saveBrand: unique symbol;
+/** A saved game. Opaque to the UI: store it, give it back to `openCase`, never read it. */
+export type SaveBlob = string & { readonly [saveBrand]: true };
 
 export interface CaseFiles {
   case: RawCaseFiles;
@@ -76,18 +81,42 @@ export type SessionStep = { ok: true; result?: ActionResult } | { ok: false; err
 
 export type OpenResult = { ok: true; session: Session } | { ok: false; errors: LoadError[] };
 
-/** Loads, checks and bakes a case, and starts a game at T0. */
-export function openCase(files: CaseFiles, opts: { seed?: string } = {}): OpenResult {
+/** A timeline entry the player is writing: what `addTimelineEntry` and `editTimelineEntry` take. */
+export type TimelineDraft = TimelineEntryInput;
+
+/**
+ * Loads, checks and bakes a case, and starts a game at T0, or, given a `save` from `Session.save`,
+ * continues that game. A save that doesn't fit the case (another case, or case data that changed
+ * since) is refused with an error for the file "save".
+ */
+export function openCase(files: CaseFiles, opts: { seed?: string; save?: SaveBlob } = {}): OpenResult {
+  let saved: unknown;
+  let seed = opts.seed;
+  if (opts.save !== undefined) {
+    try {
+      saved = migrateSave(JSON.parse(opts.save));
+    } catch {
+      return { ok: false, errors: [{ file: "save", path: "", message: "The save is damaged and can't be read" }] };
+    }
+    const s = CaseSave.safeParse(saved);
+    if (s.success) seed ??= s.data.seed;
+  }
   const rules = parseWorldRules(files.worldRules);
   if (!rules.rules) return { ok: false, errors: rules.errors };
   const actions = parseStandardActions(files.actions);
   if (!actions.actions) return { ok: false, errors: actions.errors };
   const loaded = buildCase(files.case, rules.rules, files.campaign, actions.actions);
   if (!loaded.ok) return { ok: false, errors: loaded.errors };
-  const baked = bakeCase(loaded.case, opts.seed === undefined ? {} : { seed: opts.seed });
+  const baked = bakeCase(loaded.case, seed === undefined ? {} : { seed });
   if (!baked.ok) return { ok: false, errors: baked.errors };
   const rt = makeRuntime(baked.baked);
-  return { ok: true, session: new Session(rt, startGame(rt, files.campaign === undefined ? {} : { campaign: files.campaign })) };
+  if (saved === undefined) return { ok: true, session: new Session(rt, startGame(rt, files.campaign === undefined ? {} : { campaign: files.campaign })) };
+  try {
+    return { ok: true, session: new Session(rt, fromSave(rt, saved)) };
+  } catch (e) {
+    if (e instanceof SaveError) return { ok: false, errors: [{ file: "save", path: "", message: e.message }] };
+    throw e;
+  }
 }
 
 export class Session {
@@ -95,6 +124,7 @@ export class Session {
   #state: GameState;
   #snapshot: PlayerState;
   readonly #anchor: TimeAnchor | undefined;
+  readonly #format: (t: number) => string;
   readonly #listeners = new Set<() => void>();
   #ctx: QueryContext | undefined;
 
@@ -105,6 +135,7 @@ export class Session {
     this.#snapshot = Object.freeze(jsonClone(state.player));
     const m = rt.baked.manifest;
     this.#anchor = anchorFrom(m.t0Calendar, m.t0DayNumber);
+    this.#format = playerTimeFormatter(rt.baked);
   }
 
   caseInfo(): CaseInfo {
@@ -230,9 +261,73 @@ export class Session {
     return this.#workspace({ type: "delete_query", id });
   }
 
+  // ---------- Timeline (milestone 6) ----------
+
+  /** The player's timeline laid out in rows, with conflicts and gaps (see engine/player/timeline). */
+  timeline(opts: TimelineOptions = {}): TimelineView {
+    return analyzeTimeline(this.#state.player.timeline, this.#context(), opts);
+  }
+
+  /** Adds an entry. No game time passes. */
+  addTimelineEntry(entry: TimelineDraft): SessionStep {
+    return this.#workspace({ type: "timeline_add", entry: entry as never });
+  }
+
+  /** Replaces an entry's contents. */
+  editTimelineEntry(id: string, entry: TimelineDraft): SessionStep {
+    return this.#workspace({ type: "timeline_edit", id, entry: entry as never });
+  }
+
+  deleteTimelineEntry(id: string): SessionStep {
+    return this.#workspace({ type: "timeline_delete", id });
+  }
+
+  /** The timeline entries that cite a record. */
+  entriesLinking(evidenceId: string): TimelineEntry[] {
+    return this.#state.player.timeline.filter((e) => (e.evidence as readonly string[]).includes(evidenceId));
+  }
+
+  /**
+   * A new entry filled in from a held record: its time, the known people and things it names, its
+   * first place, and the record itself, in the unverified lane. The player decides the rest.
+   */
+  draftFromRecord(evidenceId: string): TimelineDraft | undefined {
+    const v = this.#state.player.evidence[evidenceId as keyof PlayerState["evidence"]]?.item;
+    if (!v) return undefined;
+    const ctx = this.#context();
+    const named = new Set<string>(v.characters);
+    for (const c of columnsOf(v, ctx)) {
+      if (c.format !== "entity" || c.key.startsWith("@")) continue;
+      const x = v.data[c.key];
+      for (const id of Array.isArray(x) ? x : [x]) if (typeof id === "string") named.add(id);
+    }
+    const entities = [...named].filter((id) => {
+      const k = ctx.entity(id)?.kind;
+      return k !== undefined && k !== "location" && k !== "source";
+    });
+    const place = v.locations.find((id) => ctx.entity(id)?.kind === "location");
+    const kind = ctx.spec(v.category, v.subtype)?.label ?? `${v.category}/${v.subtype}`;
+    const said = renderSummary(v, ctx);
+    return {
+      lane: "unverified",
+      from: v.eventTime ?? v.acquiredAt,
+      text: said ? `${kind}: ${said}` : kind,
+      ...(place !== undefined ? { place } : {}),
+      entities,
+      evidence: [v.id],
+    };
+  }
+
+  // ---------- Saving ----------
+
+  /** The game so far, to give back to `openCase` later. Opaque: the UI must not read it. */
+  save(): SaveBlob {
+    return JSON.stringify(toSave(this.#rt, this.#state)) as SaveBlob;
+  }
+
   /** `D-1 23:30` when the case has a calendar anchor, else `T-0d 23:30`. */
   formatTime(t: GameTime): string {
-    return this.#anchor ? formatDayTime(t, this.#anchor) : formatGameTime(t);
+    return this.#format(t);
   }
 
   /** Parses the forms `formatTime` writes. */
@@ -253,38 +348,7 @@ export class Session {
 
   /** What queries may know: built from the entities the player knows, and nothing else. */
   #context(): QueryContext {
-    if (this.#ctx) return this.#ctx;
-    const known = new Set<string>(this.#state.player.knownEntities);
-    const entities = new Map<string, KnownEntity>();
-    const children = new Map<string, string[]>();
-    for (const id of known) {
-      const e = this.#rt.baked.entities.get(id);
-      if (!e) continue;
-      entities.set(id, { id, kind: e.kind, label: entityLabel(e), identifiers: identifiersOf(e) });
-      if (e.kind !== "location") continue;
-      for (const l of e.links) {
-        if (l.rel === PART_OF && known.has(l.to)) children.set(l.to, [...(children.get(l.to) ?? []), id]);
-      }
-    }
-    const parts = (id: string): Set<string> => {
-      const out = new Set<string>([id]);
-      const walk = (p: string) => {
-        for (const c of children.get(p) ?? []) {
-          if (out.has(c)) continue;
-          out.add(c);
-          walk(c);
-        }
-      };
-      walk(id);
-      return out;
-    };
-    this.#ctx = {
-      spec: (category, subtype) => this.evidenceColumns(category, subtype),
-      entity: (id) => entities.get(id),
-      placeWithParts: parts,
-      formatTime: (t) => this.formatTime(t),
-      dayOf: (t) => this.formatTime(t).split(" ")[0]!,
-    };
+    this.#ctx ??= knownContext(this.#rt.baked, this.#state.player, this.#format);
     return this.#ctx;
   }
 
@@ -311,29 +375,4 @@ function publicAttrs(e: Entity | Character): Record<string, string | number | bo
   return out;
 }
 
-/** An entity's public identifier attributes (a vehicle's plate), for cross-referencing records. */
-function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
-  const st = e.attrs["sourceType"];
-  const out: KnownEntity["identifiers"][number][] = [];
-  for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
-    const v = e.attrs[a.def.name];
-    if (!a.def.identifier || !a.def.public || typeof v !== "string") continue;
-    const q = a.def.qualifiedBy === undefined ? undefined : e.attrs[a.def.qualifiedBy];
-    out.push({ format: a.def.identifier, value: v, ...(typeof q === "string" ? { qualifier: q } : {}) });
-  }
-  return out;
-}
-
-/** What the UI calls an entity: a character's name, a `name` attribute, a vehicle's look and plate, else its id's slug. */
-export function entityLabel(e: Entity | Character): string {
-  if (e.kind === "character") return (e as Character).name;
-  const name = e.attrs["name"];
-  if (typeof name === "string") return name;
-  if (e.kind === "vehicle") {
-    const parts = [e.attrs["color"], e.attrs["make"] ?? e.attrs["bodyType"], e.attrs["plate"]].filter((x): x is string => typeof x === "string");
-    const state = e.attrs["plateState"];
-    if (parts.length) return parts.join(" ").replace(/_/g, " ") + (typeof state === "string" && typeof e.attrs["plate"] === "string" ? ` (${state})` : "");
-  }
-  const slug = e.id.slice(e.id.indexOf(".") + 1);
-  return slug.replace(/[._]/g, " ");
-}
+export { entityLabel };

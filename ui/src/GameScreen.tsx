@@ -5,24 +5,35 @@ import { EvidenceBrowser } from "./EvidenceBrowser";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
 import { KnownEntities } from "./KnownEntities";
+import { Timeline } from "./Timeline";
+import { draftOf, editing as startEditing, type Editing } from "./timelineDraft";
 import { formatDuration, labelOf, usePlayer } from "./useSession";
 
-/** The workspaces in the main area. Timeline and Notebook join them in milestone 6. */
+/** The workspaces in the main area. The board and notebook join them in milestone 9. */
 const WORKSPACES = [
   { id: "evidence", label: "Evidence" },
+  { id: "timeline", label: "Timeline" },
   { id: "known", label: "Known" },
 ] as const;
 type Workspace = (typeof WORKSPACES)[number]["id"];
 
-export function GameScreen({ session, onClose }: { session: Session; onClose: () => void }) {
+export function GameScreen({ session, onClose, saveFailed = false }: { session: Session; onClose: () => void; saveFailed?: boolean }) {
   const player = usePlayer(session);
   const info = session.caseInfo();
   const [filter, setFilter] = useState<Filter>(EMPTY_FILTER);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [view, setView] = useState<Workspace>("evidence");
-  const showEvidence = (f: Filter) => {
+  const showEvidence = (f: Filter, open?: string | null) => {
     setFilter(f);
+    if (open !== undefined) setSelected(open);
     setView("evidence");
   };
+  const editEntry = (e: Editing) => {
+    setEditing(e);
+    setView("timeline");
+  };
+  const count = (id: Workspace) => (id === "known" ? ` (${player.knownEntities.length})` : id === "timeline" ? ` (${player.timeline.length})` : "");
 
   return (
     <div className="game">
@@ -36,6 +47,11 @@ export function GameScreen({ session, onClose }: { session: Session; onClose: ()
         </div>
         <div className="muted">{formatDuration(info.timeLimit - player.clock)} left</div>
         <div className="muted">{player.location ? `at ${labelOf(session, player.location)}` : ""}</div>
+        {saveFailed && (
+          <div className="error" role="alert">
+            Autosave failed: progress isn't being kept
+          </div>
+        )}
         <button type="button" onClick={onClose}>
           Close case
         </button>
@@ -70,13 +86,37 @@ export function GameScreen({ session, onClose }: { session: Session; onClose: ()
                 onClick={() => setView(w.id)}
               >
                 {w.label}
-                {w.id === "known" ? ` (${player.knownEntities.length})` : ""}
+                {count(w.id)}
               </button>
             ))}
           </nav>
-          {/* Both stay mounted, so switching keeps the browser's sort, grouping and open record. */}
+          {/* All stay mounted, so switching keeps the browser's sort, grouping and open record. */}
           <div role="tabpanel" aria-labelledby="ws-evidence" hidden={view !== "evidence"}>
-            <EvidenceBrowser session={session} player={player} filter={filter} setFilter={setFilter} />
+            <EvidenceBrowser
+              session={session}
+              player={player}
+              filter={filter}
+              setFilter={setFilter}
+              selected={selected}
+              setSelected={setSelected}
+              onAddToTimeline={(id) => {
+                const draft = session.draftFromRecord(id);
+                if (draft) editEntry(startEditing(draft));
+              }}
+              onOpenEntry={(id) => {
+                const e = player.timeline.find((x) => x.id === id);
+                if (e) editEntry(startEditing(draftOf(e), e.id));
+              }}
+            />
+          </div>
+          <div role="tabpanel" aria-labelledby="ws-timeline" hidden={view !== "timeline"}>
+            <Timeline
+              session={session}
+              player={player}
+              editing={editing}
+              setEditing={setEditing}
+              onShowRecords={(label, ids) => showEvidence({ ...EMPTY_FILTER, only: { label, ids } }, ids.length === 1 ? ids[0]! : null)}
+            />
           </div>
           <div role="tabpanel" aria-labelledby="ws-known" hidden={view !== "known"}>
             <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} />

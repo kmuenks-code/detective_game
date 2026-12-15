@@ -130,6 +130,62 @@ describe("Session (UI facade)", () => {
     expect(s.reliabilityLabel(0.7)).toBe("fair");
   });
 
+  it("keeps a timeline: drafts from records, entries, layout and backlinks", () => {
+    const s = open();
+    s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` });
+    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" });
+    s.wait("inbox");
+    const p = s.player();
+    const vanOnCam = Object.values(p.evidence).find((e) => e.item.data["plate"] === "TOY-001")!.item;
+
+    const draft = s.draftFromRecord(vanOnCam.id)!;
+    expect(draft).toMatchObject({ lane: "unverified", from: vanOnCam.eventTime, place: `${NS}:loc.main_street`, evidence: [vanOnCam.id] });
+    expect(draft.text).toMatch(/TOY-001/);
+    for (const id of draft.entities ?? []) expect(s.entityCard(id)).toBeDefined(); // only what the player knows
+    expect(s.draftFromRecord(`${NS}:ev.nope`)).toBeUndefined();
+
+    const clock = s.player().clock;
+    expect(s.addTimelineEntry({ ...draft, lane: "confirmed", entities: [`${NS}:veh.van`] }).ok).toBe(true);
+    expect(s.addTimelineEntry({ lane: "hypothesis", from: vanOnCam.eventTime!, text: "Van at the river", place: `${NS}:loc.river_lot`, entities: [`${NS}:veh.van`] }).ok).toBe(true);
+    expect(s.addTimelineEntry({ lane: "confirmed", from: 0, text: "no records" })).toMatchObject({ ok: false, errors: [expect.stringMatching(/needs at least one record/)] });
+    expect(s.player().clock).toBe(clock);
+    expect(s.player().timeline.map((e) => e.id)).toEqual(["t1", "t2"]);
+
+    const v = s.timeline();
+    expect(v.conflicts).toEqual([["t1", "t2"]]);
+    expect(v.rows).toHaveLength(1);
+    expect(s.entriesLinking(vanOnCam.id).map((e) => e.id)).toEqual(["t1"]);
+    expect(s.editTimelineEntry("t2", { lane: "hypothesis", from: vanOnCam.eventTime! + 120, text: "Later at the river", place: `${NS}:loc.river_lot`, entities: [`${NS}:veh.van`] }).ok).toBe(true);
+    expect(s.timeline().conflicts).toEqual([]);
+    expect(s.timeline({ gapMinutes: 60 }).rows.map((r) => r.kind)).toEqual(["entries", "gap", "entries"]);
+    expect(s.deleteTimelineEntry("t2").ok).toBe(true);
+    expect(s.player().timeline).toHaveLength(1);
+  });
+
+  it("saves and continues a game; refuses a save that doesn't fit", () => {
+    const s = open();
+    s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` });
+    s.addTimelineEntry({ lane: "hypothesis", from: -400, text: "The van left early" });
+    const blob = s.save();
+    expect(typeof blob).toBe("string");
+
+    const r = openCase(caseFiles("cases/case-000"), { save: blob });
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    expect(r.session.player()).toEqual(s.player());
+    expect(r.session.offers()).toEqual(s.offers());
+    // Both continue the same way.
+    expect(r.session.wait(30).ok && s.wait(30).ok).toBe(true);
+    expect(r.session.player()).toEqual(s.player());
+
+    const other = openCase(caseFiles("cases/case-002"), { save: blob });
+    expect(other).toMatchObject({ ok: false, errors: [{ file: "save", message: expect.stringMatching(/for case-000, not case-002/) }] });
+    const damaged = openCase(caseFiles("cases/case-000"), { save: "{oops" as never });
+    expect(damaged).toMatchObject({ ok: false, errors: [{ file: "save", message: expect.stringMatching(/damaged/) }] });
+    const files = caseFiles("cases/case-000");
+    const changed = { ...files, case: { ...files.case, manifest: { path: "manifest.json", data: { ...(files.case.manifest.data as object), timeLimit: 4320 } } } };
+    expect(openCase(changed, { save: blob })).toMatchObject({ ok: false, errors: [{ file: "save", message: expect.stringMatching(/changed since the save/) }] });
+  });
+
   it("never hands out hidden data", () => {
     const s = open();
     const seen: unknown[] = [s.caseInfo(), s.offers()];
@@ -146,6 +202,8 @@ describe("Session (UI facade)", () => {
     const first = Object.keys(s.player().evidence)[0]!;
     for (const key of ["@source", "@place", "@person", "@day", "@kind", "plate"]) seen.push(s.groupBy({}, key));
     seen.push(s.nearby(first, 120, "place"), s.nearby(first, 120, "source"));
+    const draft = s.draftFromRecord(first)!;
+    seen.push(draft, s.addTimelineEntry(draft), s.timeline(), s.entriesLinking(first));
     expect(steps.every((x) => x.ok)).toBe(true);
     expect(hiddenKeysIn(seen)).toEqual([]);
     // The session object itself exposes no fields (ES private state).

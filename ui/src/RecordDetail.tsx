@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { EvidenceView, NearbyScope, PlayerState, Session } from "../../engine/public";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
+import { draftOf } from "./timelineDraft";
 import { labelOf } from "./useSession";
 
 interface Props {
@@ -10,6 +11,10 @@ interface Props {
   onClose: () => void;
   onSelect: (id: string) => void;
   onFilter: (f: Filter) => void;
+  /** Start a timeline entry from this record. */
+  onAddToTimeline: () => void;
+  /** Open a timeline entry for editing. */
+  onOpenEntry: (entryId: string) => void;
 }
 
 const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${m} min`);
@@ -19,8 +24,9 @@ const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${
  * obtained. From here the player can pivot to everything involving what it names, and list what
  * else they hold from around the same time and place.
  */
-export function RecordDetail({ session, player, item, onClose, onSelect, onFilter }: Props) {
+export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry }: Props) {
   const [minutes, setMinutes] = useState("15");
+  const [linkError, setLinkError] = useState<string[]>([]);
   const [scope, setScope] = useState<NearbyScope>("place");
   const cols = session.columnsOf(item);
   const kind = session.evidenceColumns(item.category, item.subtype)?.label ?? `${item.category}/${item.subtype}`;
@@ -76,6 +82,9 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
         )}
       </dl>
 
+      <h3>Timeline</h3>
+      <TimelineLinks session={session} player={player} item={item} onAdd={onAddToTimeline} onOpen={onOpenEntry} errors={linkError} setErrors={setLinkError} />
+
       <h3>Pivot</h3>
       <ul className="pivots">
         {[...named].map((id) => (
@@ -129,5 +138,71 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
         </>
       )}
     </aside>
+  );
+}
+
+/** Which timeline entries cite this record, and adding it to one (new or existing). */
+function TimelineLinks({
+  session,
+  player,
+  item,
+  onAdd,
+  onOpen,
+  errors,
+  setErrors,
+}: {
+  session: Session;
+  player: PlayerState;
+  item: EvidenceView;
+  onAdd: () => void;
+  onOpen: (id: string) => void;
+  errors: string[];
+  setErrors: (e: string[]) => void;
+}) {
+  const linked = session.entriesLinking(item.id);
+  const others = player.timeline.filter((e) => !linked.includes(e));
+  return (
+    <>
+      {linked.length > 0 && (
+        <ul className="pivots" aria-label="On your timeline">
+          {linked.map((e) => (
+            <li key={e.id}>
+              <button type="button" className="link" onClick={() => onOpen(e.id)}>
+                {session.formatTime(e.from)} · {e.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="filters">
+        <button type="button" onClick={onAdd}>
+          Add to timeline
+        </button>
+        {others.length > 0 && (
+          <select
+            aria-label="Link to entry"
+            value=""
+            onChange={(e) => {
+              const entry = others.find((x) => x.id === e.target.value);
+              if (!entry) return;
+              const r = session.editTimelineEntry(entry.id, { ...draftOf(entry), evidence: [...entry.evidence, item.id] });
+              setErrors(r.ok ? [] : r.errors);
+            }}
+          >
+            <option value="">link to an entry…</option>
+            {others.map((e) => (
+              <option key={e.id} value={e.id}>
+                {session.formatTime(e.from)} · {e.text}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {errors.map((e) => (
+        <div key={e} className="error">
+          {e}
+        </div>
+      ))}
+    </>
   );
 }

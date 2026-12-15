@@ -26,7 +26,12 @@ export type { QueryField, ColumnSpec, FieldFormat } from "./subsystems/types";
 export type { RawCaseFiles, RawFile, RawSettingFiles } from "./load/case-package";
 export type { LoadError } from "./load/errors";
 export { openCase, Session } from "./session";
-export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, EvidenceKind, ActInput, SessionStep, OpenResult } from "./session";
+export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, EvidenceKind, ActInput, SessionStep, OpenResult, SaveBlob, TimelineDraft } from "./session";
+// Timeline (milestone 6): the player's own entries and their layout. Built from player data only.
+export type { TimelineEntry, TimelineLane } from "./model/timeline";
+export { TIMELINE_LANES } from "./model/timeline";
+export type { TimelineCard, TimelineOptions, TimelineRow, TimelineView } from "./player/timeline";
+export { DEFAULT_GAP_MINUTES } from "./player/timeline";
 // Evidence browser (milestone 5): queries over the player's records. They read only player-visible data.
 export type { EvidenceQuery, EvidenceQueryInput, SavedQuery, KindRef, FieldFilter, SortSpec } from "./model/query";
 export type { QueryResult, QueryRow, Match, MatchVia, Group, NearbyRow, NearbyScope } from "./query";

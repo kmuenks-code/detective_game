@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const select = (label: string, optionText: RegExp) => {
   const el = screen.getByLabelText(label, { exact: false, selector: "select" }) as HTMLSelectElement;
@@ -124,5 +127,79 @@ describe("UI smoke test", () => {
     const earliest = firstTime();
     fireEvent.click(within(table()).getByText(/^Time/)); // already ascending: now descending
     expect(firstTime()).not.toBe(earliest);
+  });
+
+  it("keeps a timeline from records, shows a conflict side by side, and resumes it from the autosave", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    action(/^Visit/);
+    select("Target", /Main Street/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab("Cameras");
+    action(/^Request camera footage/);
+    select("Target", /main st camera/);
+    const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
+    type("From", "D-1 23:00", act);
+    type("To", "D0 01:00", act);
+    select("Legal basis", /consent/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+
+    // Open the van's camera record and add it to the timeline as confirmed.
+    fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "TOY-001" } });
+    const evidence = screen.getByRole("heading", { name: "Evidence" }).parentElement!;
+    fireEvent.click(within(within(evidence).getByRole("table")).getAllByRole("row")[1]!);
+    const detail = screen.getByRole("complementary", { name: "Record" });
+    fireEvent.click(within(detail).getByRole("button", { name: "Add to timeline" }));
+    expect(screen.getByRole("tab", { name: /^Timeline/ }).getAttribute("aria-selected")).toBe("true");
+    let form = screen.getByRole("form", { name: "New timeline entry" });
+    expect((within(form).getByLabelText("Start") as HTMLInputElement).value).toBe("D0 00:11");
+    expect((within(form).getByLabelText("Place", { selector: "select" }) as HTMLSelectElement).value).toBe("case-000:loc.main_street");
+    expect(within(form).getByText(/Records \(1\)/)).toBeTruthy();
+    fireEvent.change(within(form).getByLabelText("Lane", { selector: "select" }), { target: { value: "confirmed" } });
+    fireEvent.click(within(form).getByLabelText(/white van TOY-001/));
+    fireEvent.click(within(form).getByRole("button", { name: "Add to timeline" }));
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Timeline (1)" })).toBeTruthy();
+
+    // A hypothesis with no records puts the van somewhere else at the same minute: a conflict.
+    fireEvent.click(screen.getByRole("button", { name: "New entry" }));
+    form = screen.getByRole("form", { name: "New timeline entry" });
+    type("Start", "D0 00:11", form);
+    fireEvent.change(within(form).getByLabelText("What happened"), { target: { value: "Van already at the river" } });
+    fireEvent.change(within(form).getByLabelText("Place", { selector: "select" }), { target: { value: "case-000:loc.river_lot" } });
+    fireEvent.click(within(form).getByLabelText(/white van TOY-001/));
+    fireEvent.click(within(form).getByRole("button", { name: "Add to timeline" }));
+    const grid = screen.getByRole("table");
+    const rows = within(grid).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1); // same time: one row, the two cards side by side
+    const cells = within(rows[0]!).getAllByRole("cell");
+    expect(within(cells[1]!).getByRole("article", { name: "Entry t1" })).toBeTruthy(); // Confirmed lane
+    expect(within(cells[4]!).getByRole("article", { name: "Entry t2" })).toBeTruthy(); // Hypothesis lane
+    expect(within(rows[0]!).getAllByLabelText("conflict")).toHaveLength(2);
+    expect(screen.getByText(/2 of 2 entries · 1 conflict/)).toBeTruthy();
+
+    // The record links back to its entry.
+    fireEvent.click(within(cells[1]!).getByRole("button", { name: "1 record" }));
+    expect(screen.getByRole("tab", { name: "Evidence" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(screen.getByRole("list", { name: "On your timeline" })).getByText(/Vehicle on camera/)).toBeTruthy();
+
+    // Close and come back: the picker offers the saved game, and the timeline is still there.
+    const clock = screen.getByLabelText("Clock").textContent!;
+    fireEvent.click(screen.getByRole("button", { name: "Close case" }));
+    expect(screen.getByText(new RegExp(`in progress, ${clock}`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    expect(screen.getByLabelText("Clock").textContent).toBe(clock);
+    expect(screen.getByRole("tab", { name: "Timeline (2)" })).toBeTruthy();
+
+    // Starting over asks first, then replaces the save.
+    fireEvent.click(screen.getByRole("button", { name: "Close case" }));
+    fireEvent.click(screen.getByRole("button", { name: "start over" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await screen.findByLabelText("Clock");
+    expect(screen.getByLabelText("Clock").textContent).toBe("D0 07:00");
+    expect(screen.getByRole("tab", { name: "Timeline (0)" })).toBeTruthy();
   });
 });

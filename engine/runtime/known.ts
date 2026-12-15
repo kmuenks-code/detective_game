@@ -1,0 +1,87 @@
+import type { BakedCase } from "../bake/bake";
+import { anchorFrom, formatDayTime } from "../load/time-notation";
+import type { Character } from "../model/character";
+import type { Entity } from "../model/entity";
+import type { PlayerState } from "../model/state";
+import { formatGameTime } from "../model/time";
+import type { KnownEntity, QueryContext } from "../query/context";
+import { PART_OF } from "../subsystems/core.vocab";
+import { evidenceSpec } from "../subsystems/registry";
+import { attrsFor } from "../subsystems/vocabulary";
+
+/**
+ * What the player's own tools (evidence queries, the timeline) may know besides their records:
+ * built from the entities the player knows, and nothing else. Session and the runtime's workspace
+ * commands both use it, so a script and the UI check the player's work the same way.
+ */
+
+/** `D-1 23:30` when the case has a calendar anchor, else `T-0d 23:30`. */
+export function playerTimeFormatter(baked: BakedCase): (t: number) => string {
+  const m = baked.manifest;
+  const anchor = anchorFrom(m.t0Calendar, m.t0DayNumber);
+  return (t) => (anchor ? formatDayTime(t, anchor) : formatGameTime(t));
+}
+
+export function knownContext(baked: BakedCase, player: PlayerState, formatTime: (t: number) => string = playerTimeFormatter(baked)): QueryContext {
+  const known = new Set<string>(player.knownEntities);
+  const entities = new Map<string, KnownEntity>();
+  const children = new Map<string, string[]>();
+  for (const id of known) {
+    const e = baked.entities.get(id);
+    if (!e) continue;
+    entities.set(id, { id, kind: e.kind, label: entityLabel(e), identifiers: identifiersOf(e) });
+    if (e.kind !== "location") continue;
+    for (const l of e.links) {
+      if (l.rel === PART_OF && known.has(l.to)) children.set(l.to, [...(children.get(l.to) ?? []), id]);
+    }
+  }
+  const parts = (id: string): Set<string> => {
+    const out = new Set<string>([id]);
+    const walk = (p: string) => {
+      for (const c of children.get(p) ?? []) {
+        if (out.has(c)) continue;
+        out.add(c);
+        walk(c);
+      }
+    };
+    walk(id);
+    return out;
+  };
+  return {
+    spec: (category, subtype) => {
+      const s = evidenceSpec(category, subtype);
+      return s ? { label: s.label, columns: s.columns } : undefined;
+    },
+    entity: (id) => entities.get(id),
+    placeWithParts: parts,
+    formatTime,
+    dayOf: (t) => formatTime(t).split(" ")[0]!,
+  };
+}
+
+/** An entity's public identifier attributes (a vehicle's plate), for cross-referencing records. */
+function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
+  const st = e.attrs["sourceType"];
+  const out: KnownEntity["identifiers"][number][] = [];
+  for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
+    const v = e.attrs[a.def.name];
+    if (!a.def.identifier || !a.def.public || typeof v !== "string") continue;
+    const q = a.def.qualifiedBy === undefined ? undefined : e.attrs[a.def.qualifiedBy];
+    out.push({ format: a.def.identifier, value: v, ...(typeof q === "string" ? { qualifier: q } : {}) });
+  }
+  return out;
+}
+
+/** What the UI calls an entity: a character's name, a `name` attribute, a vehicle's look and plate, else its id's slug. */
+export function entityLabel(e: Entity | Character): string {
+  if (e.kind === "character") return (e as Character).name;
+  const name = e.attrs["name"];
+  if (typeof name === "string") return name;
+  if (e.kind === "vehicle") {
+    const parts = [e.attrs["color"], e.attrs["make"] ?? e.attrs["bodyType"], e.attrs["plate"]].filter((x): x is string => typeof x === "string");
+    const state = e.attrs["plateState"];
+    if (parts.length) return parts.join(" ").replace(/_/g, " ") + (typeof state === "string" && typeof e.attrs["plate"] === "string" ? ` (${state})` : "");
+  }
+  const slug = e.id.slice(e.id.indexOf(".") + 1);
+  return slug.replace(/[._]/g, " ");
+}

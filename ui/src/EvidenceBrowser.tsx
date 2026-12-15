@@ -12,6 +12,11 @@ interface Props {
   player: PlayerState;
   filter: Filter;
   setFilter: (f: Filter) => void;
+  /** The open record (shared, so other workspaces can open one). */
+  selected: string | null;
+  setSelected: (id: string | null) => void;
+  onAddToTimeline: (evidenceId: string) => void;
+  onOpenEntry: (entryId: string) => void;
 }
 
 const PAGE = 200;
@@ -25,8 +30,7 @@ const VIA: Record<Match["via"], string> = { source: "source", person: "person", 
  * by a column; open a record for its details and what else was nearby; save filters. It shows
  * how a record matched (the plate, the source…) but never whether it matters.
  */
-export function EvidenceBrowser({ session, player, filter, setFilter }: Props) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function EvidenceBrowser({ session, player, filter, setFilter, selected, setSelected, onAddToTimeline, onOpenEntry }: Props) {
   const [groupKey, setGroupKey] = useState("");
   const [shown, setShown] = useState(PAGE);
   const set = (patch: Partial<Filter>) => {
@@ -277,6 +281,8 @@ export function EvidenceBrowser({ session, player, filter, setFilter }: Props) {
           item={selectedItem}
           onClose={() => setSelected(null)}
           onSelect={setSelected}
+          onAddToTimeline={() => onAddToTimeline(selectedItem.id)}
+          onOpenEntry={onOpenEntry}
           onFilter={(f) => {
             setShown(PAGE);
             setFilter(f);

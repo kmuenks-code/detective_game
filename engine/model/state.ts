@@ -4,6 +4,7 @@ import { EvidenceHidden, EvidenceView } from "./evidence";
 import { WorldEvent } from "./event";
 import { AuthorizationKind } from "./legal";
 import { SavedQuery } from "./query";
+import { TimelineEntry } from "./timeline";
 import { GameTime } from "./time";
 
 /**
@@ -160,7 +161,9 @@ export const PlayerState = z.strictObject({
   log: z.array(ActionLogEntry),
   /** Evidence-browser filters the player saved (milestone 5). Workspace only: no game time, not in the log. */
   savedQueries: z.array(SavedQuery).default([]),
-  // timeline (milestone 6), board and notebook (milestone 9), hypotheses: added later.
+  /** The player's timeline (milestone 6). Workspace only, like saved filters. */
+  timeline: z.array(TimelineEntry).default([]),
+  // board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;
 
@@ -183,10 +186,17 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-/** One case in progress. A campaign save (milestone 13) bundles these with flags and the archive. */
+export const SAVE_VERSION = 2;
+
+/**
+ * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
+ * Older versions are upgraded by `migrateSave` before parsing.
+ */
 export const CaseSave = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(SAVE_VERSION),
   caseId: CaseNamespace,
+  /** The case's fingerprint when the save was made (`caseFingerprint`); null if unknown (a migrated v1 save). */
+  caseHash: z.string().nullable(),
   seed: z.string(),
   rng: RngStateSchema,
   world: WorldRuntime,
@@ -194,3 +204,21 @@ export const CaseSave = z.strictObject({
   campaign: CampaignContext,
 });
 export type CaseSave = z.infer<typeof CaseSave>;
+
+/** Upgrades from each older version to the next. Fields new in a version get their defaults. */
+const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Record<string, unknown>>> = {
+  // v2 (milestone 6): adds caseHash (unknown for older saves) and the player's timeline (defaults to []).
+  1: (s) => ({ ...s, schemaVersion: 2, caseHash: null }),
+};
+
+/** Brings a save of any known version up to SAVE_VERSION. Anything else passes through for CaseSave to reject. */
+export function migrateSave(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
+  let s = raw as Record<string, unknown>;
+  while (typeof s["schemaVersion"] === "number" && s["schemaVersion"] < SAVE_VERSION) {
+    const up = MIGRATIONS[s["schemaVersion"]];
+    if (!up) break;
+    s = up(s);
+  }
+  return s;
+}

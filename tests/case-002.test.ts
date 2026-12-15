@@ -38,6 +38,13 @@ describe("case-002 (toy hit-and-run)", () => {
     expect(validateRun(rt.baked, solved).filter((f) => f.severity === "error")).toEqual([]);
   });
 
+  it("keeps a timeline over its records with no case-specific code (workspace, after the case ends)", () => {
+    const record = items(solved, 1).find((v) => v.subtype === "vehicle")!;
+    const r = step(rt, solved, { type: "timeline_add", entry: { lane: "confirmed", from: record.eventTime!, text: "A pickup at the gas station", place: record.locations[0], evidence: [record.id] } } as never);
+    if (!r.ok) throw new Error(r.errors.join("; "));
+    expect(r.state.player.timeline).toMatchObject([{ id: "t1", lane: "confirmed", evidence: [record.id] }]);
+  });
+
   it("is deterministic: same seed and commands, same hash; another seed, other traffic", () => {
     expect(gameHash(run(runtime(), readScript("case-002-solve")))).toBe(gameHash(solved));
     expect(runtime("other").baked.bake.hash).not.toBe(rt.baked.bake.hash);

@@ -7,7 +7,7 @@ import { Entity } from "../engine/model/entity";
 import { WorldEvent } from "../engine/model/event";
 import { EvidenceHidden, EvidenceView } from "../engine/model/evidence";
 import { CounterDef, CaseManifest } from "../engine/model/manifest";
-import { CaseSave, emptyCampaignContext } from "../engine/model/state";
+import { CaseSave, emptyCampaignContext, migrateSave } from "../engine/model/state";
 import { RuleOverride } from "../engine/model/world-rules";
 import { Rng } from "../engine/rng/rng";
 import { fileData, loadStandardActions, toyRaw } from "./helpers";
@@ -151,9 +151,15 @@ describe("CaseSave", () => {
       },
       campaign: emptyCampaignContext(),
     };
-    const parsed = CaseSave.parse(JSON.parse(JSON.stringify(save)));
+    // A version-1 save (before milestone 6) is upgraded: no bake hash, an empty timeline.
+    bad(CaseSave, save);
+    const parsed = CaseSave.parse(migrateSave(JSON.parse(JSON.stringify(save))));
+    expect(parsed).toMatchObject({ schemaVersion: 2, caseHash: null });
+    expect(parsed.player.timeline).toEqual([]);
     expect(parsed.player.log[0]!.citations).toEqual([]); // defaults filled
     expect(Rng.fromState(parsed.rng).next()).toBe(Rng.fromState(rng.getState()).next());
-    bad(CaseSave, { ...save, schemaVersion: 2 });
+    ok(CaseSave, { ...save, schemaVersion: 2, caseHash: "abc" });
+    bad(CaseSave, migrateSave({ ...save, schemaVersion: 3, caseHash: "abc" }));
+    expect(migrateSave("not a save")).toBe("not a save");
   });
 });

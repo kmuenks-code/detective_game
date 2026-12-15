@@ -3,6 +3,7 @@ import { ActId, EntityId, EvId } from "../model/ids";
 import { AuthorizationKind } from "../model/legal";
 import { EvidenceQuery } from "../model/query";
 import { TimeWindow } from "../model/state";
+import { TimelineEntryId, TimelineEntryInput } from "../model/timeline";
 
 /**
  * Player commands: plain JSON, so a run can be saved, scripted and replayed.
@@ -37,7 +38,20 @@ export type SaveQueryCommand = z.infer<typeof SaveQueryCommand>;
 export const DeleteQueryCommand = z.strictObject({ type: z.literal("delete_query"), id: z.string() });
 export type DeleteQueryCommand = z.infer<typeof DeleteQueryCommand>;
 
-export const Command = z.union([ActCommand, WaitCommand, SaveQueryCommand, DeleteQueryCommand]);
+/** Timeline entries (workspace: no game time, not in the action log). `edit` replaces the whole entry. */
+export const TimelineAddCommand = z.strictObject({ type: z.literal("timeline_add"), entry: TimelineEntryInput });
+export type TimelineAddCommand = z.infer<typeof TimelineAddCommand>;
+
+export const TimelineEditCommand = z.strictObject({ type: z.literal("timeline_edit"), id: TimelineEntryId, entry: TimelineEntryInput });
+export type TimelineEditCommand = z.infer<typeof TimelineEditCommand>;
+
+export const TimelineDeleteCommand = z.strictObject({ type: z.literal("timeline_delete"), id: TimelineEntryId });
+export type TimelineDeleteCommand = z.infer<typeof TimelineDeleteCommand>;
+
+export type WorkspaceCommand = SaveQueryCommand | DeleteQueryCommand | TimelineAddCommand | TimelineEditCommand | TimelineDeleteCommand;
+export const WORKSPACE_COMMANDS: readonly string[] = ["save_query", "delete_query", "timeline_add", "timeline_edit", "timeline_delete"] satisfies WorkspaceCommand["type"][];
+
+export const Command = z.union([ActCommand, WaitCommand, SaveQueryCommand, DeleteQueryCommand, TimelineAddCommand, TimelineEditCommand, TimelineDeleteCommand]);
 export type Command = z.infer<typeof Command>;
 
 /** A replayable script (`case:run --script`). */
