@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCase } from "../compiler/check-case";
 import { validateBaked, validateCase, type Finding } from "../compiler/validate";
+import { validateRun } from "../compiler/validate/run";
 import { buildCase, knowledgeKey, type RawCaseFiles } from "../engine/load/case-package";
 import type { LoadError } from "../engine/load/errors";
-import { bakeRaw, fileData, formatErrors, loadStandardActions, loadWorldRules, toyRaw, TOY_CASE_DIR, WORLD_RULES_PATH } from "./helpers";
+import { makeRuntime } from "../engine/runtime/game";
+import { bakeRaw, fileData, formatErrors, loadStandardActions, loadWorldRules, run, toyRaw, TOY_CASE_DIR, WAIT, WORLD_RULES_PATH } from "./helpers";
 
 const EVENTS = "truth/events.json";
 const CHARS = "world/characters.json";
@@ -346,9 +348,13 @@ describe("case:check validates the baseline run", () => {
     const raw = toyRaw();
     const events = fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events;
     events.push({ id: "case-000:evt.owner_told_of_tow", offset: 30, type: "call", actors: ["case-000:char.owner"], tags: ["background"], facts: ["case-000:fact.van_at_river_lot"] });
+    raw.files = raw.files.filter((f) => !f.path.startsWith("text/")); // written for the owner's own knowledge
     fileData(raw, CHARS).characters[0].knowledge = [{ factId: "case-000:fact.van_at_river_lot", belief: "true", disclosure: { default: "volunteer" } }];
     const b = bakeRaw(raw);
-    expect(validateBaked(b).some((x) => x.check === "knowledge")).toBe(true); // the bake alone has no source
     expect(validateCase(b).filter((x) => x.check === "knowledge")).toEqual([]);
+    // Nor is it an error in a run that ends before the change comes: the owner just doesn't know yet.
+    const rt = makeRuntime(b);
+    expect(validateRun(b, run(rt, [WAIT(10)])).filter((x) => x.check === "knowledge")).toEqual([]);
+    expect(validateBaked(b).filter((x) => x.check === "knowledge")).toEqual([]);
   });
 });

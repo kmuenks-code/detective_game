@@ -1,0 +1,39 @@
+{
+  "interviews": [
+    {
+      "character": "case-001:char.erin",
+      "note": "DRAFT (milestone 7), for review. She volunteers the missed dinner and the breakup, and mentions the envelope only when asked what Daniel left with her, how he seemed, or about the envelope itself. 'Maybe he left over that' is her own theory (bible, cast table).",
+      "opening": "Thank you for coming. I've called him over and over. He doesn't pick up.",
+      "statements": [
+        { "factId": "case-001:fact.daniel_missed_dinner", "text": "{case-001:char.daniel|Daniel} was supposed to come to dinner here on {day}. He never showed up, and he never called." },
+        { "factId": "case-001:fact.daniel_maya_breakup", "text": "He and {case-001:char.maya|Maya} just broke up. He told me on {day}. Maybe he left over that. I don't know what to think." },
+        { "factId": "case-001:fact.envelope_given", "text": "He gave me {case-001:obj.envelope|an envelope} on {day}. It was sealed. He said, \"Just hold this for me.\" I don't know what's in it." }
+      ]
+    },
+    {
+      "character": "case-001:char.jonah",
+      "note": "DRAFT (milestone 7), for review. His time is off: {time} gives 22:00, from the event at 21:20 and his 45-minute mistake (bible: 'around 10'). The 'dirty boss' line comes only when he is asked about Hollis Drug.",
+      "opening": "You're here about {case-001:char.daniel|Daniel}? Is he okay?",
+      "statements": [
+        { "factId": "case-001:fact.daniel_at_lantern", "text": "He came into {campaign:loc.the_lantern|The Lantern} on {day}. It was around {time}." },
+        { "factId": "case-001:fact.daniel_expects_money", "text": "He said he was about to come into some money. He didn't say how." },
+        { "factId": "case-001:fact.boss_is_dirty", "text": "He said one of the bosses at {campaign:org.hollis_drug|the store} is dirty. He wouldn't tell me which one." }
+      ]
+    },
+    {
+      "character": "case-001:char.cody",
+      "note": "DRAFT (milestone 7), for review. He lies about Saturday night until he is shown a record that breaks it, then admits the car at once. The rest comes when he is asked: about Daniel (the grab, Wade's threat, the cabin), Wade (the debt) and Ruth (the plan).",
+      "opening": "What's this about?",
+      "evasive": ["I've got nothing to say about that.", "Ask somebody else."],
+      "statements": [
+        { "factId": "case-001:fact.lie_cody_home_saturday", "text": "Saturday? I was home all night." },
+        { "factId": "case-001:fact.car_staged", "text": "Okay. I wasn't home. I drove {case-001:veh.daniel_car|Daniel's car} to {campaign:loc.bus_depot|the bus depot} and left it there, so it would look like he took off." },
+        { "factId": "case-001:fact.abduction", "text": "We took {case-001:char.daniel|Daniel} from {campaign:loc.hollis_drug_dock|the loading dock} behind the store. Me and {case-001:char.ruth|my mom}. He fought us, and he fell down the stairs. Nobody meant for him to get hurt." },
+        { "factId": "case-001:fact.location", "text": "He's at {case-001:loc.kessler_cabin|our cabin}, up in Harlan County. My mom drove him there that night." },
+        { "factId": "case-001:fact.wade_threat", "text": "{case-001:char.wade|Wade Pruitt} was going to kill {case-001:char.daniel|him}. He's still looking for him." },
+        { "factId": "case-001:fact.coercion", "text": "I owed {case-001:char.wade|Wade} money, a lot of it. He told {case-001:char.ruth|my mom} she could help him out, or I'd pay for it some other way." },
+        { "factId": "case-001:fact.hiding_plan", "text": "It was {case-001:char.ruth|my mom} who said we had to get to {case-001:char.daniel|Daniel} first and hide him. She was trying to keep him alive." }
+      ]
+    }
+  ]
+}

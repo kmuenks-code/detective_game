@@ -25,7 +25,8 @@ describe("case 001 (truth stress test)", () => {
   it("loads with the Bellwether setting, bakes and validates clean on its seed and five others", () => {
     const report = checkCase(CASE_DIR, undefined, { seeds: 5 });
     expect(report.errors, report.text).toEqual([]);
-    expect(report.warnings).toEqual([]);
+    // Interview text is written person by person: the rest are named until they have theirs.
+    expect(report.warnings.filter((w) => !/has no interview text yet/.test(w.message))).toEqual([]);
     expect(baked.setting?.id).toBe("bellwether");
   });
 
@@ -199,5 +200,161 @@ describe("case 001: evidence browser paths (milestone 5)", () => {
     const groups = s.groupBy({}, "plate");
     expect(groups.length).toBeGreaterThan(10);
     expect(groups.find((g) => g.value === "JPF-7240")).toMatchObject({ count: 2, first: at(-1, 22, 48), last: at(0, 0, 41) });
+  });
+});
+
+describe("case 001: interviews (milestone 7)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const DANIEL = ns("char.daniel");
+  const CODY = ns("char.cody");
+  const AREA = "campaign:src.depot_area_reader";
+  const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
+  const knowing = (...ids: string[]): GameState => {
+    const s0 = run(rt, []);
+    return { ...s0, player: { ...s0.player, knownEntities: [...s0.player.knownEntities, ...ids] as never } };
+  };
+  const meet = (who: string): Command => ({ type: "act", action: "campaign:act.interview", target: who, citations: [] }) as never;
+  const ask = (topic: string, extra: Record<string, unknown> = {}): Command => ({ type: "interview_ask", topic: `campaign:topic.${topic}`, press: false, ...extra }) as never;
+  const show = (evidence: string): Command => ({ type: "interview_present", evidence }) as never;
+  /** Every reader's hits on a plate, from Day -3 to T0. */
+  const search = (plate: string): Command[] => [
+    { type: "act", action: "campaign:act.search_plate_reads", query: { plate }, window: { from: at(-3, 0), to: 0 }, citations: [] } as never,
+    { type: "wait", until: "inbox" },
+  ];
+  const said = (s: GameState) => s.player.interviews.at(-1)!.exchanges.at(-1)!.answer.join(" ");
+  const tellsOf = (s: GameState) => Object.values(s.world.evidenceProvenance).flatMap((h) => h.supports ?? []).map((f) => f.replace("case-001:fact.", "")).sort();
+
+  it("Erin volunteers the dinner and the breakup, and the envelope only when asked what he left", () => {
+    const s = run(rt, [meet(ns("char.erin"))]);
+    expect(said(s)).toMatch(/dinner here on Sunday.*broke up\. He told me on Wednesday/);
+    expect(said(s)).not.toMatch(/envelope/);
+    expect(s.player.knownEntities).toContain(ns("char.maya"));
+    const about = run(rt, [meet(ns("char.erin")), ask("about", { subject: DANIEL })]);
+    expect(said(about)).not.toMatch(/envelope/);
+    for (const q of ["left_anything", "state_of_mind"]) {
+      const t = run(rt, [meet(ns("char.erin")), ask(q, { subject: DANIEL })]);
+      expect(said(t)).toMatch(/envelope on Wednesday/);
+      expect(t.player.knownEntities).toContain(ns("obj.envelope"));
+    }
+  });
+
+  it("Jonah is honest but off on the time, and gives the dirty boss only when asked about the store", () => {
+    const s = run(rt, [meet(ns("char.jonah"))], {}, knowing(ns("char.jonah")));
+    expect(said(s)).toMatch(/The Lantern on Tuesday\. It was around 22:00/);
+    expect(said(s)).toMatch(/come into some money/);
+    expect(said(s)).not.toMatch(/dirty/);
+    const lantern = Object.values(s.player.evidence).find((e) => String(e.item.data["statement"]).includes("Lantern"))!;
+    expect(lantern.item.eventTime).toBe(at(-5, 22));
+    expect(said(run(rt, [ask("about", { subject: "campaign:org.hollis_drug" })], {}, s))).toMatch(/dirty/);
+  });
+
+  it("Cody: from T0, a plate read near the depot names him, breaks his lie, and leads to the cabin", () => {
+    const reads = run(
+      rt,
+      [
+        // From T0: Daniel's plate leads to the depot lot, the lot to the depot, and the depot to the
+        // reader on the road in.
+        ...search("HKM-3082"),
+        V("campaign:loc.bus_depot_lot"),
+        V("campaign:loc.bus_depot"),
+        { type: "act", action: "campaign:act.pull_plate_reads", target: AREA, window: { from: at(-1, 22), to: at(0, 2) }, citations: [] } as never,
+        { type: "wait", until: "inbox" },
+        { type: "act", action: "campaign:act.registration_lookup", query: { plate: "JPF-7240" }, citations: [] } as never,
+      ],
+    );
+    expect(reads.player.knownEntities).toContain(CODY);
+    const read = Object.values(reads.player.evidence).find((e) => e.item.subtype === "read" && e.item.data["plate"] === "JPF-7240")!.item.id;
+
+    const lie = run(rt, [meet(CODY), ask("whereabouts", { window: { from: at(-1, 22), to: at(0, 2) } })], {}, reads);
+    expect(said(lie)).toBe("Saturday? I was home all night.");
+    // The lie counts for nothing, and asking on gets nowhere: he hasn't been shown the read.
+    expect(tellsOf(lie)).toEqual([]);
+    expect(said(run(rt, [ask("about", { subject: DANIEL })], {}, lie))).not.toMatch(/dock|cabin/);
+
+    const broken = run(rt, [show(read), ask("about", { subject: DANIEL })], {}, lie);
+    expect(broken.player.interviews.at(-1)!.exchanges.at(-2)!.answer.join(" ")).toMatch(/I wasn't home\. I drove Daniel's car/);
+    expect(said(broken)).toMatch(/loading dock.*cabin/);
+    expect(tellsOf(broken)).toEqual(["abduction", "car_staged", "location", "wade_threat"]);
+
+    // Knowing of the cabin is enough to go there today (search and entry rules: milestone 8).
+    const found = run(rt, [V(ns("loc.kessler_cabin"))], {}, broken);
+    expect(found.player.ended?.outcome).toBe(ns("outcome.rescued_ring_intact"));
+    expect(validateRun(rt.baked, found)).toEqual([]);
+  });
+
+  describe("what breaks Cody and Ruth", () => {
+    const RUTH = ns("char.ruth");
+    const { lines } = rt.baked.worldRules.interviews!;
+    /** Holding these records, sits down with someone and shows those `pick` chooses, one by one. */
+    const confront = (who: string, commands: Command[], pick: (v: { subtype: string; eventTime?: number | null | undefined; data: Record<string, unknown> }) => boolean, ...known: string[]) => {
+      const held = run(rt, commands, {}, knowing(CODY, RUTH, ...known));
+      const ids = Object.values(held.player.evidence).filter((e) => pick(e.item as never)).map((e) => e.item.id);
+      expect(ids.length).toBeGreaterThan(0);
+      return run(rt, [meet(who), ...ids.map(show)], {}, held);
+    };
+    const opened = (s: GameState) =>
+      s.player.interviews.at(-1)!.exchanges.filter((x) => x.kind === "show").map((x) => !x.answer.every((l) => [...lines.unmoved.calm, ...(lines.unmoved.nervous ?? [])].includes(l)));
+    const depotCam = [
+      V("campaign:loc.bus_depot_lot"),
+      { type: "act", action: "campaign:act.request_footage", target: "campaign:src.depot_cam", window: { from: at(0, 0, 15), to: at(0, 0, 30) }, authorization: "subpoena", citations: [] } as never,
+      { type: "wait", until: "inbox" } as never,
+    ];
+    const LOT = "campaign:loc.bus_depot_lot";
+    const none = (s: GameState) => expect(opened(s).some(Boolean)).toBe(false);
+    const all = (s: GameState) => expect(opened(s).every(Boolean)).toBe(true);
+    const read = (v: { subtype: string }) => v.subtype === "read";
+
+    it("Daniel's car in the depot lot, read or on camera, breaks neither", () => {
+      for (const who of [CODY, RUTH]) {
+        none(confront(who, search("HKM-3082"), read));
+        none(confront(who, depotCam, (v) => v.subtype === "vehicle", LOT));
+      }
+    });
+
+    it("Ruth's own car on Route 9 and CR-14 doesn't break her", () => {
+      const s = confront(RUTH, search("DWT-5619"), read);
+      expect(opened(s).length).toBeGreaterThan(2);
+      none(s);
+    });
+
+    it("Cody's pickup at the depot and the hooded driver break both", () => {
+      for (const who of [CODY, RUTH]) {
+        all(confront(who, depotCam, (v) => v.subtype === "person", LOT));
+        expect(opened(confront(who, search("JPF-7240"), read))).toContain(true);
+      }
+    });
+
+    it("Travis's truck on the day of the apartment search breaks Ruth, and means nothing to Cody", () => {
+      const that = (v: { subtype: string; eventTime?: number | null | undefined }) => read(v) && v.eventTime! >= at(0, 13) && v.eventTime! < at(0, 15);
+      const s = confront(RUTH, search("LVS-2958"), that);
+      // The first read opens her; nothing is left for the next one to open.
+      expect(opened(s)[0]).toBe(true);
+      none(confront(CODY, search("LVS-2958"), that));
+    });
+
+    it("Cody's confession breaks Ruth", () => {
+      const s = confront(CODY, search("JPF-7240"), read);
+      const told = Object.values(s.player.evidence).find((e) => /I wasn't home/.test(String(e.item.data["statement"])))!.item.id;
+      all(run(rt, [meet(RUTH), show(told)], {}, s));
+    });
+  });
+
+  it("the interview script plays from T0: Erin's envelope, then Maya, who has no lines yet", () => {
+    const s = run(rt, readScript("case-001-interviews"));
+    expect(validateRun(rt.baked, s)).toEqual([]);
+    expect(s.player.interviews.map((i) => i.character)).toEqual([ns("char.erin"), ns("char.maya")]);
+    expect(tellsOf(s)).toEqual(["daniel_maya_breakup", "daniel_missed_dinner", "envelope_given"]);
+  });
+
+  it("Travis won't talk, and Daniel can't be reached", () => {
+    const s = run(rt, [meet(ns("char.travis")), meet(DANIEL)], {}, knowing(ns("char.travis")));
+    expect(s.player.log.map((l) => l.result)).toEqual(["refused", "unreachable"]);
+    expect(s.player.interviews).toEqual([]);
+  });
+
+  it("Ruth can't be reached during her supply run", () => {
+    const RUTH = ns("char.ruth");
+    const s = run(rt, [{ type: "wait", minutes: at(1, 17) } as never, meet(RUTH)], {}, knowing(RUTH));
+    expect(s.player.log.at(-1)!.result).toBe("unreachable");
   });
 });

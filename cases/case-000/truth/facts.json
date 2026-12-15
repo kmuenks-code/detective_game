@@ -4,25 +4,29 @@
       "id": "case-000:fact.employee_took_van",
       "statement": "The employee drove the van away from the bakery shortly after midnight.",
       "truth": true,
-      "importance": "critical"
+      "importance": "critical",
+      "about": ["case-000:char.employee", "case-000:veh.van"]
     },
     {
       "id": "case-000:fact.van_at_river_lot",
       "statement": "The van was left at the river parking lot.",
       "truth": true,
-      "importance": "critical"
+      "importance": "critical",
+      "about": ["case-000:veh.van", "case-000:loc.river_lot"]
     },
     {
       "id": "case-000:fact.employee_home_all_night",
       "statement": "The employee was at home all night.",
       "truth": false,
-      "importance": "none"
+      "importance": "none",
+      "about": ["case-000:char.employee"]
     },
     {
       "id": "case-000:fact.neighbor_saw_van",
       "statement": "The neighbor saw the van pass along Main Street around midnight.",
       "truth": true,
-      "importance": "supporting"
+      "importance": "supporting",
+      "about": ["case-000:veh.van", "case-000:loc.main_street"]
     },
     {
       "id": "case-000:fact.van_turned_toward_river",
@@ -34,7 +38,8 @@
       "id": "case-000:fact.owner_behind_on_rent",
       "statement": "The owner is two months behind on the bakery's rent.",
       "truth": true,
-      "importance": "none"
+      "importance": "none",
+      "about": ["case-000:char.owner", "case-000:org.bakery"]
     }
   ]
 }

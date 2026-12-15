@@ -11,7 +11,9 @@
   },
   "actionTimes": {
     "visit": 20,
-    "interview": 30,
+    "interview": 15,
+    "interview_question": 5,
+    "interview_attempt": 10,
     "request_filing": 15,
     "media_appeal": 60,
     "registration_lookup": 10,
@@ -52,6 +54,67 @@
   "registration": {
     "maxResults": 25,
     "defaultSince": -525600
+  },
+  "interviews": {
+    "timeRounding": 15,
+    "stance": {
+      "start": { "cooperation": 3, "nervousness": 1, "trust": 1 },
+      "guardedBelow": 2,
+      "openFrom": 3,
+      "nervousFrom": 2,
+      "recovery": 1,
+      "press": { "cooperation": -1, "nervousness": 1, "trust": -1 },
+      "repeat": { "cooperation": -1 },
+      "lieExposed": { "nervousness": 1 },
+      "calm": { "trust": 1 }
+    },
+    "lines": {
+      "opening": {
+        "calm": ["Come in. What can I do for you?", "All right. Ask what you need to ask.", "I have a few minutes. Go ahead."],
+        "nervous": ["Is something wrong? Am I in trouble?", "I'm not sure how much help I can be."]
+      },
+      "unknown": {
+        "calm": ["I don't know anything about that.", "I couldn't tell you.", "No idea, sorry.", "I can't help you with that one."],
+        "nervous": ["I don't know. I really don't.", "Why would I know that?", "I have no idea. Honestly."]
+      },
+      "evasive": {
+        "calm": ["I'd rather not get into that.", "That's a private matter.", "I don't see what that has to do with anything."],
+        "nervous": ["I don't want to talk about that.", "Can we talk about something else?", "I shouldn't say any more."]
+      },
+      "repeat": {
+        "calm": ["It's what I told you before.", "Same as I said.", "I've already told you that."],
+        "nervous": ["I told you already.", "I said this before. It hasn't changed."]
+      },
+      "unmoved": {
+        "calm": ["That doesn't mean anything to me.", "I don't know what I'm supposed to see there.", "I can't add anything to that."],
+        "nervous": ["What is that? Why are you showing me this?", "I don't know what that is."]
+      },
+      "moved": {
+        "calm": ["I see. Then you'd better ask me your questions.", "All right. That changes things. Go ahead and ask."],
+        "nervous": ["Where did you get that? ... All right. Ask me.", "Okay. Okay. What do you want to know?"]
+      },
+      "done": {
+        "calm": ["I've said enough for today.", "We're done here.", "I have nothing more to say to you right now."],
+        "nervous": ["I can't do this any more. Please go.", "That's enough. I want you to leave."]
+      },
+      "left": {
+        "calm": ["I'm sorry, I have to go. We can talk another time.", "I'm out of time. I have to be somewhere."]
+      }
+    },
+    "topics": [
+      {
+        "id": "campaign:topic.about",
+        "label": "About someone or something",
+        "ask": "What can you tell me about {subject}?",
+        "subject": ["character", "location", "vehicle", "phone", "object", "organization"],
+        "open": true
+      },
+      { "id": "campaign:topic.relationship", "label": "How they know someone", "ask": "How do you know {subject}?", "subject": ["character"] },
+      { "id": "campaign:topic.last_contact", "label": "Last contact with someone", "ask": "When did you last see or talk to {subject}?", "subject": ["character"] },
+      { "id": "campaign:topic.state_of_mind", "label": "How someone seemed lately", "ask": "How has {subject} seemed to you lately?", "subject": ["character"] },
+      { "id": "campaign:topic.left_anything", "label": "Anything someone left with them", "ask": "Did {subject} leave anything with you?", "subject": ["character"] },
+      { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true }
+    ]
   },
   "noise": {
     "witnessInaccuracies": 1,

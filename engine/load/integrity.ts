@@ -4,12 +4,14 @@ import type { Effect } from "../model/effect";
 import type { EventTemplate, WorldEvent } from "../model/event";
 import { eventTypeDef } from "../model/event-types";
 import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
+import type { AlwaysOrWhen, TopicMatch } from "../model/interview";
 import { travelPairKey } from "../model/travel";
 import { generatorDef } from "../generators/registry";
 import { isInstanceOf, isRepeatInstanceOf } from "../model/repeat-ids";
 import { slotRefs, substituteSlots } from "../model/series";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
+import { wordingConditions } from "./interview-check";
 
 const MANIFEST = "manifest.json";
 
@@ -31,7 +33,7 @@ const MANIFEST = "manifest.json";
  *  - a setting's data defines only `campaign:` ids and refers to nothing case-scoped; a case may
  *    refer to the `campaign:` entities its setting defines
  */
-export function checkIntegrity(parsed: ParsedCase): LoadError[] {
+export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<string> = new Set()): LoadError[] {
   const { manifest, collections: c, campaign, standardActions } = parsed;
   const standard = new Map(standardActions.map((a) => [a.id as string, a]));
   const standardSlugs = new Map(standardActions.map((a) => [parseId(a.id)?.slug, a.id as string]));
@@ -69,6 +71,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   c.schedule.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.actions.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   c.generators.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
+  c.topics.forEach((l) => define(l.value.id, l.file, [...l.path, "id"]));
   manifest.counters.forEach((ctr, i) => define(ctr.id, MANIFEST, ["counters", i, "id"]));
   manifest.outcomes.forEach((o, i) => define(o.id, MANIFEST, ["outcomes", i, "id"]));
 
@@ -103,6 +106,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     ctr: "a counter in manifest.json",
     gen: "a generator in generators/",
     outcome: "an outcome in manifest.json",
+    topic: "a question in knowledge/",
   };
 
   /** Checks one reference. `expect` narrows the allowed id kinds when the schema allows several. */
@@ -128,6 +132,8 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
         err(file, path, `"${id}" belongs to another case. Cases may reference only their own ids and campaign ids.`);
       } else if (p.kind === "flag") {
         if (!imports.has(id)) err(file, path, `Campaign flag "${id}" is not declared in manifest campaign.imports`);
+      } else if (p.kind === "topic") {
+        if (!standardTopics.has(id)) err(file, path, `Unknown standard question "${id}" (they are in rules/world-rules.json, interviews.topics)`);
       } else if (p.kind === "act") {
         const a = standard.get(id);
         if (!a) err(file, path, `Unknown standard action "${id}" (standard actions are defined in rules/actions.json)`);
@@ -138,7 +144,6 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
       return;
     }
     if (p.kind === "ev") return; // evidence ids are created when records are pulled; checked by the compiler (M2+)
-    if (p.kind === "topic") return; // topics are registered with interviews (milestone 7)
     if (p.kind === "flag") {
       err(file, path, `Flags are campaign-level: use "campaign:flag.${p.slug}"`);
       return;
@@ -260,7 +265,7 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   const knowledgeSeen = new Map<string, Set<string>>();
   const knowledgeEntry = (
     charId: string,
-    k: { factId: string; asserts?: boolean | undefined; disclosure: { lieWith?: string | undefined; unlockedBy?: Condition[] | undefined } },
+    k: { factId: string; asserts?: boolean | undefined; disclosure: { lieWith?: string | undefined; unlockedBy?: Condition[] | undefined; topics?: TopicMatch[] | undefined } },
     file: string,
     path: DataPath,
   ) => {
@@ -279,6 +284,16 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
       }
     }
     conds(k.disclosure.unlockedBy, file, [...path, "disclosure", "unlockedBy"]);
+    k.disclosure.topics?.forEach((t, i) => {
+      const at = [...path, "disclosure", "topics", i];
+      if (typeof t === "string") return ref(t, file, at);
+      ref(t.topic, file, [...at, "topic"]);
+      if (t.subject) ref(t.subject, file, [...at, "subject"]);
+    });
+  };
+
+  const alwaysOrWhen = (w: AlwaysOrWhen | undefined, file: string, path: DataPath) => {
+    if (w !== undefined && w !== true) conds(w, file, path);
   };
 
   for (const { value: ch, file, path } of c.characters) {
@@ -288,6 +303,8 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
     ch.profile.routine.forEach((r, i) => ref(r.location, file, [...path, "profile", "routine", i, "location"]));
     ch.secrets.forEach((s, i) => ref(s.factId, file, [...path, "secrets", i, "factId"]));
     ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, file, [...path, "knowledge", i]));
+    alwaysOrWhen(ch.interview?.refuses, file, [...path, "interview", "refuses"]);
+    alwaysOrWhen(ch.interview?.unreachable, file, [...path, "interview", "unreachable"]);
     ch.consentAuthority.forEach((a, i) => {
       subsystem(a.subsystem, file, [...path, "consentAuthority", i, "subsystem"]);
       a.sourceIds.forEach((s, j) => ref(s, file, [...path, "consentAuthority", i, "sourceIds", j]));
@@ -297,6 +314,17 @@ export function checkIntegrity(parsed: ParsedCase): LoadError[] {
   for (const { value: ks, file, path } of c.knowledge) {
     ref(ks.character, file, [...path, "character"]);
     ks.entries.forEach((k, i) => knowledgeEntry(ks.character, k, file, [...path, "entries", i]));
+  }
+
+  for (const { value: f, file, path } of c.facts) f.about.forEach((id, i) => ref(id, file, [...path, "about", i]));
+  for (const { value: t, file, path } of c.topics) conds(t.availableWhen, file, [...path, "availableWhen"]);
+  for (const { value: t, file, path } of c.interviews) {
+    ref(t.character, file, [...path, "character"]);
+    if (t.opening !== undefined) for (const w of wordingConditions(t.opening)) cond(w.condition, file, [...path, "opening", ...w.path]);
+    t.statements.forEach((s, i) => {
+      ref(s.factId, file, [...path, "statements", i, "factId"]);
+      for (const w of wordingConditions(s.text)) cond(w.condition, file, [...path, "statements", i, "text", ...w.path]);
+    });
   }
 
   for (const { value: e, file, path } of c.events) eventBody(e, file, path);

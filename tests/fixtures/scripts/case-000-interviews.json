@@ -1,0 +1,26 @@
+{
+  "description": "Interviews: the owner points to the neighbor, the neighbor saw the van, the employee lies until shown Main Street footage.",
+  "commands": [
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.owner" },
+    { "type": "interview_ask", "topic": "campaign:topic.about", "subject": "case-000:org.bakery" },
+    { "type": "interview_ask", "topic": "campaign:topic.about", "subject": "case-000:org.bakery", "press": true },
+    { "type": "interview_end" },
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.neighbor" },
+    { "type": "interview_ask", "topic": "case-000:topic.van_direction" },
+    { "type": "interview_end" },
+    { "type": "act", "action": "campaign:act.visit", "target": "case-000:loc.main_street" },
+    {
+      "type": "act",
+      "action": "campaign:act.request_footage",
+      "target": "case-000:src.main_st_camera",
+      "window": { "from": -420, "to": -400 },
+      "authorization": "consent"
+    },
+    { "type": "wait", "until": "inbox" },
+    { "type": "act", "action": "campaign:act.interview", "target": "case-000:char.employee" },
+    { "type": "interview_ask", "topic": "campaign:topic.whereabouts", "window": { "from": -480, "to": -240 } },
+    { "type": "interview_present", "evidence": "case-000:ev.r3_1" },
+    { "type": "interview_end" },
+    { "type": "act", "action": "campaign:act.visit", "target": "case-000:loc.river_lot" }
+  ]
+}

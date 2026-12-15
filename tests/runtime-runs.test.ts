@@ -99,7 +99,7 @@ describe("outcomes", () => {
 
 describe("determinism and saves", () => {
   const rt = toyRuntime();
-  const scripts = ["case-000-loud", "case-000-quiet", "case-000-slow"];
+  const scripts = ["case-000-loud", "case-000-quiet", "case-000-slow", "case-000-interviews"];
 
   it("the same commands give the same state hash", () => {
     for (const name of scripts) {
@@ -109,7 +109,7 @@ describe("determinism and saves", () => {
 
   it("different runs give different hashes", () => {
     const hashes = new Set(scripts.map((n) => gameHash(run(rt, readScript(n)))));
-    expect(hashes.size).toBe(3);
+    expect(hashes.size).toBe(scripts.length);
   });
 
   it("saving mid-run and continuing from the save gives the same result as an uninterrupted run", () => {
@@ -140,7 +140,7 @@ describe("validating a run's log (reactive events are checked like baked ones)",
   const rt = toyRuntime();
 
   it("every toy script leaves a consistent world", () => {
-    for (const name of ["case-000-loud", "case-000-quiet", "case-000-slow"]) {
+    for (const name of ["case-000-loud", "case-000-quiet", "case-000-slow", "case-000-interviews"]) {
       expect(validateRun(rt.baked, run(rt, readScript(name))).filter((f) => f.severity === "error")).toEqual([]);
     }
   });

@@ -58,10 +58,13 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
     if (!r.ok) setMessage({ ok: false, lines: r.errors });
     else {
       const res = r.result;
-      const lines = [`${offer.label}: done at ${session.formatTime(session.player().clock)}.`];
+      const talking = session.player().interviews.find((i) => i.endedAt === undefined);
+      const lines = [talking ? `You are talking to ${labelOf(session, talking.character)}: see Interviews.` : `${offer.label}: done at ${session.formatTime(session.player().clock)}.`];
       if (res?.code === "not_there") lines.push("It wasn't there.");
+      if (res?.code === "unreachable") lines.push(`You couldn't reach ${labelOf(session, target)}. Try again later.`);
+      if (res?.code === "refused") lines.push(`${labelOf(session, target)} wouldn't talk to you.`);
       if (res?.readyAt !== undefined) lines.push(`Results will arrive at ${session.formatTime(res.readyAt)}.`);
-      else if (res && res.evidence.length) lines.push(`${res.evidence.length} record(s) received.`);
+      else if (res && res.evidence.length && !talking) lines.push(`${res.evidence.length} record(s) received.`);
       for (const n of res?.notes ?? []) lines.push(noteText(session, n));
       setMessage({ ok: true, lines });
     }
@@ -72,9 +75,12 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
     setMessage(r.ok ? { ok: true, lines: [`Waited until ${session.formatTime(session.player().clock)}.`] } : { ok: false, lines: r.errors });
   };
 
+  const talking = player.ended ? undefined : player.interviews.find((i) => i.endedAt === undefined);
+
   return (
     <section className="panel act">
       <h2>Act</h2>
+      {talking && <p className="note">You are talking to {labelOf(session, talking.character)}. Doing anything here ends the interview.</p>}
       <div className="desk-tabs" role="tablist" aria-label="Desks">
         {desks.map((d) => (
           <button

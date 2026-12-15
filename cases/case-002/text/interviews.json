@@ -1,0 +1,21 @@
+{
+  "interviews": [
+    {
+      "character": "case-002:char.clerk",
+      "statements": [
+        {
+          "factId": "case-002:fact.clerk_saw_pickup",
+          "text": "There was a dark green pickup at the pumps around {time}. The plate started with KT and one more letter, then 44 and something."
+        }
+      ]
+    },
+    {
+      "character": "case-002:char.driver",
+      "opening": "What's this about?",
+      "statements": [
+        { "factId": "case-002:fact.driver_home_all_evening", "text": "I was home all evening." },
+        { "factId": "case-002:fact.driver_was_driving", "text": "All right, I was out in {case-002:veh.pickup|my truck}. I left around {time} to get gas." }
+      ]
+    }
+  ]
+}

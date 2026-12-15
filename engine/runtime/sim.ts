@@ -9,10 +9,11 @@ import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
 import type { EvidenceView } from "../model/evidence";
 import type { WorldEvent } from "../model/event";
-import type { ActId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
+import type { ActId, CharId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
 import type { AuthorizationKind } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
-import type { CampaignContext, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
+import type { ActionResultCode, CampaignContext, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
+import type { Stance } from "../model/stance";
 import type { GameTime } from "../model/time";
 import { makeTravelTime, type TravelTime } from "../model/travel";
 import type { RngState } from "../rng/rng";
@@ -20,6 +21,8 @@ import { canonicalJson } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { analyze, type CaseAnalysis } from "./analysis";
 import type { ActCommand } from "./commands";
+import * as conversation from "./conversation";
+import { startingStance } from "./interview";
 import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
 import { SUBSYSTEMS, evidenceSpec, querySpec } from "../subsystems/registry";
 import { sourceRetention } from "../subsystems/common";
@@ -33,7 +36,7 @@ import type { EvidenceSpec } from "../subsystems/types";
  *   1. scheduled changes that are due (id order; `when` checked now)
  *   2. delayed rule effects that are due (by due time, rule id, firing)
  *   3. records requests that are ready arrive in the inbox (first pass only)
- *   4. the player's own steps: arriving on site, completing the action (first pass only)
+ *   4. the player's own steps: arriving on site, completing the action, an answer (first pass only)
  *   5. behavior rules (id order); 1, 2 and 5 repeat until nothing more happens (capped)
  *   6. terminal outcomes (highest priority first); at the time limit, any outcome
  *
@@ -53,7 +56,7 @@ export interface GameState {
 /** What the player sees of an action they just took. */
 export interface ActionResult {
   seq: number;
-  code: "ok" | "not_there";
+  code: ActionResultCode;
   /** Evidence received now (async requests deliver theirs to the inbox later). */
   evidence: EvId[];
   /** For records requests: when the results will arrive. */
@@ -68,14 +71,17 @@ export class RuntimeError extends Error {}
 /** More passes than this at one instant means rules keep triggering each other. */
 export const CASCADE_LIMIT = 64;
 
-type Step = { at: GameTime; kind: "arrive"; location: LocId } | { at: GameTime; kind: "complete" };
+/** Part of what the player is in the middle of, run when its moment comes. */
+export interface Step {
+  at: GameTime;
+  run: () => void;
+}
 
 interface InFlight {
   cmd: ActCommand;
   action: ActionDef;
   startedAt: GameTime;
   notThere: boolean;
-  steps: Step[];
 }
 
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -87,7 +93,8 @@ export class Sim {
   private readonly appendedById = new Map<string, WorldEvent>();
   /** Template id → times of its repeat instances. */
   private readonly instanceTimes = new Map<string, number[]>();
-  private inFlight: InFlight | undefined;
+  /** What is left of what the player is doing, in time order. */
+  private steps: Step[] = [];
   lastResult: ActionResult | undefined;
 
   constructor(
@@ -110,25 +117,42 @@ export class Sim {
 
   // ---------- Conditions ----------
 
-  ctx(): ConditionContext {
+  /** `shown`: in an interview, only the records shown to the person count as evidence. */
+  ctx(shown?: ReadonlySet<string>): ConditionContext {
     const { world, player, campaign } = this.s;
     const now = this.now;
     return {
       now: () => now,
-      hasEvidenceMatching: (m) => this.hasEvidenceMatching(m),
+      hasEvidenceMatching: (m) => this.hasEvidenceMatching(m, shown),
       knowsEntity: (id) => player.knownEntities.includes(id),
       visited: (id) => player.visited.includes(id),
       counter: (id) => world.counters[id] ?? 0,
       eventTimes: (id) => this.eventTimes(id).filter((t) => t <= now),
       ruleFiredTimes: (id) => world.firedRules.filter((r) => r.id === id).map((r) => r.at),
-      actionTimes: (id, target) => player.log.filter((l) => l.actionId === id && (target === undefined || l.target === target)).map((l) => l.at),
+      actionTimes: (id, target) => this.actionTimes(id, target),
       entityLocation: (id) => world.entityLocations[id],
       campaignFlag: (id) => campaign.flags[id] === true,
+      stance: (id, axis) => this.stanceOf(id)[axis],
     };
   }
 
-  holds(c: Condition): boolean {
-    return evaluate(c, this.ctx());
+  holds(c: Condition, shown?: ReadonlySet<string>): boolean {
+    return evaluate(c, this.ctx(shown));
+  }
+
+  /** How a character feels about the player now: what interviews made of it, else where they start. */
+  private stanceOf(id: CharId): Stance {
+    const met = this.s.world.interviews[id];
+    if (met) return met.stance;
+    const ch = this.b.entities.get(id);
+    const rules = this.b.worldRules.interviews;
+    if (!rules || ch?.kind !== "character") return { cooperation: 0, nervousness: 0, trust: 0 };
+    return startingStance(ch as Character, rules);
+  }
+
+  /** When an action was taken. Failing to reach someone doesn't count: nothing happened to them. */
+  private actionTimes(id: string, target?: string): number[] {
+    return this.s.player.log.filter((l) => l.actionId === id && (target === undefined || l.target === target) && l.result !== "unreachable").map((l) => l.at);
   }
 
   allHold(list: readonly Condition[]): boolean {
@@ -153,9 +177,10 @@ export class Sim {
     return this.a.bakedEvents.get(id) ?? this.appendedById.get(id);
   }
 
-  private hasEvidenceMatching(m: EvidenceMatch): boolean {
+  private hasEvidenceMatching(m: EvidenceMatch, shown?: ReadonlySet<string>): boolean {
     const { player, world } = this.s;
     for (const [id, entry] of Object.entries(player.evidence)) {
+      if (shown && !shown.has(id)) continue;
       const hidden = world.evidenceProvenance[id as EvId];
       if (!hidden) continue;
       const item = entry.item;
@@ -172,7 +197,7 @@ export class Sim {
       const ev = m.derivedFromEvent;
       if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) continue;
       const fact = m.establishesFact;
-      if (fact !== undefined && !hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact))) continue;
+      if (fact !== undefined && !(hidden.supports?.includes(fact) ?? hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact)))) continue;
       return true;
     }
     return false;
@@ -211,7 +236,7 @@ export class Sim {
     for (const s of this.a.schedule) if (!world.scheduleDone[s.id]) consider(s.at + (world.scheduleShifts[s.id] ?? 0));
     for (const p of world.pendingEffects) consider(p.dueAt);
     for (const r of player.pendingRequests) consider(r.readyAt);
-    for (const st of this.inFlight?.steps ?? []) consider(st.at);
+    for (const st of this.steps) consider(st.at);
     for (const id of this.a.eventRefs) for (const t of this.eventTimes(id)) consider(t);
     for (const e of world.appendedEvents) consider(e.t);
     for (const w of this.a.withinLast) {
@@ -220,7 +245,7 @@ export class Sim {
           ? this.eventTimes(w.id)
           : w.kind === "rule"
             ? world.firedRules.filter((r) => r.id === w.id).map((r) => r.at)
-            : player.log.filter((l) => l.actionId === w.id && (w.target === undefined || l.target === w.target)).map((l) => l.at);
+            : this.actionTimes(w.id, w.target);
       for (const t of times) consider(t + w.n + 1);
     }
     return best;
@@ -353,8 +378,7 @@ export class Sim {
               ...(t.unseen !== undefined ? { unseen: [...t.unseen] } : {}),
               ...(t.concealed !== undefined ? { concealed: [...t.concealed] } : {}),
             };
-            world.appendedEvents.push(ev);
-            this.indexAppended(ev);
+            this.appendEvent(ev);
           }
           break;
         case "relocateEntity":
@@ -365,6 +389,12 @@ export class Sim {
           break;
       }
     }
+  }
+
+  /** Adds an event to the log. */
+  appendEvent(ev: WorldEvent): void {
+    this.s.world.appendedEvents.push(ev);
+    this.indexAppended(ev);
   }
 
   // ---------- 6. Outcomes ----------
@@ -384,7 +414,8 @@ export class Sim {
 
   private end(outcome: OutcomeId | undefined, label: string): void {
     this.s.player.ended = { at: this.now, ...(outcome ? { outcome } : {}), label };
-    this.inFlight = undefined;
+    this.steps = [];
+    conversation.cutShort(this);
   }
 
   // ---------- Player actions ----------
@@ -459,37 +490,40 @@ export class Sim {
 
   /** Starts and runs an action to completion (or until the case ends). Call `check` first. */
   perform(cmd: ActCommand): void {
+    if (conversation.isInterview(this, cmd)) return conversation.begin(this, cmd);
     const action = this.b.actions.get(cmd.action)!;
     const start = this.now;
     const target = cmd.target ? this.b.entities.get(cmd.target) : undefined;
+    const f: InFlight = { cmd, action, startedAt: start, notThere: false };
     const steps: Step[] = [];
     let arrive = start;
     if (action.onSite && target) {
       const site = this.siteFor(target)!;
       arrive = start + (this.s.player.location === site ? 0 : this.travelFromPlayer(site));
-      steps.push({ at: arrive, kind: "arrive", location: site });
+      steps.push({ at: arrive, run: () => this.arrive(f, site) });
     }
     const complete = arrive + this.timeOf(action.timeCost, this.b.worldRules.actionTimes);
-    steps.push({ at: complete, kind: "complete" });
-    this.inFlight = { cmd, action, startedAt: start, notThere: false, steps };
-    this.lastResult = undefined;
+    steps.push({ at: complete, run: () => this.complete(f) });
+    this.runSteps(steps);
+  }
 
+  /** Runs what the player is doing to its end, or until the case ends. Steps come in time order. */
+  runSteps(steps: Step[]): void {
+    const start = this.now;
+    const last = steps.at(-1)!.at;
+    this.steps = steps;
+    this.lastResult = undefined;
     // Steps due right now (no travel, no cost) run at this instant; the rest as time passes.
     if (steps.some((s) => s.at === start)) this.processInstant();
-    this.advance(complete);
+    this.advance(last);
   }
 
   private runPlayerSteps(): boolean {
-    const f = this.inFlight;
-    if (!f) return false;
     let any = false;
-    while (f.steps.length > 0 && f.steps[0]!.at <= this.now) {
-      const step = f.steps.shift()!;
+    while (this.steps.length > 0 && this.steps[0]!.at <= this.now) {
+      this.steps.shift()!.run();
       any = true;
-      if (step.kind === "arrive") this.arrive(f, step.location);
-      else this.complete(f);
     }
-    if (f.steps.length === 0) this.inFlight = undefined;
     return any;
   }
 
@@ -522,7 +556,7 @@ export class Sim {
     });
     const result: ActionResult = { seq, code, evidence: [], notes: [] };
     if (code === "ok") {
-      for (const d of f.action.effects) this.applyEffects([{ type: "adjustCounter", counter: d.counter, delta: d.delta }], 1, false);
+      this.applyActionEffects(f.action);
       if (f.action.processingTime !== undefined) {
         const readyAt = this.now + this.timeOf(f.action.processingTime, this.b.worldRules.requestTimes);
         p.pendingRequests.push({
@@ -542,6 +576,11 @@ export class Sim {
       }
     }
     this.lastResult = result;
+  }
+
+  /** The counter changes an action makes when it is done. */
+  applyActionEffects(action: ActionDef): void {
+    for (const d of action.effects) this.applyEffects([{ type: "adjustCounter", counter: d.counter, delta: d.delta }], 1, false);
   }
 
   // ---------- 3. Inbox ----------
@@ -618,7 +657,7 @@ export class Sim {
    * Puts records in the player's hands: checks each against its spec, gives it an id, files its
    * hidden provenance apart, and adds what it reveals to what the player knows.
    */
-  private store(
+  store(
     out: ResolverOutput,
     from: string,
     slug: (i: number) => string,
@@ -655,14 +694,21 @@ export class Sim {
         derivedFrom: [...d.derivedFrom],
         relevance: d.relevance,
         identifies: [...(d.identifies ?? [])],
+        ...(d.supports === undefined ? {} : { supports: [...d.supports] }),
         ...(seq === undefined ? {} : { requestSeq: seq }),
       };
       ids.push(id);
     });
-    for (const id of [...out.reveals, ...placesShown]) if (!p.knownEntities.includes(id)) p.knownEntities.push(id as EntityId);
-    p.knownEntities.sort(cmpStr);
+    this.learnOf([...out.reveals, ...placesShown]);
     for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
     return ids;
+  }
+
+  /** The player learns that these exist. */
+  learnOf(ids: readonly EntityId[]): void {
+    const p = this.s.player;
+    for (const id of ids) if (!p.knownEntities.includes(id)) p.knownEntities.push(id);
+    p.knownEntities.sort(cmpStr);
   }
 
   private resolverWorld(): ResolverWorld {

@@ -167,6 +167,77 @@ describe("UI smoke test", () => {
     expect(screen.queryByRole("button", { name: `Records involving ${name}` })).toBeNull();
   });
 
+  it("interviews: asks, hears a lie, breaks it with a record, and resumes mid-interview", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
+    const interview = (who: RegExp) => {
+      tab("People");
+      action(/^Interview/);
+      select("Target", who);
+      fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    };
+    const log = () => screen.getByRole("log", { name: "Transcript" });
+    const question = (label: string) => fireEvent.change(screen.getByLabelText("Question", { selector: "select" }), { target: { value: label } });
+
+    // Footage first, so there is something to show.
+    action(/^Visit/);
+    select("Target", /Main Street/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab("Cameras");
+    action(/^Request camera footage/);
+    select("Target", /main st camera/);
+    type("From", "D-1 23:00", act);
+    type("To", "D0 01:00", act);
+    select("Legal basis", /consent/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+
+    // Starting an interview brings up its tab. The owner names someone new.
+    interview(/Toy Owner/);
+    expect(screen.getByRole("tab", { name: "Interviews (1)" }).getAttribute("aria-selected")).toBe("true");
+    expect(log().textContent).toMatch(/the neighbor across the road/);
+    expect(within(screen.getByRole("group", { name: "Ask" })).getByRole("option", { name: "Toy Neighbor" })).toBeTruthy();
+    const offered = () => [...(screen.getByLabelText("Question", { selector: "select" }) as HTMLSelectElement).options].map((o) => o.textContent);
+    const questions = offered();
+
+    // Another interview ends this one; the questions are the same for everyone.
+    interview(/Toy Employee/);
+    expect(screen.getByRole("tab", { name: "Interviews (2)" })).toBeTruthy();
+    expect(offered()).toEqual(questions);
+    question("campaign:topic.whereabouts");
+    const talk = screen.getByRole("group", { name: "Ask" });
+    type("Between", "yesterday", talk);
+    fireEvent.click(within(talk).getByRole("button", { name: /^Ask/ }));
+    expect(screen.getByRole("alert").textContent).toBeTruthy();
+    type("Between", "D-1 23:00", talk);
+    type("and", "D0 03:00", talk);
+    fireEvent.click(within(talk).getByRole("button", { name: /^Ask/ }));
+    expect(log().textContent).toMatch(/I was home all night/);
+
+    // Close and come back: still talking.
+    fireEvent.click(screen.getByRole("button", { name: "Close case" }));
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    expect(screen.getByRole("tab", { name: "Interviews (2)" }).getAttribute("aria-selected")).toBe("true");
+
+    // Show the van's camera record from the record itself.
+    tab("Evidence");
+    fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "TOY-001" } });
+    fireEvent.click(within(within(screen.getByRole("heading", { name: "Evidence" }).parentElement!).getByRole("table")).getAllByRole("row")[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Show to Toy Employee" }));
+    expect(log().textContent).toMatch(/I took the van/);
+    fireEvent.click(screen.getByRole("button", { name: "End the interview" }));
+    expect(log().textContent).toMatch(/You ended the interview/);
+
+    // Both statements are on their page, the lie and the truth side by side.
+    fireEvent.click(within(screen.getByRole("article", { name: "Interview with Toy Employee" })).getByRole("button", { name: "page" }));
+    const said = within(screen.getByRole("article", { name: "Toy Employee" })).getByText("Statements").nextSibling!.textContent;
+    expect(said).toMatch(/home all night/);
+    expect(said).toMatch(/I took the van/);
+  });
+
   it("keeps a timeline from records, shows a conflict side by side, and resumes it from the autosave", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));

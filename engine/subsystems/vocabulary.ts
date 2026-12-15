@@ -1,6 +1,7 @@
 import type { EntityKind } from "../model/ids";
 import { CCTV_VOCABULARY } from "./cctv.vocab";
 import { CORE_VOCABULARY } from "./core.vocab";
+import { INTERVIEWS_VOCABULARY } from "./interviews.vocab";
 import { LICENSES_VOCABULARY } from "./licenses.vocab";
 import { PLANNED_VOCABULARIES } from "./planned.vocab";
 import { POLICE_VOCABULARY } from "./police.vocab";
@@ -22,7 +23,7 @@ export const VOCABULARIES: readonly Vocabulary[] = [
   LICENSES_VOCABULARY,
   POLICE_VOCABULARY,
   { owner: "field" },
-  { owner: "interviews" },
+  INTERVIEWS_VOCABULARY,
   { owner: "media" },
   ...PLANNED_VOCABULARIES,
 ];

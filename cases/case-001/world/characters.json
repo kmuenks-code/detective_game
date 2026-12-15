@@ -10,7 +10,8 @@
       "profile": { "age": 29, "job": "campaign:org.hollis_drug" },
       "motivations": ["get out of Bellwether and start over", "get paid for what he found"],
       "secrets": [{ "factId": "case-001:fact.blackmail", "relatedToCase": true, "protectiveness": 0.5 }],
-      "caseRole": "victim"
+      "caseRole": "victim",
+      "interview": { "unreachable": [{ "not": { "visited": "case-001:loc.kessler_cabin" } }] }
     },
     {
       "id": "case-001:char.erin",
@@ -68,7 +69,8 @@
       "links": [{ "rel": "employed_by", "to": "campaign:org.pruitt_towing" }],
       "profile": { "age": 34, "job": "campaign:org.pruitt_towing" },
       "secrets": [{ "factId": "case-001:fact.apartment_search", "relatedToCase": true, "protectiveness": 1 }],
-      "caseRole": "conspirator"
+      "caseRole": "conspirator",
+      "interview": { "refuses": true }
     },
     {
       "id": "case-001:char.voss",

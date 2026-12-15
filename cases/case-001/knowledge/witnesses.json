@@ -41,7 +41,7 @@
       "character": "case-001:char.kendra",
       "entries": [
         { "factId": "case-001:fact.daniel_promoted", "belief": "true", "disclosure": { "default": "volunteer" } },
-        { "factId": "case-001:fact.daniel_stayed_late", "belief": "distorted", "distortion": { "count": "three or four times" }, "disclosure": { "default": "if_pressed" } },
+        { "factId": "case-001:fact.daniel_stayed_late", "belief": "distorted", "distortion": { "count": "three or four times" }, "disclosure": { "default": "if_pressed", "topics": [{"topic": "campaign:topic.about", "subject": "case-001:char.daniel"}, {"topic": "campaign:topic.state_of_mind", "subject": "case-001:char.daniel"}, {"topic": "campaign:topic.about", "subject": "campaign:loc.hollis_drug_pharmacy"}] } },
         { "factId": "case-001:fact.kendra_angry_posts", "belief": "true", "disclosure": { "default": "if_pressed" } }
       ]
     },

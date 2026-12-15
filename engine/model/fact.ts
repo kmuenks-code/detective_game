@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FactId } from "./ids";
+import { EntityId, FactId } from "./ids";
 
 export const Importance = z.enum(["critical", "supporting", "minor", "none"]);
 export type Importance = z.infer<typeof Importance>;
@@ -13,5 +13,7 @@ export const Fact = z.strictObject({
   statement: z.string().min(1),
   truth: z.boolean(),
   importance: Importance,
+  /** Who and what it concerns: an open question about one of these reaches it (DESIGN §6.4). */
+  about: z.array(EntityId).default([]),
 });
 export type Fact = z.infer<typeof Fact>;

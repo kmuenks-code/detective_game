@@ -16,7 +16,8 @@
     "case-002:loc.county_road_7",
     "case-002:loc.farm_lane",
     "case-002:org.gas_station",
-    "case-002:char.cyclist"
+    "case-002:char.cyclist",
+    "case-002:char.clerk"
   ],
   "noise": {
     "witnessInaccuracies": 1,
@@ -27,7 +28,7 @@
   "outcomes": [
     {
       "id": "case-002:outcome.driver_identified",
-      "label": "Driver identified: registration and a plate read put the pickup on the road at the time",
+      "label": "Driver identified: the registration names them, and shown the plate read they admit being on the road",
       "priority": 20,
       "terminal": true,
       "trigger": {
@@ -41,7 +42,8 @@
               "eventTime": { "after": "D-1 21:10", "before": "D-1 22:10" },
               "legalBasisIn": ["none", "consent"]
             }
-          }
+          },
+          { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-002:fact.driver_was_driving" } }
         ]
       }
     },

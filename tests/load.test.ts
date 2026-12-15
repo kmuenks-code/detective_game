@@ -37,6 +37,7 @@ function snapshot(c: LoadedCase) {
     facts: [...c.facts.entries()],
     actions: [...c.actions.entries()],
     origins: [...c.origins.entries()],
+    interviewText: [...c.interviewText.entries()],
   };
 }
 
@@ -225,10 +226,11 @@ describe("integrity errors name the file and path", () => {
     expectError(errors, "truth/extra.json", "actions", /may hold only: events, series, facts/);
   });
 
-  it("deferred folders are skipped, not rejected", () => {
-    const raw = toyRaw();
-    raw.files = [...raw.files, { path: "text/debrief.json", data: { anything: true } }];
-    expect(load(raw).skipped).toEqual(["text/debrief.json"]);
+  it("text/ holds interview text", () => {
+    const errors = errorsOf((raw) => {
+      raw.files = [...raw.files, { path: "text/debrief.json", data: { anything: [] } }];
+    });
+    expectError(errors, "text/debrief.json", "anything", /may hold only: interviews/);
   });
 
   it("collects every error in one pass", () => {

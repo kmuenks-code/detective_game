@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CharId, EntityId, EvId, EvtId, LocId, Slug, SubsystemId } from "./ids";
+import { CharId, EntityId, EvId, EvtId, FactId, LocId, Slug, SubsystemId } from "./ids";
 import { LegalBasis } from "./legal";
 import { GameTime } from "./time";
 
@@ -40,6 +40,11 @@ export const EvidenceHidden = z.strictObject({
   relevance: Relevance,
   /** Entities this record identifies (a legible full plate, a recognized face, a registration's owner). `shows` matches it. */
   identifies: z.array(EntityId).default([]),
+  /**
+   * The facts this record supports, when that is narrower than its events' (a statement tells one
+   * fact of an event that established several; a lie supports none). Absent: all its events' facts.
+   */
+  supports: z.array(FactId).optional(),
   /** The action log `seq` of the request that produced it. */
   requestSeq: z.number().int().min(0).optional(),
 });

@@ -9,6 +9,11 @@
           "disclosure": {
             "default": "if_confronted",
             "lieWith": "case-000:fact.employee_home_all_night",
+            "topics": [
+              { "topic": "campaign:topic.whereabouts", "window": { "from": -480, "to": -360 } },
+              { "topic": "campaign:topic.about", "subject": "case-000:veh.van" },
+              { "topic": "campaign:topic.about", "subject": "case-000:char.employee" }
+            ],
             "unlockedBy": [{ "hasEvidenceMatching": { "establishesFact": "case-000:fact.employee_took_van" } }]
           }
         },

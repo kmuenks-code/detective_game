@@ -19,7 +19,7 @@ function open(dir = "cases/case-000"): Session {
 }
 
 /** Keys that only hidden data has. Anything the session returns must be free of them. */
-const HIDDEN_KEYS = ["derivedFrom", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world"];
+const HIDDEN_KEYS = ["derivedFrom", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview"];
 
 function hiddenKeysIn(value: unknown, path = "$", out: string[] = []): string[] {
   if (Array.isArray(value)) value.forEach((v, i) => hiddenKeysIn(v, `${path}[${i}]`, out));
@@ -184,6 +184,24 @@ describe("Session (UI facade)", () => {
     const files = caseFiles("cases/case-000");
     const changed = { ...files, case: { ...files.case, manifest: { path: "manifest.json", data: { ...(files.case.manifest.data as object), timeLimit: 4320 } } } };
     expect(openCase(changed, { save: blob })).toMatchObject({ ok: false, errors: [{ file: "save", message: expect.stringMatching(/changed since the save/) }] });
+  });
+
+  it("interviews: questions, answers and transcripts, without what the person knows or feels", () => {
+    const s = open();
+    expect(s.ask({ topic: "campaign:topic.about", subject: `${NS}:veh.van` })).toMatchObject({ ok: false });
+    const seen: unknown[] = [s.interviewQuestions(), s.act({ action: "campaign:act.interview", target: `${NS}:char.employee` })];
+    const before = s.interviewQuestions();
+    const lie = s.ask({ topic: "campaign:topic.about", subject: `${NS}:veh.van`, press: true });
+    expect(lie).toMatchObject({ ok: true, result: { code: "ok", evidence: [`${NS}:ev.r0_1`] } });
+    expect(s.interviewQuestions()).toEqual(before);
+    seen.push(lie, s.showRecord(`${NS}:ev.r0_1`), s.endInterview(), s.interviewQuestions(), s.player(), s.personPage(`${NS}:char.employee`));
+    expect(s.player().interviews).toMatchObject([{ endedBy: "player", exchanges: [{ kind: "opening" }, { kind: "press" }, { kind: "show" }] }]);
+    // Their statement is on their page, like everyone's would be.
+    const said = s.personPage(`${NS}:char.employee`)!.sections.flatMap((x) => x.fields).find((f) => f.id === "statements")!;
+    expect(said.values.map((v) => v.text)).toEqual(["I was home all night. Ask anyone."]);
+    expect(hiddenKeysIn(seen)).toEqual([]);
+    const text = JSON.stringify(seen);
+    expect(text).not.toMatch(/:fact\.|:evt\.|:rule\.|misleading/);
   });
 
   it("never hands out hidden data", () => {

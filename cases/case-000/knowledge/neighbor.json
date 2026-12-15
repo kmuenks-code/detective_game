@@ -1,4 +1,5 @@
 {
+  "topics": [{ "id": "case-000:topic.van_direction", "label": "Which way the van went", "ask": "Which way did the van go?" }],
   "knowledge": [
     {
       "character": "case-000:char.neighbor",

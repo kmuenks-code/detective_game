@@ -38,6 +38,9 @@ const t = caseTimeFormatter(baked.manifest);
 
 function describe(c: Command): string {
   if (c.type === "wait") return "minutes" in c ? `wait ${c.minutes} min` : "wait for the inbox";
+  if (c.type === "interview_ask") return `${c.press ? "press" : "ask"} ${c.topic}${c.subject ? ` about ${c.subject}` : ""}${c.window ? ` [${t(c.window.from)} … ${t(c.window.to)}]` : ""}`;
+  if (c.type === "interview_present") return `show ${c.evidence}`;
+  if (c.type === "interview_end") return "end the interview";
   if (c.type === "set_note") return `note on ${c.entity}`;
   if (c.type === "save_query") return `save filter "${c.name}"`;
   if (c.type === "delete_query") return `delete filter ${c.id}`;
@@ -79,7 +82,26 @@ function playerDiff(prev: GameState, next: GameState): string[] {
   for (const item of next.player.inbox.slice(prev.player.inbox.length)) {
     out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)`);
   }
+  // What was said. The record an interview goes on in is the last one, or the one before a new one.
+  next.player.interviews.forEach((i, n) => {
+    for (const x of i.exchanges.slice(prev.player.interviews[n]?.exchanges.length ?? 0)) {
+      if (x.question) out.push(`Q            ${x.question}`);
+      for (const line of x.answer) out.push(`${i.character.split(".").at(-1)!.padEnd(12)} “${line}”`);
+      if (x.evidence.length) out.push(`statement    ${x.evidence.join(", ")}`);
+    }
+    if (i.endedBy && !prev.player.interviews[n]?.endedBy) out.push(`interview    ended by the ${i.endedBy === "player" ? "player" : i.endedBy === "left" ? "person, who had to leave" : "person"}`);
+  });
   return out;
+}
+
+/** Hidden: how the people interviewed feel about the player (god mode). */
+function stanceDiff(prev: GameState, next: GameState): string[] {
+  return Object.entries(next.world.interviews).flatMap(([id, m]) => {
+    const before = prev.world.interviews[id as keyof typeof prev.world.interviews]?.stance;
+    const now = m.stance;
+    if (before && before.cooperation === now.cooperation && before.nervousness === now.nervousness && before.trust === now.trust) return [];
+    return [`stance       ${id}: cooperation ${now.cooperation}, nervousness ${now.nervousness}, trust ${now.trust}`];
+  });
 }
 
 let state = startGame(rt, { ...(script.seed ? { seed: script.seed } : {}), campaign: { flags: script.campaignFlags ?? {} } });
@@ -103,7 +125,7 @@ for (const cmd of script.commands) {
   const note = r.result ? `  [${r.result.code}${r.result.readyAt !== undefined ? `, results at ${t(r.result.readyAt)}` : ""}]` : "";
   console.log(`${t(r.state.player.clock)}  ${describe(cmd)}${note}`);
   for (const line of playerDiff(state, r.state)) console.log(`    ${line}`);
-  if (god) for (const line of worldDiff(state, r.state)) console.log(`  · ${line}`);
+  if (god) for (const line of [...worldDiff(state, r.state), ...stanceDiff(state, r.state)]) console.log(`  · ${line}`);
   state = r.state;
 }
 

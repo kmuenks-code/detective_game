@@ -573,3 +573,53 @@ button.link.danger {
     max-height: 180px;
   }
 }
+
+/* Interviews (milestone 7): past ones on the left, the transcript and the questions on the right. */
+.interview .detail-head h2 {
+  font-size: 18px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+.transcript {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 12px;
+  background: var(--paper);
+}
+.exchange {
+  margin: 10px 0;
+}
+.exchange p {
+  margin: 3px 0;
+}
+.exchange .asked {
+  color: var(--muted);
+}
+.exchange button.link {
+  text-align: left;
+}
+.exchange .answer {
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.exchange .tag {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.talk fieldset {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin: 10px 0;
+}
+.talk .to-show {
+  list-style: none;
+  padding: 0;
+}
+.talk .to-show li {
+  margin: 4px 0;
+}

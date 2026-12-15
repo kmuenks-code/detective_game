@@ -17,6 +17,8 @@ interface Props {
   onOpenEntry: (entryId: string) => void;
   /** Open a person's page. */
   onOpenPerson: (id: string) => void;
+  /** The record was shown to the person being interviewed. */
+  onShownTo: () => void;
 }
 
 const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${m} min`);
@@ -26,13 +28,15 @@ const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${
  * obtained. From here the player can pivot to everything involving what it names, and list what
  * else they hold from around the same time and place.
  */
-export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry, onOpenPerson }: Props) {
+export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry, onOpenPerson, onShownTo }: Props) {
   const [minutes, setMinutes] = useState("15");
   const [linkError, setLinkError] = useState<string[]>([]);
   const [scope, setScope] = useState<NearbyScope>("place");
   const cols = session.columnsOf(item);
   const kind = session.evidenceColumns(item.category, item.subtype)?.label ?? `${item.category}/${item.subtype}`;
   const delivery = player.inbox.find((i) => i.evidence.includes(item.id));
+  const talking = player.ended ? undefined : player.interviews.find((i) => i.endedAt === undefined);
+  const [showErrors, setShowErrors] = useState<string[]>([]);
   const reliability = session.reliabilityLabel(item.reliability);
 
   // Everything this record names that the player can pivot on.
@@ -56,6 +60,25 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
           close
         </button>
       </div>
+      {talking && (
+        <div className="filters">
+          <button
+            type="button"
+            onClick={() => {
+              const r = session.showRecord(item.id);
+              setShowErrors(r.ok ? [] : r.errors);
+              if (r.ok) onShownTo();
+            }}
+          >
+            Show to {labelOf(session, talking.character)}
+          </button>
+          {showErrors.map((e) => (
+            <div key={e} className="error">
+              {e}
+            </div>
+          ))}
+        </div>
+      )}
       <dl>
         {cols
           .filter((c) => c.key !== "@kind")

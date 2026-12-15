@@ -20,6 +20,7 @@ const EXAMPLES: Record<string, unknown> = {
   eventOccurred: { eventOccurred: { id: id("evt", "sold"), before: 100 } },
   ruleFired: { ruleFired: id("rule", "moved") },
   actionTaken: { actionTaken: { id: id("act", "interview"), target: id("char", "e"), minCount: 2 } },
+  stance: { stance: { character: id("char", "e"), axis: "cooperation", atLeast: 2 } },
   entityAt: { entityAt: [id("veh", "van"), id("loc", "lot")] },
   campaignFlag: { campaignFlag: "campaign:flag.warned" },
   all: { all: [{ timeAfter: 0 }] },
@@ -101,6 +102,8 @@ interface FakeState {
   actions: { id: string; target?: string; at: number }[];
   locations: Record<string, string>;
   flags: string[];
+  /** key: `charId|axis` */
+  stances: Record<string, number>;
 }
 
 function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
@@ -115,6 +118,7 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     actions: [],
     locations: {},
     flags: [],
+    stances: {},
     ...over,
   };
   return {
@@ -128,6 +132,7 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     actionTimes: (x, target) => s.actions.filter((a) => a.id === x && (target === undefined || a.target === target)).map((a) => a.at),
     entityLocation: (x) => s.locations[x] as never,
     campaignFlag: (x) => s.flags.includes(x),
+    stance: (x, axis) => s.stances[`${x}|${axis}`] ?? 0,
   };
 }
 
@@ -149,6 +154,17 @@ describe("Condition evaluation", () => {
     expect(ev({ counterBelow: [id("ctr", "a"), 3] }, ctx)).toBe(true);
     expect(ev({ counterBelow: [id("ctr", "a"), 2] }, ctx)).toBe(false);
     expect(ev({ counterBelow: [id("ctr", "missing"), 1] }, ctx)).toBe(true);
+  });
+
+  it("stance: atLeast / below on one axis", () => {
+    const ctx = fakeContext({ stances: { [`${id("char", "a")}|trust`]: 2 } });
+    const stance = (over: object) => ({ stance: { character: id("char", "a"), axis: "trust", ...over } });
+    expect(ev(stance({ atLeast: 2 }), ctx)).toBe(true);
+    expect(ev(stance({ atLeast: 3 }), ctx)).toBe(false);
+    expect(ev(stance({ below: 3 }), ctx)).toBe(true);
+    expect(ev(stance({ atLeast: 1, below: 2 }), ctx)).toBe(false);
+    expect(Condition.safeParse(stance({})).success).toBe(false);
+    expect(Condition.safeParse(stance({ atLeast: 1, axis: "mood" })).success).toBe(false);
   });
 
   it("player knowledge: evidence matching, known entities, visited", () => {

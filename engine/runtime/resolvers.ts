@@ -4,7 +4,7 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { EvidenceView, Relevance } from "../model/evidence";
-import type { EntityId, EvtId, LocId } from "../model/ids";
+import type { EntityId, EvtId, FactId, LocId } from "../model/ids";
 import type { ResultNote, TimeWindow } from "../model/state";
 import type { GameTime } from "../model/time";
 import { SUBSYSTEM_RESOLVERS } from "../subsystems/registry";
@@ -54,6 +54,8 @@ export interface EvidenceDraft {
   relevance: Relevance;
   /** Entities the record identifies (hidden; `hasEvidenceMatching.shows` tests it). */
   identifies?: EntityId[];
+  /** The facts the record supports, if not all its events' (see EvidenceHidden.supports). */
+  supports?: FactId[];
 }
 
 export interface ResolverOutput {
