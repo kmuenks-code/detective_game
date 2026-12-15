@@ -22,7 +22,7 @@ export interface TimeAnchor {
 }
 
 /** Keys whose value is a GameTime. A string there must be time notation. */
-const TIME_KEYS = new Set(["t", "tEnd", "at", "timeBefore", "timeAfter", "before", "after"]);
+const TIME_KEYS = new Set(["t", "tEnd", "at", "timeBefore", "timeAfter", "before", "after", "since", "until", "absentFrom"]);
 /** Keys that hold either a GameTime or something else (a location id): converted only if the string is notation. */
 const MAYBE_TIME_KEYS = new Set(["from", "to"]);
 /** Keys whose value is a Duration. */

@@ -6,7 +6,7 @@
  * knowledge, or the loaded case. Add to this file deliberately.
  */
 export type { EvidenceView } from "./model/evidence";
-export type { LegalBasis, AuthorizationKind } from "./model/legal";
+export type { AuthorizationKind } from "./model/legal";
 export type {
   PlayerState,
   PlayerEvidenceEntry,
@@ -20,7 +20,8 @@ export type {
 // Runtime: what the player can do and what came of it. GameState itself is NOT exported: it holds
 // the hidden WorldRuntime. The UI drives games through Session, which hands out only player data.
 export type { Command, ActCommand, WaitCommand } from "./runtime/commands";
-export type { ActionOffer, ActionResult, QuestionOffer } from "./runtime/game";
+export type { ActionOffer, ActionTargetOffer, ActionResult, QuestionOffer } from "./runtime/game";
+export type { BasisOffer } from "./runtime/legal";
 export type { QueryValues, ResultNote } from "./model/state";
 export type { QueryField, ColumnSpec, FieldFormat } from "./subsystems/types";
 export type { RawCaseFiles, RawFile, RawSettingFiles } from "./load/case-package";

@@ -195,7 +195,7 @@ export const POLICE_SUBSYSTEM: SubsystemDef = {
         { key: "weightKg", label: "Weight", format: "weight" },
         { key: "build", label: "Build", format: "enum" },
         { key: "address", label: "Home address", format: "text" },
-        { key: "employer", label: "Employer", format: "entity" },
+        { key: "employer", label: "Employer", format: "entity", aside: true },
         { key: "reporter", label: "Reported by", format: "entity" },
         { key: "relation", label: "Relation", format: "enum" },
       ],

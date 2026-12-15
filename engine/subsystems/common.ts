@@ -8,9 +8,9 @@ import type { EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
 import type { ResultNote } from "../model/state";
 import { BUILDS, type Build } from "../model/person";
 import { GameTime } from "../model/time";
-import type { EvidenceDraft } from "../runtime/resolvers";
+import type { EvidenceDraft, ResolverWorld } from "../runtime/resolvers";
 import { COVERS, PERSON_ATTR } from "./core.vocab";
-import type { EvidenceSpec } from "./types";
+import type { EvidenceSpec, ProvenanceInput } from "./types";
 
 /** Helpers shared by the subsystems. */
 
@@ -102,6 +102,36 @@ export function gapDrafts(
       relevance: relevanceOf([o]),
     };
   });
+}
+
+/**
+ * Writes the people in an event's payload (`Party`) as names, and remembers which of them are
+ * characters: the record's hidden `identifies`.
+ */
+export function partiesIn(world: ResolverWorld): { name: (party: unknown) => string | null; people: () => string[] } {
+  const found = new Set<string>();
+  return {
+    name: (party) => {
+      if (typeof party !== "string") return null;
+      const who = world.entity(party);
+      if (who?.kind !== "character") return party;
+      found.add(who.id);
+      return (who as Character).name;
+    },
+    people: () => [...found],
+  };
+}
+
+/** Provenance: a record requested for a window lies inside it, and wasn't overwritten before the request. */
+export function requestProblems(i: ProvenanceInput, source: Entity | Character): string[] {
+  const out: string[] = [];
+  const w = i.request?.window;
+  const retention = i.retentionOf(source);
+  for (const e of i.events) {
+    if (w && (e.t < w.from || e.t > w.to)) out.push(`${e.id} is outside the requested window`);
+    if (i.request && retention !== undefined && e.t < i.request.at - retention) out.push(`${e.id} was overwritten before the request`);
+  }
+  return out;
 }
 
 /** The case's source of a type there is only one of (a registry, the police records). */

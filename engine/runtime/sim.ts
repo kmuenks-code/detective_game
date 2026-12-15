@@ -7,12 +7,11 @@ import type { Character } from "../model/character";
 import type { Condition, EvidenceMatch } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
-import type { EvidenceView } from "../model/evidence";
 import type { WorldEvent } from "../model/event";
 import type { ActId, CharId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
-import type { AuthorizationKind } from "../model/legal";
+import type { AuthorizationKind, ImproperReason } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
-import type { ActionResultCode, CampaignContext, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
+import type { ActionResultCode, CampaignContext, InboxItem, PendingRequest, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
 import type { Stance } from "../model/stance";
 import type { GameTime } from "../model/time";
 import { makeTravelTime, type TravelTime } from "../model/travel";
@@ -21,6 +20,7 @@ import { canonicalJson } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { analyze, type CaseAnalysis } from "./analysis";
 import type { ActCommand } from "./commands";
+import * as legal from "./legal";
 import * as conversation from "./conversation";
 import { startingStance } from "./interview";
 import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
@@ -35,7 +35,8 @@ import type { EvidenceSpec } from "../subsystems/types";
  *
  *   1. scheduled changes that are due (id order; `when` checked now)
  *   2. delayed rule effects that are due (by due time, rule id, firing)
- *   3. records requests that are ready arrive in the inbox (first pass only)
+ *   3. answers to requests (a court's, an organization's) and records that are ready arrive in the
+ *      inbox (first pass only)
  *   4. the player's own steps: arriving on site, completing the action, an answer (first pass only)
  *   5. behavior rules (id order); 1, 2 and 5 repeat until nothing more happens (capped)
  *   6. terminal outcomes (highest priority first); at the time limit, any outcome
@@ -59,10 +60,20 @@ export interface ActionResult {
   code: ActionResultCode;
   /** Evidence received now (async requests deliver theirs to the inbox later). */
   evidence: EvId[];
-  /** For records requests: when the results will arrive. */
+  /** For records requests: when the results will arrive, or when the answer comes if someone has to allow it first. */
   readyAt?: GameTime;
+  /** Who has to allow it first. Nothing says yet what they will decide. */
+  awaiting?: "court" | "organization";
   /** Notes on immediate results (a search too broad...). Async requests put theirs on the inbox item. */
   notes: ResultNote[];
+}
+
+/** On what authority records were obtained. */
+export interface Grant {
+  basis: AuthorizationKind;
+  consentBy?: EntityId | undefined;
+  /** Hidden: the basis doesn't hold. */
+  improper?: ImproperReason | undefined;
 }
 
 /** An authoring or engine fault (e.g. rules that keep re-triggering each other). Not a player error. */
@@ -193,7 +204,7 @@ export class Sim {
         if (m.eventTime.after !== undefined && item.eventTime < m.eventTime.after) continue;
         if (m.eventTime.before !== undefined && item.eventTime >= m.eventTime.before) continue;
       }
-      if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(entry.item.legalBasis ?? "none")) continue;
+      if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(hidden.improper ? "improper" : (item.legalBasis ?? "none"))) continue;
       const ev = m.derivedFromEvent;
       if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) continue;
       const fact = m.establishesFact;
@@ -477,13 +488,7 @@ export class Sim {
       if (!r || !r.success) errors.push(...(r?.error.issues.map((i) => `${["query", ...i.path].join(".")}: ${i.message}`) ?? [`No query "${action.params.query}"`]));
     } else if (cmd.query) errors.push(`"${action.label}" takes no query`);
 
-    if (action.authorization) {
-      if (!cmd.authorization) errors.push(`"${action.label}" needs a legal basis (${action.authorization.kinds.join(", ")})`);
-      else if (!action.authorization.kinds.includes(cmd.authorization)) {
-        errors.push(`"${action.label}" can't be done under "${cmd.authorization}" (allowed: ${action.authorization.kinds.join(", ")})`);
-      }
-    } else if (cmd.authorization) errors.push(`"${action.label}" needs no legal basis`);
-
+    errors.push(...legal.checkBasis(this, action, cmd.target ? this.b.entities.get(cmd.target) : undefined, cmd));
     for (const c of cmd.citations) if (!Object.hasOwn(this.s.player.evidence, c)) errors.push(`You don't hold evidence "${c}"`);
     return errors;
   }
@@ -551,16 +556,22 @@ export class Sim {
       ...(f.cmd.window ? { window: f.cmd.window } : {}),
       ...(f.cmd.query ? { query: jsonClone(f.cmd.query) } : {}),
       ...(f.cmd.authorization ? { authorization: f.cmd.authorization } : {}),
+      ...(f.cmd.consentFrom ? { consentFrom: f.cmd.consentFrom } : {}),
       citations: [...f.cmd.citations],
       result: code,
     });
     const result: ActionResult = { seq, code, evidence: [], notes: [] };
     if (code === "ok") {
       this.applyActionEffects(f.action);
-      if (f.action.processingTime !== undefined) {
-        const readyAt = this.now + this.timeOf(f.action.processingTime, this.b.worldRules.requestTimes);
+      const target = f.cmd.target ? this.b.entities.get(f.cmd.target) : undefined;
+      const improper = legal.improperReason(this, f.action, target, f.cmd.authorization, f.cmd.consentFrom);
+      if (improper) this.s.world.improperRequests[String(seq)] = improper;
+      const decision = legal.decisionFor(this, f.cmd.authorization, f.cmd.consentFrom);
+      if (decision || f.action.processingTime !== undefined) {
+        const readyAt = this.now + (decision?.minutes ?? this.timeOf(f.action.processingTime!, this.b.worldRules.requestTimes));
         p.pendingRequests.push({
           seq,
+          stage: decision ? "authorization" : "records",
           actionId: f.action.id as ActId,
           ...(f.cmd.target ? { target: f.cmd.target } : {}),
           ...(f.cmd.window ? { window: f.cmd.window } : {}),
@@ -569,8 +580,9 @@ export class Sim {
           readyAt,
         });
         result.readyAt = readyAt;
+        if (decision) result.awaiting = decision.by;
       } else {
-        const r = this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq, f.cmd.authorization);
+        const r = this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq);
         result.evidence = r.evidence;
         result.notes = r.notes;
       }
@@ -592,11 +604,30 @@ export class Sim {
     p.pendingRequests = p.pendingRequests.filter((r) => r.readyAt > this.now);
     for (const r of ready) {
       const action = this.b.actions.get(r.actionId)!;
-      const basis = p.log[r.seq]?.authorization;
-      const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq, basis);
-      p.inbox.push({ seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: out.evidence, notes: out.notes });
+      const item: InboxItem = { seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: [], notes: [] };
+      p.inbox.push(item);
+      if (r.stage === "authorization" && !this.allowed(r, item)) continue;
+      const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq);
+      item.evidence = out.evidence;
+      item.notes.push(...out.notes);
     }
     return true;
+  }
+
+  /** Notes the answer to a request. Whether its records are ready now: no if it was refused, or if they take time. */
+  private allowed(r: PendingRequest, item: InboxItem): boolean {
+    const action = this.b.actions.get(r.actionId)!;
+    const entry = this.s.player.log[r.seq]!;
+    const denied = legal.decide(this, action, entry);
+    if (denied) {
+      item.notes.push(denied);
+      return false;
+    }
+    const { by } = legal.decisionFor(this, entry.authorization, entry.consentFrom)!;
+    const wait = action.processingTime === undefined ? 0 : this.timeOf(action.processingTime, this.b.worldRules.requestTimes);
+    item.notes.push({ code: "granted", by, ...(wait > 0 ? { readyAt: this.now + wait } : {}) });
+    if (wait > 0) this.s.player.pendingRequests.push({ ...r, stage: "records", readyAt: this.now + wait });
+    return wait === 0;
   }
 
   // ---------- Resolution ----------
@@ -613,7 +644,6 @@ export class Sim {
     query: Readonly<Record<string, unknown>> | undefined,
     requestedAt: GameTime,
     seq: number,
-    basis: AuthorizationKind | undefined,
   ): { evidence: EvId[]; notes: ResultNote[] } {
     const resolver = this.resolvers[action.resolve];
     if (!resolver) throw new RuntimeError(`No resolver "${action.resolve}"`);
@@ -633,8 +663,15 @@ export class Sim {
       },
       this.resolverWorld(),
     );
-    const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, basis, seq);
+    const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, this.grantOf(seq), seq);
     return { evidence, notes: jsonClone(out.notes ?? []) };
+  }
+
+  /** On what authority a request got its records. */
+  private grantOf(seq: number): Grant | undefined {
+    const entry = this.s.player.log[seq];
+    if (!entry?.authorization) return undefined;
+    return { basis: entry.authorization, consentBy: entry.consentFrom, improper: this.s.world.improperRequests[String(seq)] };
   }
 
   /** Hands the player the records of events that happened before the case opened (manifest `recordsAtStart`). */
@@ -661,7 +698,7 @@ export class Sim {
     out: ResolverOutput,
     from: string,
     slug: (i: number) => string,
-    basis: AuthorizationKind | undefined,
+    grant: Grant | undefined,
     seq: number | undefined,
   ): EvId[] {
     const p = this.s.player;
@@ -684,7 +721,7 @@ export class Sim {
       }
       const id = `${this.s.caseId}:ev.${slug(i + 1)}` as EvId;
       p.evidence[id] = {
-        item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: d.view.legalBasis ?? basis ?? "none" },
+        item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: grant?.basis ?? "none", ...(grant?.consentBy ? { consentBy: grant.consentBy } : {}) },
         stage: "raw",
         notes: "",
         tags: [],
@@ -696,6 +733,7 @@ export class Sim {
         identifies: [...(d.identifies ?? [])],
         ...(d.supports === undefined ? {} : { supports: [...d.supports] }),
         ...(seq === undefined ? {} : { requestSeq: seq }),
+        ...(grant?.improper ? { improper: grant.improper } : {}),
       };
       ids.push(id);
     });
@@ -723,7 +761,7 @@ export class Sim {
 }
 
 /** Entity ids a record shows: its source, people, places and `entity` columns. */
-function namedEntities(view: Omit<EvidenceView, "id" | "acquiredAt">, spec: EvidenceSpec): string[] {
+function namedEntities(view: EvidenceDraft["view"], spec: EvidenceSpec): string[] {
   const out = [view.source, ...view.characters, ...view.locations];
   for (const c of spec.columns) {
     if (c.format !== "entity") continue;

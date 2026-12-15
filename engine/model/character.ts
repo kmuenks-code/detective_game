@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Condition } from "./condition";
-import { CharId, EntityId, FactId, LocId, SubsystemId } from "./ids";
-import { entityBaseShape } from "./entity";
+import { CharId, EntityId, FactId, LocId } from "./ids";
+import { ConsentAuthority, entityBaseShape } from "./entity";
 import { InterviewProfile, TopicMatch } from "./interview";
 
 export const CaseRole = z.enum([
@@ -85,12 +85,6 @@ export const Profile = z.strictObject({
 });
 export type Profile = z.infer<typeof Profile>;
 
-/** Records this character may lawfully consent to release (DESIGN §6.3). */
-export const ConsentAuthority = z.strictObject({
-  subsystem: SubsystemId,
-  sourceIds: z.array(EntityId).min(1),
-});
-export type ConsentAuthority = z.infer<typeof ConsentAuthority>;
 
 /**
  * A character is an entity with a mind. Knowledge can be written inline or in the case's
@@ -106,7 +100,13 @@ export const Character = z.strictObject({
   secrets: z.array(Secret).default([]),
   caseRole: CaseRole,
   knowledge: z.array(KnowledgeEntry).default([]),
+  /** Records they may lawfully consent to release (DESIGN §6.3). */
   consentAuthority: z.array(ConsentAuthority).default([]),
+  /**
+   * Records they would hand over although they have no authority to. Nothing the player sees says
+   * so: the records show who consented, and can't support a finding.
+   */
+  offers: z.array(ConsentAuthority).optional(),
   /** How they take to being interviewed, where it differs from world rules. */
   interview: InterviewProfile.optional(),
 });

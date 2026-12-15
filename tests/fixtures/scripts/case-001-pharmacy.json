@@ -1,0 +1,19 @@
+{
+  "description": "Pharmacy by the book: Erin names Gary, Gary consents to the alarm log, Ruth's code shows up at 23:21, and that is grounds for a subpoena of 14 months of the dispensing log. Dr. Voss, found by name, says he wrote none of it.",
+  "commands": [
+    {"type": "act", "action": "campaign:act.interview", "target": "case-001:char.erin"},
+    {"type": "interview_end"},
+    {"type": "act", "action": "campaign:act.visit", "target": "campaign:loc.hollis_drug"},
+    {"type": "act", "action": "campaign:act.interview", "target": "case-001:char.gary"},
+    {"type": "interview_ask", "topic": "campaign:topic.consent", "subject": "campaign:src.hollis_alarm"},
+    {"type": "interview_end"},
+    {"type": "act", "action": "campaign:act.request_access_log", "target": "campaign:src.hollis_alarm", "window": {"from": -7680, "to": -1560}, "authorization": "consent", "consentFrom": "case-001:char.gary"},
+    {"type": "wait", "until": "inbox"},
+    {"type": "act", "action": "campaign:act.request_business_records", "target": "campaign:src.hollis_dispensing", "window": {"from": -613920, "to": -1921}, "query": {"type": "dispensing"}, "authorization": "subpoena", "citations": ["case-001:ev.r3_61"]},
+    {"type": "wait", "until": "inbox"},
+    {"type": "wait", "until": "inbox"},
+    {"type": "act", "action": "campaign:act.find_person", "query": {"name": "Voss"}},
+    {"type": "act", "action": "campaign:act.interview", "target": "case-001:char.voss"},
+    {"type": "interview_end"}
+  ]
+}

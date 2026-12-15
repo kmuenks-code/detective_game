@@ -11,13 +11,13 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "f1da37c5e3fe6d588f737ba825986236";
+const GOLDEN_HASH = "fb25b64a0c174021bf5aa327cdbf2ace";
 
 describe("bake", () => {
   const baked = bakeRaw();
 
   it("merges authored and generated events, sorted by time then id", () => {
-    expect(baked.bake.authoredEvents).toBe(8);
+    expect(baked.bake.authoredEvents).toBe(10);
     expect(baked.events).toHaveLength(baked.bake.authoredEvents + baked.bake.generatedEvents + baked.bake.derivedEvents);
     for (let i = 1; i < baked.events.length; i++) {
       const a = baked.events[i - 1]!;
@@ -59,7 +59,7 @@ describe("bake", () => {
   it("points generated ids at their generator", () => {
     const evt = baked.events.find((e) => isGeneratedId(e.id) && !baked.derivedBy.has(e.id))!;
     expect(baked.generatedBy.get(evt.id)).toMatch(/^case-000:gen\./);
-    expect(baked.origins.get(evt.id)?.file).toBe("generators/traffic.json");
+    expect(baked.origins.get(evt.id)?.file).toMatch(/^generators\//);
     const veh = baked.generatedEntities[0]!;
     expect(veh.id).toBe("case-000:veh.gen.0001");
     expect(baked.entities.get(veh.id)).toBe(veh);
@@ -78,7 +78,7 @@ describe("bake", () => {
     // Plus the van's registration, which the vehicles subsystem derives from its registered_to
     // link, and a driver's license for each of the three characters.
     expect(b.bake.derivedEvents).toBe(4);
-    expect(b.events).toHaveLength(12);
+    expect(b.events).toHaveLength(14);
     const reg = b.events.find((e) => b.derivedBy.get(e.id) === "vehicles")!;
     expect(reg).toMatchObject({ type: "vehicle_registration", actors: ["case-000:veh.van", "case-000:org.bakery"], tags: ["background"] });
   });
@@ -89,7 +89,7 @@ describe("bake", () => {
     const r = bakeCase(loadRaw(toyRaw(), rules));
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.errors[0]!.file).toBe("generators/traffic.json");
+      expect(r.errors[0]!.file).toMatch(/^generators\//);
       expect(r.errors[0]!.message).toMatch(/fleet \(3 vehicles\) is too small/);
     }
   });

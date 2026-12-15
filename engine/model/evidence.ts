@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CharId, EntityId, EvId, EvtId, FactId, LocId, Slug, SubsystemId } from "./ids";
-import { LegalBasis } from "./legal";
+import { AuthorizationKind, ImproperReason } from "./legal";
 import { GameTime } from "./time";
 
 /**
@@ -29,7 +29,10 @@ export const EvidenceView = z.strictObject({
   data: z.record(z.string(), z.json()).default({}),
   /** 0–1, provenance-based. The UI shows it in qualitative form. */
   reliability: z.number().min(0).max(1),
-  legalBasis: LegalBasis.optional(),
+  /** The basis the player claimed for it. */
+  legalBasis: AuthorizationKind.optional(),
+  /** Who consented, when the basis is consent. */
+  consentBy: EntityId.optional(),
 });
 export type EvidenceView = z.infer<typeof EvidenceView>;
 
@@ -47,5 +50,7 @@ export const EvidenceHidden = z.strictObject({
   supports: z.array(FactId).optional(),
   /** The action log `seq` of the request that produced it. */
   requestSeq: z.number().int().min(0).optional(),
+  /** The claimed basis doesn't hold: conditions see the record as `improper`. */
+  improper: ImproperReason.optional(),
 });
 export type EvidenceHidden = z.infer<typeof EvidenceHidden>;

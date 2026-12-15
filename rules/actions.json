@@ -74,12 +74,42 @@
       "resolve": "license_lookup"
     },
     {
+      "id": "campaign:act.find_person",
+      "label": "Find a person by name",
+      "subsystem": "driver_licenses",
+      "timeCost": { "rule": "license_lookup" },
+      "params": { "query": "person_name" },
+      "resolve": "license_by_name"
+    },
+    {
       "id": "campaign:act.police_check",
       "label": "Check police records",
       "subsystem": "police_records",
       "timeCost": { "rule": "police_check" },
       "target": { "kinds": ["character"] },
       "resolve": "police_check"
+    },
+    {
+      "id": "campaign:act.request_business_records",
+      "label": "Request business records",
+      "subsystem": "business_records",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "business_records" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "business_records" } },
+      "params": { "window": true, "query": "record_type" },
+      "authorization": { "kinds": ["consent", "subpoena"] },
+      "resolve": "business_records"
+    },
+    {
+      "id": "campaign:act.request_access_log",
+      "label": "Request access log",
+      "subsystem": "access_logs",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "access_log" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "access_log" } },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "subpoena"] },
+      "resolve": "access_log"
     },
     {
       "id": "campaign:act.media_appeal",

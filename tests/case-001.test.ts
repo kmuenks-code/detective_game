@@ -6,6 +6,7 @@ import { heightBand } from "../engine/model/person";
 import { makeRuntime } from "../engine/runtime/game";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
+import { Sim } from "../engine/runtime/sim";
 import { Session } from "../engine/session";
 import { readScript, run, V } from "./helpers";
 
@@ -89,7 +90,13 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
     return { ...s0, player: { ...s0.player, knownEntities: [...s0.player.knownEntities, ...ids] as never } };
   };
   const act = (action: string, extra: Record<string, unknown> = {}): Command => ({ type: "act", action: `campaign:act.${action}`, citations: [], ...extra }) as never;
-  const footage = (src: string, from: number, to: number): Command => act("request_footage", { target: src, window: { from, to }, authorization: "subpoena" });
+  const footage = (src: string, from: number, to: number): Command => act("request_footage", { target: src, window: { from, to } });
+  /** The store's own cameras: ask the store, wait for its answer, then for the footage. */
+  const storeFootage = (src: string, from: number, to: number): Command[] => [
+    act("request_footage", { target: src, window: { from, to }, authorization: "consent", consentFrom: "campaign:org.hollis_drug" }),
+    { type: "wait", until: "inbox" },
+    { type: "wait", until: "inbox" },
+  ];
   const held = (s: GameState) => s.player.inbox.flatMap((i) => i.evidence.map((id) => s.player.evidence[id]!.item));
   // Game time: T0 is D1 08:00, so D0 00:00 is -1920.
   const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
@@ -139,7 +146,7 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
   });
 
   it("pharmacy CCTV: Daniel alone on Day -9, with Kendra on Days -8 and -6 (Kendra's mistake)", () => {
-    const s = run(rt, [V("campaign:loc.hollis_drug"), footage("campaign:src.hollis_pharmacy_cam", at(-9, 22), at(-6, 23)), { type: "wait", until: "inbox" }]);
+    const s = run(rt, [V("campaign:loc.hollis_drug"), ...storeFootage("campaign:src.hollis_pharmacy_cam", at(-9, 22), at(-6, 23))]);
     const people = held(s).filter((v) => v.subtype === "person");
     // Who is there after close, by description (faces are unclear at this quality): Daniel is
     // tall and slight; Kendra is average and medium.
@@ -151,7 +158,7 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
   });
 
   it("front CCTV sees Daniel close up on Day -1 at 22:14", () => {
-    const s = run(rt, [V("campaign:loc.hollis_drug"), footage("campaign:src.hollis_front_cam", at(-1, 22, 10), at(-1, 22, 20)), { type: "wait", until: "inbox" }]);
+    const s = run(rt, [V("campaign:loc.hollis_drug"), ...storeFootage("campaign:src.hollis_front_cam", at(-1, 22, 10), at(-1, 22, 20))]);
     expect(held(s).find((v) => v.subtype === "person")).toMatchObject({ eventTime: at(-1, 22, 14), data: { height: "tall", build: "slight" } });
   });
 
@@ -296,7 +303,7 @@ describe("case 001: interviews (milestone 7)", () => {
       s.player.interviews.at(-1)!.exchanges.filter((x) => x.kind === "show").map((x) => !x.answer.every((l) => [...lines.unmoved.calm, ...(lines.unmoved.nervous ?? [])].includes(l)));
     const depotCam = [
       V("campaign:loc.bus_depot_lot"),
-      { type: "act", action: "campaign:act.request_footage", target: "campaign:src.depot_cam", window: { from: at(0, 0, 15), to: at(0, 0, 30) }, authorization: "subpoena", citations: [] } as never,
+      { type: "act", action: "campaign:act.request_footage", target: "campaign:src.depot_cam", window: { from: at(0, 0, 15), to: at(0, 0, 30) }, citations: [] } as never,
       { type: "wait", until: "inbox" } as never,
     ];
     const LOT = "campaign:loc.bus_depot_lot";
@@ -356,5 +363,75 @@ describe("case 001: interviews (milestone 7)", () => {
     const RUTH = ns("char.ruth");
     const s = run(rt, [{ type: "wait", minutes: at(1, 17) } as never, meet(RUTH)], {}, knowing(RUTH));
     expect(s.player.log.at(-1)!.result).toBe("unreachable");
+  });
+});
+
+describe("case 001: the pharmacy (milestone 8a)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const rows = (s: GameState, subtype: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype);
+  const byTheBook = run(rt, readScript("case-001-pharmacy"));
+  const shortcut = run(rt, readScript("case-001-gary-offer"));
+
+  it("the alarm log shows Ruth's code at 23:21 and 23:58, after Daniel closed", () => {
+    const alarm = rows(byTheBook, "entry").filter((v) => v.data["system"] === "alarm" && v.eventTime! >= -2100);
+    expect(alarm.map((v) => [v.eventTime, v.data["action"], v.data["user"]])).toEqual([
+      [-2026, "arm", "Daniel Mercer"],
+      [-1959, "disarm", "Ruth Kessler"],
+      [-1922, "arm", "Ruth Kessler"],
+    ]);
+  });
+
+  it("the subpoena brings 14 months of fills, where every one of Voss's is cash at the drive-thru", () => {
+    const fills = rows(byTheBook, "dispensing");
+    expect(fills.length).toBeGreaterThan(4000);
+    const voss = fills.filter((v) => v.data["prescriber"] === "Dr. Alan Voss");
+    expect(voss.length).toBeGreaterThan(100);
+    expect(voss.every((v) => v.data["payment"] === "cash" && v.data["pickup"] === "drive_thru")).toBe(true);
+    const same = fills.filter((v) => v.data["payment"] === "cash" && v.data["pickup"] === "drive_thru");
+    expect(voss.length).toBeGreaterThan(same.length / 3);
+    expect(byTheBook.player.knownEntities).toContain(ns("char.voss"));
+    expect(byTheBook.player.interviews.at(-1)!.exchanges[0]!.answer.join(" ")).toMatch(/didn't write them/);
+  });
+
+  it("the schedule shows Kendra closing with Daniel only twice, so her \"three or four times\" is a mistake", () => {
+    const late = (who: string) =>
+      rt.baked.events
+        .filter((e) => e.type === "shift" && e.payload["employee"] === ns(who) && e.payload["role"] !== "sales associate" && e.t >= -1920 - 19 * 1440 && e.t < 0)
+        .filter((e) => e.tEnd! - e.t === 480 && (e.t + 1920 + 1440 * 100) % 1440 === 14 * 60)
+        .map((e) => Math.floor((e.t + 1920) / 1440));
+    const kendra = new Set(late("char.kendra"));
+    expect(late("char.daniel").filter((d) => kendra.has(d))).toEqual([-8, -6]);
+  });
+
+  it("Gary admits the fudging when shown his own shrink adjustment", () => {
+    const src = "campaign:src.hollis_store_records" as never;
+    const held = run(rt, [
+      { type: "act", action: "campaign:act.interview", target: ns("char.erin"), citations: [] } as never,
+      { type: "interview_end" },
+      V("campaign:loc.hollis_drug"),
+      { type: "act", action: "campaign:act.request_business_records", target: src, window: { from: -60000, to: 0 }, authorization: "consent", consentFrom: "campaign:org.hollis_corporate", citations: [] } as never,
+      { type: "wait", until: "inbox" },
+      { type: "wait", until: "inbox" },
+    ]);
+    const shrink = rows(held, "shrink_adjustment")[0]!;
+    expect(shrink.data["departments"]).toEqual(["cosmetics", "general merchandise"]);
+    const shown = run(rt, [{ type: "act", action: "campaign:act.interview", target: ns("char.gary"), citations: [] } as never, { type: "interview_present", evidence: shrink.id } as never], {}, held);
+    expect(shown.player.interviews.at(-1)!.exchanges.at(-1)!.answer.join(" ")).toMatch(/never touched the drug counts/);
+  });
+
+  it("Gary's offer brings the same rows, says he consented, and can't support a finding", () => {
+    const [a, b] = [byTheBook, shortcut].map((s) => rows(s, "dispensing"));
+    expect(b!.map((v) => v.data)).toEqual(a!.map((v) => v.data));
+    expect(b![0]).toMatchObject({ legalBasis: "consent", consentBy: ns("char.gary") });
+    const proper = { hasEvidenceMatching: { establishesFact: ns("fact.scheme"), legalBasisIn: ["none", "consent", "subpoena", "warrant", "exigent"] } } as never;
+    const holds = (s: GameState, c: never) => new Sim(rt.baked, s, rt.resolvers).holds(c);
+    expect(holds(byTheBook, proper)).toBe(true);
+    expect(holds(shortcut, proper)).toBe(false);
+    expect(holds(shortcut, { hasEvidenceMatching: { establishesFact: ns("fact.scheme") } } as never)).toBe(true);
+    expect(JSON.stringify(shortcut.player)).not.toMatch(/improper|no_authority/);
+  });
+
+  it("both logs are valid", () => {
+    for (const s of [byTheBook, shortcut]) expect(validateRun(rt.baked, s).filter((f) => f.severity === "error")).toEqual([]);
   });
 });

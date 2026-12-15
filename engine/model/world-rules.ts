@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENTS, PICKUPS } from "./pharmacy";
 import { Slug, SubsystemId } from "./ids";
 import { InterviewRules } from "./interview";
 import { AuthorizationKind } from "./legal";
@@ -90,6 +91,14 @@ export const BackgroundOffenses = z.strictObject({
 });
 export type BackgroundOffenses = z.infer<typeof BackgroundOffenses>;
 
+/** What an ordinary prescription looks like (the `dispensing` generator). */
+export const BackgroundDispensing = z.strictObject({
+  drugs: z.array(z.strictObject({ drug: z.string().trim().min(1), quantities: z.array(z.number().int().min(1)).min(1), weight: z.number().min(0) })).min(1),
+  payments: z.array(z.strictObject({ value: z.enum(PAYMENTS), weight: z.number().min(0) })).min(1),
+  pickups: z.array(z.strictObject({ value: z.enum(PICKUPS), weight: z.number().min(0) })).min(1),
+});
+export type BackgroundDispensing = z.infer<typeof BackgroundDispensing>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
@@ -97,6 +106,7 @@ export const BackgroundRules = z.strictObject({
   names: BackgroundNames.optional(),
   people: BackgroundPeople.optional(),
   offenses: BackgroundOffenses.optional(),
+  dispensing: BackgroundDispensing.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
@@ -133,6 +143,8 @@ export const LicenseRules = z.strictObject({
   minAge: z.number().int().min(0),
   /** When licenses were issued, unless the case authors one (game time, long before T0). */
   issuedAt: GameTime,
+  /** A search by name matching more people than this returns none: narrow the search. */
+  maxResults: z.number().int().min(1).default(10),
 });
 export type LicenseRules = z.infer<typeof LicenseRules>;
 
@@ -169,7 +181,7 @@ export const WorldRules = z.strictObject({
   background: BackgroundRules.default({ trafficProfiles: {} }),
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
-  licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600 }),
+  licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600, maxResults: 10 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),
 });

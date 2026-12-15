@@ -9,7 +9,8 @@
       "id": "case-000:org.bakery",
       "kind": "organization",
       "attrs": { "name": "The Bakery" },
-      "links": [{ "rel": "located_at", "to": "case-000:loc.bakery" }]
+      "links": [{ "rel": "located_at", "to": "case-000:loc.bakery" }],
+      "consentAuthority": [{ "subsystem": "access_logs", "sourceIds": ["case-000:src.bakery_alarm"] }]
     },
     {
       "id": "case-000:veh.van",
@@ -22,12 +23,24 @@
       "id": "case-000:src.bakery_camera",
       "kind": "source",
       "attrs": { "sourceType": "cctv", "retention": "cctv_budget_recorder", "quality": 0.6 },
-      "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }]
+      "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }, { "rel": "owned_by", "to": "case-000:org.bakery" }]
+    },
+    {
+      "id": "case-000:src.bakery_books",
+      "kind": "source",
+      "attrs": { "sourceType": "business_records", "description": "The bakery's order book and work schedule", "keeps": ["order", "shift"] },
+      "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }, { "rel": "owned_by", "to": "case-000:org.bakery" }]
+    },
+    {
+      "id": "case-000:src.bakery_alarm",
+      "kind": "source",
+      "attrs": { "sourceType": "access_log", "description": "The bakery's alarm", "systems": ["alarm"] },
+      "links": [{ "rel": "covers", "to": "case-000:loc.bakery" }, { "rel": "owned_by", "to": "case-000:org.bakery" }]
     },
     {
       "id": "case-000:src.main_st_camera",
       "kind": "source",
-      "attrs": { "sourceType": "cctv", "quality": 0.8 },
+      "attrs": { "sourceType": "cctv", "quality": 0.8, "release": "open" },
       "links": [{ "rel": "covers", "to": "case-000:loc.main_street" }]
     },
     {

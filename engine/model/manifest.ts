@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { CaseNamespace, CtrId, EntityId, EvtId, FlagId, LocId, Slug, SubsystemId } from "./ids";
+import { Condition } from "./condition";
+import { CaseNamespace, CharId, CtrId, EntityId, EvtId, FlagId, LocId, Slug, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
 import { PlatesConfig } from "./plates";
 import { Duration } from "./time";
@@ -68,6 +69,11 @@ export const CaseManifest = z.strictObject({
    * must have happened by T0 and be of a type a listed subsystem keeps a record of.
    */
   recordsAtStart: z.array(EvtId).default([]),
+  /**
+   * Who is in danger, and while what holds (all of `when`). An emergency claim on something tied to
+   * them is justified; any other works too, but its results can't support a finding.
+   */
+  exigency: z.array(z.strictObject({ subject: CharId, when: z.array(Condition).min(1).optional() })).optional(),
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),
   outcomes: z.array(OutcomeDef).min(1),

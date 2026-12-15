@@ -22,7 +22,6 @@ export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
     eventTypes: {
       call: remote("A phone call between the actors' phones."),
       text: remote("A text message."),
-      email: remote("An email."),
       messages_deleted: remote("Someone deletes messages from a phone."),
     },
   },
@@ -46,29 +45,6 @@ export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
     eventTypes: {
       license_status_change: remote("A professional license changes status."),
       property_purchase: remote("A property is bought (a deed is recorded)."),
-    },
-  },
-  {
-    owner: "business_records",
-    links: {
-      pharmacist_in_charge_at: { from: ["character"], to: ["organization"], doc: "The pharmacist responsible for a pharmacy's controlled-drug records." },
-    },
-    sourceTypes: { business_records: { doc: "A business's internal records (schedules, logs, reports)." } },
-    eventTypes: {
-      dispense: colocated("A pharmacy dispenses a prescription."),
-      inventory_report: colocated("An inventory report is made."),
-      shrink_adjustment: colocated("Inventory is written off as shrink."),
-      maintenance_ticket: colocated("A maintenance ticket is opened or updated."),
-    },
-  },
-  {
-    owner: "access_logs",
-    sourceTypes: { access_log: { doc: "Alarm, badge or login system logging who accessed what." } },
-    eventTypes: {
-      alarm_arm: colocated("An alarm is armed with a user code."),
-      alarm_disarm: colocated("An alarm is disarmed with a user code."),
-      badge_out: colocated("A badge swipe out."),
-      system_login: colocated("A login to a register or system."),
     },
   },
   {

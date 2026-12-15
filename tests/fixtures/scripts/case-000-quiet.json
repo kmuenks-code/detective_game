@@ -6,8 +6,7 @@
       "type": "act",
       "action": "campaign:act.request_footage",
       "target": "case-000:src.main_st_camera",
-      "window": { "from": -480, "to": -360 },
-      "authorization": "consent"
+      "window": { "from": -480, "to": -360 }
     },
     { "type": "act", "action": "campaign:act.visit", "target": "case-000:loc.river_lot" },
     { "type": "wait", "until": "inbox" }

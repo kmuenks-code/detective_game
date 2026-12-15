@@ -1,13 +1,17 @@
 {
-  "description": "Solve: gas station footage gives a partial plate, the County Road 7 reader puts the pickup on the road, a registration lookup on the partial plate names the owner, who was home all evening until shown the read.",
+  "description": "Solve: the clerk consents to the gas station footage, which gives a partial plate, the County Road 7 reader puts the pickup on the road, a registration lookup on the partial plate names the owner, who was home all evening until shown the read.",
   "commands": [
     { "type": "act", "action": "campaign:act.visit", "target": "case-002:loc.gas_station" },
+    { "type": "act", "action": "campaign:act.interview", "target": "case-002:char.clerk" },
+    { "type": "interview_ask", "topic": "campaign:topic.consent", "subject": "case-002:src.gas_station_camera" },
+    { "type": "interview_end" },
     {
       "type": "act",
       "action": "campaign:act.request_footage",
       "target": "case-002:src.gas_station_camera",
       "window": { "from": -660, "to": -600 },
-      "authorization": "consent"
+      "authorization": "consent",
+      "consentFrom": "case-002:char.clerk"
     },
     { "type": "act", "action": "campaign:act.visit", "target": "case-002:loc.county_road_7" },
     {
@@ -25,6 +29,6 @@
     },
     { "type": "act", "action": "campaign:act.interview", "target": "case-002:char.driver" },
     { "type": "interview_ask", "topic": "campaign:topic.whereabouts", "window": { "from": -720, "to": -540 } },
-    { "type": "interview_present", "evidence": "case-002:ev.r3_3" }
+    { "type": "interview_present", "evidence": "case-002:ev.r4_3" }
   ]
 }

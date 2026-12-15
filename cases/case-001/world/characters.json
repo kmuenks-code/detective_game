@@ -37,7 +37,7 @@
         { "factId": "case-001:fact.abduction", "relatedToCase": true, "protectiveness": 0.95 }
       ],
       "caseRole": "perpetrator",
-      "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"] }]
+      "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"], "when": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.scheme" } }] }]
     },
     {
       "id": "case-001:char.cody",
@@ -93,7 +93,8 @@
       "consentAuthority": [
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
         { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
-      ]
+      ],
+      "offers": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"] }]
     },
     {
       "id": "case-001:char.maya",

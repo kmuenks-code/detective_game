@@ -47,12 +47,12 @@ describe("case-000 loads", () => {
   it("indexes everything", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
-    expect(c.entities.size).toBe(17); // 14 entities + 3 characters
+    expect(c.entities.size).toBe(19); // 16 entities + 3 characters
     expect(c.facts.size).toBe(6);
-    expect(c.events).toHaveLength(8);
+    expect(c.events).toHaveLength(10);
     expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(10); // the standard actions of its seven subsystems
+    expect(c.actions.size).toBe(13); // the standard actions of its nine subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -112,14 +112,14 @@ describe("integrity errors name the file and path", () => {
       const ents = fileData(raw, ENTITIES).entities;
       ents.push({ ...ents[0] });
     });
-    expectError(errors, ENTITIES, "entities[14].id", /Duplicate id "case-000:loc.bakery"/);
+    expectError(errors, ENTITIES, "entities[16].id", /Duplicate id "case-000:loc.bakery"/);
   });
 
   it("ids defined with another namespace", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-001:loc.elsewhere", kind: "location" });
     });
-    expectError(errors, ENTITIES, "entities[14].id", /must use its namespace/);
+    expectError(errors, ENTITIES, "entities[16].id", /must use its namespace/);
   });
 
   it("references into another case", () => {
@@ -272,8 +272,8 @@ describe("standard actions and milestone 3 load checks", () => {
 
   it("standard actions are offered only for the case's subsystems", () => {
     const raw = toyRaw();
-    fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media"];
-    expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.request_footage"]);
+    fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media", "business_records", "access_logs"];
+    expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.request_access_log", "campaign:act.request_business_records", "campaign:act.request_footage"]);
   });
 
   it("references to unknown standard actions are errors", () => {
@@ -356,7 +356,10 @@ describe("parseStandardActions", () => {
       "campaign:act.registration_lookup",
       "campaign:act.vehicles_by_owner",
       "campaign:act.license_lookup",
+      "campaign:act.find_person",
       "campaign:act.police_check",
+      "campaign:act.request_business_records",
+      "campaign:act.request_access_log",
       "campaign:act.media_appeal",
     ]);
   });

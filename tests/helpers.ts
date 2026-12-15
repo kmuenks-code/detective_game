@@ -103,3 +103,12 @@ export const V = (target: string): Command => ({ type: "act", action: "campaign:
 export const I = (target: string): Command => ({ type: "act", action: "campaign:act.interview" as never, target: target as never, citations: [] });
 export const APPEAL: Command = { type: "act", action: "campaign:act.media_appeal" as never, citations: [] };
 export const WAIT = (minutes: number): Command => ({ type: "wait", minutes });
+
+/** Asks someone, in an interview, for consent to have a source's records. */
+export const getConsent = (who: string, source: string): Command[] => [
+  I(who),
+  { type: "interview_ask", topic: "campaign:topic.consent", subject: source, press: false } as never,
+  { type: "interview_end" },
+];
+/** The part of a request that says who consented. */
+export const by = (who: string) => ({ authorization: "consent", consentFrom: who }) as never as { authorization: "consent"; consentFrom: never };

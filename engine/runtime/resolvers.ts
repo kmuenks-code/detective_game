@@ -49,7 +49,7 @@ export interface ResolverWorld {
 
 /** One evidence item as a resolver produces it. The engine assigns its id and acquisition time. */
 export interface EvidenceDraft {
-  view: Omit<EvidenceView, "id" | "acquiredAt">;
+  view: Omit<EvidenceView, "id" | "acquiredAt" | "legalBasis" | "consentBy">;
   derivedFrom: EvtId[];
   relevance: Relevance;
   /** Entities the record identifies (hidden; `hasEvidenceMatching.shows` tests it). */

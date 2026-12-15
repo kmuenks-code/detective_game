@@ -32,6 +32,12 @@ export const TopicDef = z
      * names no topics of its own.
      */
     open: z.boolean().default(false),
+    /**
+     * Asks for consent to have the subject's records (DESIGN §6.3). Offered for known sources whose
+     * records can be had by consent. The answer comes from who may, or would, hand them over, not
+     * from knowledge.
+     */
+    consent: z.boolean().default(false),
     /** All must hold before the question is offered (to everyone). */
     availableWhen: z.array(Condition).default([]),
   })
@@ -42,6 +48,7 @@ export const TopicDef = z
     if (!t.subject && has("subject")) bad("ask", "{subject} needs `subject`: the kinds the player can pick");
     if (t.window !== (has("from") && has("to"))) bad("ask", "A question with a window uses both {from} and {to}, and only such a question does");
     if (t.open && !t.subject) bad("open", "An open question needs a subject");
+    if (t.consent && (t.open || t.window || !t.subject)) bad("consent", "A request for consent has a subject (what is asked for), and is neither open nor about a time window");
   });
 export type TopicDef = z.infer<typeof TopicDef>;
 
@@ -91,6 +98,8 @@ export const InterviewText = z.strictObject({
   opening: Wording.optional(),
   /** What they say for each fact they can tell, and for each lie. */
   statements: z.array(z.strictObject({ factId: FactId, text: Wording })).default([]),
+  /** What they say when they agree to hand over a source's records. Defaults: world rules. */
+  consents: z.array(z.strictObject({ source: EntityId, text: Wording })).optional(),
   /** Their own way of dodging a question, and of not knowing. Defaults: world rules. */
   evasive: z.array(z.string().trim().min(1)).min(1).optional(),
   unknown: z.array(z.string().trim().min(1)).min(1).optional(),
@@ -101,7 +110,7 @@ export type InterviewText = z.infer<typeof InterviewText>;
 const LinePool = z.strictObject({ calm: z.array(z.string().trim().min(1)).min(1), nervous: z.array(z.string().trim().min(1)).min(1).optional() });
 export type LinePool = z.infer<typeof LinePool>;
 
-export const LINE_POOLS = ["opening", "unknown", "evasive", "repeat", "unmoved", "moved", "done", "left"] as const;
+export const LINE_POOLS = ["opening", "unknown", "evasive", "repeat", "unmoved", "moved", "done", "left", "agrees", "declines", "not_theirs"] as const;
 export type LinePoolId = (typeof LINE_POOLS)[number];
 
 /** World rules `interviews`: the same for every case, so players learn how people talk. */
@@ -130,7 +139,8 @@ export const InterviewRules = z
     /**
      * What anyone might say: opening; not knowing (also how a secret sounds that nothing will open);
      * dodging; repeating themselves; evidence that means nothing to them; evidence that opens them
-     * up; ending the interview; having to leave.
+     * up; ending the interview; having to leave; agreeing to hand over records, not wanting to, and
+     * having no say over them.
      */
     lines: z.strictObject(Object.fromEntries(LINE_POOLS.map((p) => [p, LinePool])) as Record<LinePoolId, typeof LinePool>),
     topics: z.array(TopicDef).min(1),

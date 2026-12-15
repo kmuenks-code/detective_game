@@ -4,7 +4,7 @@ import type { WorldEvent } from "../model/event";
 import type { CharId, EntityId, EvtId, SubsystemId } from "../model/ids";
 import { parseId } from "../model/ids";
 import { BUILDS } from "../model/person";
-import type { Resolver } from "../runtime/resolvers";
+import type { EvidenceDraft, Resolver, ResolverInput, ResolverOutput, ResolverWorld } from "../runtime/resolvers";
 import { checkOneSource, cmpStr, description, relevanceOf, sourceOfType } from "./common";
 import { DRIVER_LICENSES, LICENSES_VOCABULARY, LICENSE_ISSUED, LICENSE_REGISTRY } from "./licenses.vocab";
 import type { BakeEventsContext, SubsystemDef } from "./types";
@@ -25,18 +25,15 @@ export const License = z.strictObject({
   address: z.string().nullable(),
 });
 
-/** Looks up the target's license. The record has no time: it says how things stand, not when. */
-const licenseLookup: Resolver = (input, world) => {
-  const who = input.target;
+/** The licenses of these people. A record has no time: it says how things stand, not when. */
+function licensesOf(people: readonly Character[], input: ResolverInput, world: ResolverWorld): ResolverOutput {
   const registry = sourceOfType(world.baked.entities.values(), LICENSE_REGISTRY);
-  const issued = world
-    .events()
-    .filter((e) => e.type === LICENSE_ISSUED && e.t <= input.requestedAt && e.actors[0] === who?.id)
-    .at(-1);
-  if (!who || who.kind !== "character" || !registry || !issued) return { evidence: [], reveals: [], notes: [{ code: "no_records" }] };
-  const ch = who as Character;
-  return {
-    evidence: [
+  const issued = new Map<string, WorldEvent>();
+  for (const e of world.events()) if (e.type === LICENSE_ISSUED && e.t <= input.requestedAt) issued.set(e.actors[0]!, e);
+  const evidence = people.flatMap((ch): EvidenceDraft[] => {
+    const e = issued.get(ch.id);
+    if (!registry || !e) return [];
+    return [
       {
         view: {
           category: DRIVER_LICENSES as SubsystemId,
@@ -47,13 +44,41 @@ const licenseLookup: Resolver = (input, world) => {
           data: { holder: ch.id, ...description(ch) },
           reliability: world.baked.worldRules.reliability[DRIVER_LICENSES] ?? 0.98,
         },
-        derivedFrom: [issued.id as EvtId],
-        relevance: relevanceOf([issued]),
+        derivedFrom: [e.id as EvtId],
+        relevance: relevanceOf([e]),
         identifies: [ch.id as EntityId],
       },
-    ],
-    reveals: [registry.id as EntityId],
-  };
+    ];
+  });
+  if (evidence.length === 0) return { evidence, reveals: [], notes: [{ code: "no_records" }] };
+  return { evidence, reveals: [registry!.id, ...evidence.flatMap((d) => d.view.characters)] as EntityId[] };
+}
+
+const licenseLookup: Resolver = (input, world) =>
+  licensesOf(input.target?.kind === "character" ? [input.target as Character] : [], input, world);
+
+/** Letters and digits only, in lower case: `Dr. Ann O'Neil` → `dr ann oneil`. */
+const nameWords = (s: string) => s.toLowerCase().replace(/['’]/g, "").split(/[^\p{L}\p{N}*]+/u).filter(Boolean);
+
+const NameQuery = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .refine((s) => nameWords(s).some((w) => w.replace(/\*/g, "").length >= 2), "Give a name, or at least two letters of one"),
+});
+
+/**
+ * Everyone licensed under a name: each word given is one of theirs (`*` ends a word early). People
+ * share names, so this can bring up several; the records tell them apart.
+ */
+const licenseByName: Resolver = (input, world) => {
+  const words = nameWords(NameQuery.parse(input.query ?? {}).name).map((w) => new RegExp(`^${w.replace(/\*/g, ".*")}$`, "u"));
+  const found = [...world.baked.entities.values()]
+    .filter((e): e is Character => e.kind === "character" && words.every((w) => nameWords((e as Character).name).some((n) => w.test(n))))
+    .sort((a, b) => cmpStr(a.name, b.name) || cmpStr(a.id, b.id));
+  const max = world.baked.worldRules.licenses.maxResults;
+  if (found.length > max) return { evidence: [], reveals: [], notes: [{ code: "too_many_matches", count: found.length, limit: max }] };
+  return licensesOf(found, input, world);
 };
 
 /** One license per character old enough, unless the case authored one for them. */
@@ -77,10 +102,17 @@ export const LICENSES_SUBSYSTEM: SubsystemDef = {
   label: "Driver's licenses",
   desk: "vehicles",
   vocabulary: LICENSES_VOCABULARY,
-  resolvers: { license_lookup: licenseLookup },
+  resolvers: { license_lookup: licenseLookup, license_by_name: licenseByName },
+  queries: {
+    person_name: {
+      schema: NameQuery,
+      fields: () => [{ name: "name", label: "Name", kind: "text", optional: false, hint: "Any part of the name; * = any run of letters (e.g. Al* Smith)" }],
+    },
+  },
   evidence: {
     license: {
       label: "Driver's license",
+      reference: true,
       data: License,
       columns: [
         { key: "holder", label: "Holder", format: "entity" },

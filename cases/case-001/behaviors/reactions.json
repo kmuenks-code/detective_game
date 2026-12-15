@@ -81,7 +81,7 @@
         {
           "type": "appendEvents",
           "events": [
-            { "id": "case-001:evt.gary_revised_report", "type": "email", "actors": ["case-001:char.gary"], "payload": { "to": "district manager", "subject": "revised shrink report" }, "tags": ["red_herring"], "facts": ["case-001:fact.gary_fudges_shrink"] }
+            { "id": "case-001:evt.gary_revised_report", "type": "email", "actors": ["case-001:char.gary", "campaign:org.hollis_drug"], "payload": { "to": "district manager", "subject": "revised shrink report" }, "tags": ["red_herring"], "facts": ["case-001:fact.gary_fudges_shrink"] }
           ]
         }
       ]

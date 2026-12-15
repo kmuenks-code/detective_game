@@ -50,12 +50,12 @@ export function expandSeries(list: readonly SeriesDef[], anchor: CalendarAnchor,
     occurrences(s, anchor).forEach((nominal, i) => {
       const k = i + 1;
       const at = s.recurrence.jitter > 0 ? nominal + jitterRng.int(-s.recurrence.jitter, s.recurrence.jitter) : nominal;
-      const values: Record<string, Readonly<Record<string, string>>> = {};
+      const values: Record<string, SlotValues[string]> = {};
       for (const [name, slot] of Object.entries(s.slots)) {
         values[name] = slot.order === "cycle" ? slot.values[i % slot.values.length]! : slotRngs.get(name)!.pick(slot.values);
       }
       for (const tpl of s.events) {
-        const body = substituteSlots({ actors: tpl.actors, location: tpl.location, payload: tpl.payload }, values as SlotValues);
+        const body = substituteSlots({ actors: tpl.actors, location: tpl.location, payload: tpl.payload }, values);
         const t = at + tpl.offset;
         const id = seriesInstanceId(tpl.id, k);
         const e: WorldEvent = {

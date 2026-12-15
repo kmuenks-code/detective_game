@@ -154,12 +154,17 @@ describe("CaseSave", () => {
     // A version-1 save (before milestone 6) is upgraded: no bake hash, an empty timeline.
     bad(CaseSave, save);
     const parsed = CaseSave.parse(migrateSave(JSON.parse(JSON.stringify(save))));
-    expect(parsed).toMatchObject({ schemaVersion: 2, caseHash: null });
+    expect(parsed).toMatchObject({ schemaVersion: 3, caseHash: null });
     expect(parsed.player.timeline).toEqual([]);
     expect(parsed.player.log[0]!.citations).toEqual([]); // defaults filled
     expect(Rng.fromState(parsed.rng).next()).toBe(Rng.fromState(rng.getState()).next());
-    ok(CaseSave, { ...save, schemaVersion: 2, caseHash: "abc" });
-    bad(CaseSave, migrateSave({ ...save, schemaVersion: 3, caseHash: "abc" }));
+    ok(CaseSave, migrateSave({ ...save, schemaVersion: 2, caseHash: "abc" }));
+    // A version-2 save (before milestone 8a): requests under way were already allowed.
+    const waiting = { seq: 0, actionId: "campaign:act.request_footage", requestedAt: 10, readyAt: 130 };
+    const v3 = CaseSave.parse(migrateSave({ ...save, schemaVersion: 2, caseHash: "abc", player: { ...save.player, pendingRequests: [waiting] } }));
+    expect(v3.player.pendingRequests).toMatchObject([{ stage: "records" }]);
+    expect(v3.player.consents).toEqual([]);
+    bad(CaseSave, migrateSave({ ...save, schemaVersion: 4, caseHash: "abc" }));
     expect(migrateSave("not a save")).toBe("not a save");
   });
 });

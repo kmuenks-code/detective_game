@@ -24,6 +24,14 @@
             { "driver": "case-001:char.driver_a", "truck": "case-001:veh.driver_a_truck" },
             { "driver": "case-001:char.driver_b", "truck": "case-001:veh.driver_b_truck" }
           ]
+        },
+        "script": {
+          "order": "random",
+          "values": [
+            { "drug": "oxycodone 30 mg", "quantity": 60 },
+            { "drug": "oxycodone 30 mg", "quantity": 90 },
+            { "drug": "oxycodone 30 mg", "quantity": 120 }
+          ]
         }
       },
       "events": [
@@ -32,7 +40,7 @@
           "type": "dispense",
           "actors": ["case-001:char.ruth"],
           "location": "campaign:loc.hollis_drug_pharmacy",
-          "payload": { "prescriber": "Dr. Alan Voss", "drug": "opioid", "payment": "cash", "pickup": "drive-thru" },
+          "payload": { "patient": "$pickup.driver", "prescriber": "case-001:char.voss", "drug": "$script.drug", "quantity": "$script.quantity", "payment": "cash", "pickup": "drive_thru" },
           "tags": ["conspiracy"],
           "facts": ["case-001:fact.scheme"]
         },
@@ -77,6 +85,7 @@
           "type": "inventory_report",
           "actors": ["case-001:char.gary"],
           "location": "campaign:loc.hollis_drug",
+          "payload": { "departments": ["cosmetics", "general merchandise", "controlled drugs"] },
           "tags": ["red_herring"],
           "facts": ["case-001:fact.inventory_gaps"]
         },

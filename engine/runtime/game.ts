@@ -10,6 +10,7 @@ import { checkEntry, nextEntryId, normalizeEntry, withoutEntry } from "../player
 import { Command, INTERVIEW_COMMANDS, WORKSPACE_COMMANDS, type ActCommand, type InterviewCommand, type WorkspaceCommand } from "./commands";
 import { checkInterview, converse, endByPlayer, offeredTopics, openInterview, subjectsFor } from "./conversation";
 import { knownContext } from "./known";
+import { basesFor, type BasisOffer } from "./legal";
 import { INTERVIEW_TIMES } from "../subsystems/interviews";
 import { querySpec, subsystemDef } from "../subsystems/registry";
 import type { QueryField } from "../subsystems/types";
@@ -42,6 +43,15 @@ export interface GameOptions {
   campaign?: unknown;
 }
 
+/** Something the player can aim an action at. */
+export interface ActionTargetOffer {
+  id: EntityId;
+  /** Shown only for places. */
+  travelMinutes?: number;
+  /** For actions with `authorization`: every basis open to the player for this target. `none` alone: it needs none. */
+  bases?: BasisOffer[];
+}
+
 /** An action the player can take now, as the UI shows it. Contains no hidden data. */
 export interface ActionOffer {
   id: string;
@@ -57,7 +67,7 @@ export interface ActionOffer {
   needsWindow: boolean;
   authorization?: AuthorizationKind[];
   /** Known entities it can be aimed at (absent for untargeted actions). Travel is shown only for places. */
-  targets?: { id: EntityId; travelMinutes?: number }[];
+  targets?: ActionTargetOffer[];
   /** For actions that take a query (a plate search): its inputs, for the UI. */
   queryFields?: QueryField[];
 }
@@ -96,6 +106,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     timeline: [],
     entityNotes: {},
     interviews: [],
+    consents: [],
   };
   const state: GameState = {
     caseId: b.manifest.id,
@@ -113,6 +124,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
       scheduleShifts: {},
       evidenceProvenance: {},
       interviews: {},
+      improperRequests: {},
     },
     player,
   };
@@ -237,16 +249,17 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
     const q = a.params.query === undefined ? undefined : querySpec(a.subsystem, a.params.query);
     if (q) offer.queryFields = q.fields(b.worldRules);
     if (a.target) {
-      const targets: { id: EntityId; travelMinutes?: number }[] = [];
+      const targets: ActionTargetOffer[] = [];
       for (const id of state.player.knownEntities) {
         const e = b.entities.get(id);
         if (!e || !s.targetMatches(a, e)) continue;
-        if (!a.onSite) targets.push({ id });
-        else {
+        const target: ActionTargetOffer = { id, ...(a.authorization ? { bases: basesFor(s, a, e) } : {}) };
+        if (a.onSite) {
           const site = s.siteFor(e);
           if (!site) continue;
-          targets.push(e.kind === "location" ? { id, travelMinutes: state.player.location === site ? 0 : s.travelFromPlayer(site) } : { id });
+          if (e.kind === "location") target.travelMinutes = state.player.location === site ? 0 : s.travelFromPlayer(site);
         }
+        targets.push(target);
       }
       if (targets.length === 0) continue;
       offer.targets = targets;

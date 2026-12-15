@@ -142,6 +142,17 @@ export function answer(s: Speaker, q: Question): Answer {
   return out;
 }
 
+/**
+ * Their answer to a request for a source's records. Someone who would hand over what isn't theirs
+ * to give answers just like someone who may.
+ */
+export function consentAnswer(s: Speaker, source: string, press: boolean): "agrees" | "declines" | "not_theirs" {
+  const would = [...s.ch.consentAuthority, ...(s.ch.offers ?? [])].filter((a) => (a.sourceIds as readonly string[]).includes(source));
+  if (would.length === 0) return "not_theirs";
+  const willing = press || s.memory.stance.cooperation >= s.rules.stance.guardedBelow;
+  return willing && would.some((a) => (a.when ?? []).every((c) => s.holds(c))) ? "agrees" : "declines";
+}
+
 /** Which of their knowledge is unlocked now: compare before and after showing a record. */
 export function unlockedFacts(s: Speaker): Set<string> {
   return new Set(s.ch.knowledge.filter((k) => has(s, k) && unlocked(s, k)).map((k) => k.factId as string));

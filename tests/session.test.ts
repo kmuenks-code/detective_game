@@ -52,7 +52,7 @@ describe("Session (UI facade)", () => {
     expect(s.player()).toBe(before); // stable snapshot until something changes
     expect(s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` }).ok).toBe(true);
     expect(s.player()).not.toBe(before);
-    const r = s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: s.parseTime("D-1 23:00") as number, to: -360 }, authorization: "consent" });
+    const r = s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: s.parseTime("D-1 23:00") as number, to: -360 } });
     expect(r).toMatchObject({ ok: true, result: { code: "ok" } });
     expect(s.wait("inbox").ok).toBe(true);
     expect(notified).toBe(3);
@@ -67,7 +67,7 @@ describe("Session (UI facade)", () => {
   it("refuses bad commands with reasons and changes nothing", () => {
     const s = open();
     const before = s.player();
-    const r = s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" });
+    const r = s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 } });
     expect(r.ok).toBe(false);
     expect(s.player()).toBe(before);
     expect(s.wait("inbox").ok).toBe(false);
@@ -91,7 +91,7 @@ describe("Session (UI facade)", () => {
   it("browses held records across kinds: search, pivot, group, nearby, saved filters", () => {
     const s = open();
     s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` });
-    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" });
+    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 } });
     s.act({ action: "campaign:act.registration_lookup", query: { plate: "TOY-001" } });
     s.wait("inbox");
     const p = s.player();
@@ -133,7 +133,7 @@ describe("Session (UI facade)", () => {
   it("keeps a timeline: drafts from records, entries, layout and backlinks", () => {
     const s = open();
     s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` });
-    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" });
+    s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 } });
     s.wait("inbox");
     const p = s.player();
     const vanOnCam = Object.values(p.evidence).find((e) => e.item.data["plate"] === "TOY-001")!.item;
@@ -209,7 +209,7 @@ describe("Session (UI facade)", () => {
     const seen: unknown[] = [s.caseInfo(), s.offers()];
     const steps = [
       s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` }),
-      s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 }, authorization: "consent" }),
+      s.act({ action: "campaign:act.request_footage", target: MAIN_CAM, window: { from: -480, to: -360 } }),
       s.act({ action: "campaign:act.registration_lookup", query: { plate: "TOY-001" } }),
       s.act({ action: "campaign:act.interview", target: `${NS}:char.employee` }),
       s.act({ action: "campaign:act.license_lookup", target: `${NS}:char.employee` }),

@@ -76,6 +76,7 @@ describe("available actions", () => {
     // Untargeted records actions (plate searches, registration lookups) are always on offer; the
     // footage request waits until a camera is known, and no plate reader exists in this case.
     expect(offers.map((o) => o.id)).toEqual([
+      "campaign:act.find_person",
       "campaign:act.interview",
       "campaign:act.license_lookup",
       "campaign:act.media_appeal",
@@ -95,7 +96,15 @@ describe("available actions", () => {
     const offers = availableActions(rt, run(rt, [V(loc("bakery"))]));
     const req = offers.find((o) => o.id === "campaign:act.request_footage")!;
     expect(req).toMatchObject({ timeCost: 15, processingTime: 120, needsWindow: true, authorization: ["consent", "subpoena"] });
-    expect(req.targets).toEqual([{ id: `${NS}:src.bakery_camera` }]);
+    expect(req.targets).toEqual([
+      {
+        id: `${NS}:src.bakery_camera`,
+        bases: [
+          { kind: "consent", from: `${NS}:org.bakery`, minutes: 240 },
+          { kind: "subpoena", minutes: 240, minCitations: 1 },
+        ],
+      },
+    ]);
   });
 });
 
@@ -120,16 +129,19 @@ describe("rejected commands leave the state unchanged", () => {
   it("records requests need a source the player knows, a past window and a legal basis", () => {
     const at = run(rt, [V(loc("bakery"))]);
     const cam = `${NS}:src.bakery_camera`;
+    const org = { authorization: "consent", consentFrom: `${NS}:org.bakery` };
     const bad = (cmd: object, message: RegExp) => {
       const r = step(rt, at, { type: "act", action: "campaign:act.request_footage", target: cam, citations: [], ...cmd } as never);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.errors.join("\n")).toMatch(message);
     };
-    bad({ authorization: "consent" }, /needs a time window/);
-    bad({ authorization: "consent", window: { from: 0, to: 600 } }, /into the future/);
+    bad({ ...org }, /needs a time window/);
+    bad({ ...org, window: { from: 0, to: 600 } }, /into the future/);
     bad({ window: { from: -60, to: 0 } }, /needs a legal basis/);
     bad({ authorization: "warrant", window: { from: -60, to: 0 } }, /can't be done under "warrant"/);
-    bad({ authorization: "consent", window: { from: -60, to: 0 }, citations: [`${NS}:ev.r9_1`] }, /don't hold evidence/);
+    bad({ authorization: "consent", window: { from: -60, to: 0 } }, /needs someone's consent/);
+    bad({ authorization: "consent", consentFrom: `${NS}:char.owner`, window: { from: -60, to: 0 } }, /hasn't agreed/);
+    bad({ authorization: "subpoena", window: { from: -60, to: 0 }, citations: [`${NS}:ev.r9_1`] }, /don't hold evidence/);
   });
 
   it("malformed commands", () => {

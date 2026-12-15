@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { InterviewExchange, InterviewRecord, PlayerState, QuestionOffer, Session } from "../../engine/public";
+import { RecordPicker, recordLine } from "./RecordPicker";
 import { formatDuration, labelOf } from "./useSession";
 
 interface Props {
@@ -9,9 +10,6 @@ interface Props {
   onShowRecords: (label: string, ids: readonly string[]) => void;
   onOpenPerson: (id: string) => void;
 }
-
-/** How many records the "show a record" list offers at once. */
-const SHOW_LIMIT = 8;
 
 /**
  * The interview going on (its transcript, the questions, and records to show) and the transcripts
@@ -118,14 +116,6 @@ function Shown({ session, x, onShowRecords }: { session: Session; x: InterviewEx
       </button>
     </>
   );
-}
-
-/** A record in one line: when, where from, and what it says. */
-function recordLine(session: Session, id: string): string {
-  const { evidence } = session.player();
-  const v = evidence[id as keyof typeof evidence]?.item;
-  if (!v) return id;
-  return [v.eventTime === undefined ? "" : session.formatTime(v.eventTime), labelOf(session, v.source), session.summary(v)].filter(Boolean).join(" · ");
 }
 
 function Talk({ session, player, interview }: { session: Session; player: PlayerState; interview: InterviewRecord }) {
@@ -235,35 +225,24 @@ const SUBJECT_GROUPS = [
   { kind: "object", label: "Things" },
   { kind: "phone", label: "Phones" },
   { kind: "organization", label: "Organizations" },
+  { kind: "source", label: "Records and cameras" },
 ];
 
 /** Finds one of the player's records and shows it to the person. */
 function ShowForm({ session, minutes, onStep }: { session: Session; minutes: number; onStep: StepDone }) {
-  const [find, setFind] = useState("");
-  const rows = session.query({ ...(find.trim() ? { text: find.trim() } : {}), sort: { key: "@time", dir: -1 } }).rows;
   return (
     <fieldset>
       <legend>Show a record</legend>
-      <input aria-label="Find a record to show" placeholder="find a record…" value={find} onChange={(e) => setFind(e.target.value)} />
-      {rows.length === 0 ? (
-        <p className="muted">{find.trim() ? "No records match." : "You have no records yet."}</p>
-      ) : (
-        <ul className="to-show" aria-label="Records to show">
-          {rows.slice(0, SHOW_LIMIT).map((r) => {
-            const { evidence } = session.player();
-            const v = evidence[r.id as keyof typeof evidence]!.item;
-            return (
-              <li key={r.id}>
-                <button type="button" onClick={() => onStep(session.showRecord(r.id))}>
-                  Show ({formatDuration(minutes)})
-                </button>{" "}
-                <span className="muted">{session.evidenceColumns(v.category, v.subtype)?.label}</span> {recordLine(session, r.id)}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {rows.length > SHOW_LIMIT && <p className="muted">{rows.length - SHOW_LIMIT} more: search to narrow them down, or open a record and show it from there.</p>}
+      <RecordPicker
+        session={session}
+        findLabel="Find a record to show"
+        listLabel="Records to show"
+        control={(id) => (
+          <button type="button" onClick={() => onStep(session.showRecord(id))}>
+            Show ({formatDuration(minutes)})
+          </button>
+        )}
+      />
     </fieldset>
   );
 }

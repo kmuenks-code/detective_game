@@ -16,7 +16,7 @@ const RIVER = `${NS}:loc.river_lot`;
 
 const FOOTAGE: Command[] = [
   V(MAIN_ST),
-  { type: "act", action: "campaign:act.request_footage" as never, target: MAIN_CAM as never, window: { from: -480, to: -360 }, authorization: "consent", citations: [] },
+  { type: "act", action: "campaign:act.request_footage" as never, target: MAIN_CAM as never, window: { from: -480, to: -360 }, citations: [] },
   { type: "wait", until: "inbox" },
 ];
 

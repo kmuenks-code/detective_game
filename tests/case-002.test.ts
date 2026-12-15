@@ -41,13 +41,13 @@ describe("case-002 (toy hit-and-run)", () => {
   it("the clerk is off by a quarter of an hour; the driver lies until shown the plate read (interviews, data only)", () => {
     const clerk = run(rt, [ACT("interview", { target: `${NS}:char.clerk` as never })]).player.interviews[0]!.exchanges[0]!;
     expect(clerk.answer[1]).toMatch(/dark green pickup at the pumps around 21:30/); // seen at 21:20
-    const driver = solved.player.interviews[0]!;
+    const driver = solved.player.interviews[1]!;
     expect(driver.exchanges.map((x) => x.answer[0])).toEqual(["What's this about?", "I was home all evening.", "All right, I was out in my truck. I left around 21:00 to get gas."]);
     expect(driver.endedAt).toBe(solved.player.ended!.at);
   });
 
   it("keeps a timeline over its records with no case-specific code (workspace, after the case ends)", () => {
-    const record = items(solved, 1).find((v) => v.subtype === "vehicle")!;
+    const record = items(solved, 2).find((v) => v.subtype === "vehicle")!;
     const r = step(rt, solved, { type: "timeline_add", entry: { lane: "confirmed", from: record.eventTime!, text: "A pickup at the gas station", place: record.locations[0], evidence: [record.id] } } as never);
     if (!r.ok) throw new Error(r.errors.join("; "));
     expect(r.state.player.timeline).toMatchObject([{ id: "t1", lane: "confirmed", evidence: [record.id] }]);
@@ -59,7 +59,7 @@ describe("case-002 (toy hit-and-run)", () => {
   });
 
   it("the gas station camera sees the pickup with a partial plate and the driver as a description", () => {
-    const footage = items(solved, 1);
+    const footage = items(solved, 2);
     const pickup = footage.filter((v) => v.subtype === "vehicle" && v.data["color"] === "dark green" && v.data["bodyType"] === "pickup");
     // Arriving, parking and the clerk's sighting are one stretch of footage: one record.
     expect(pickup).toHaveLength(1);
@@ -74,7 +74,7 @@ describe("case-002 (toy hit-and-run)", () => {
   });
 
   it("the crossing camera (low quality) sees the pickup but no plate", () => {
-    const s = run(rt, [ACT("visit", { target: `${NS}:loc.crossing` as never }), ACT("request_footage", { target: `${NS}:src.crossing_camera` as never, window: { from: -625, to: -615 }, authorization: "subpoena" }), { type: "wait", until: "inbox" }]);
+    const s = run(rt, [ACT("visit", { target: `${NS}:loc.crossing` as never }), ACT("request_footage", { target: `${NS}:src.crossing_camera` as never, window: { from: -625, to: -615 } }), { type: "wait", until: "inbox" }]);
     const seen = items(s, 1).filter((v) => v.subtype === "vehicle");
     expect(seen.find((v) => v.eventTime === -620)).toMatchObject({ data: { color: "dark green", bodyType: "pickup", plate: null, plateRead: "none" } });
     // The cyclist is seen; the driver, inside the cab, is not.

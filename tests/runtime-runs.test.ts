@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { validateRun } from "../compiler/validate/run";
+import type { Command } from "../engine/runtime/commands";
 import { availableActions, fromSave, gameHash, startGame, step, toSave } from "../engine/runtime/game";
 import type { Resolver, ResolverInput } from "../engine/runtime/resolvers";
-import { fileData, readScript, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
+import { by, fileData, getConsent, readScript, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
 
 const NS = "case-000";
 const loc = (s: string) => `${NS}:loc.${s}`;
 const MAIN_CAM = `${NS}:src.main_st_camera`;
+const OWNER = `${NS}:char.owner`;
 const BAKERY_CAM = `${NS}:src.bakery_camera`;
 const request = (target: string, from: number, to: number) =>
-  ({ type: "act", action: "campaign:act.request_footage", target, window: { from, to }, authorization: "consent", citations: [] }) as never;
+  ({ type: "act", action: "campaign:act.request_footage", target, window: { from, to }, citations: [] }) as unknown as Command;
 
 describe("records requests and the inbox", () => {
   it("are filed, then arrive after the world-rules processing time", () => {
@@ -30,7 +32,7 @@ describe("records requests and the inbox", () => {
     expect(item.evidence.length).toBeGreaterThan(5);
     expect(item.evidence[0]).toBe(`${NS}:ev.r1_1`);
     const views = item.evidence.map((id) => s.player.evidence[id]!.item);
-    expect(views.every((v) => v.category === "cctv" && v.acquiredAt === 161 && v.legalBasis === "consent")).toBe(true);
+    expect(views.every((v) => v.category === "cctv" && v.acquiredAt === 161 && v.legalBasis === "none")).toBe(true);
     // The street camera is good enough to read the van's whole plate; the data never names the vehicle id.
     expect(views.find((v) => v.data["plate"] === "TOY-001")).toMatchObject({ subtype: "vehicle", eventTime: -409 });
     expect(JSON.stringify(views)).not.toContain(`${NS}:veh.`);
@@ -49,7 +51,7 @@ describe("records requests and the inbox", () => {
       return { evidence: [], reveals: [] };
     };
     const rt = toyRuntime(toyRaw(), { cctv_pull: spy });
-    run(rt, [V(loc("bakery")), V(loc("main_street")), request(BAKERY_CAM, -600, 0), request(MAIN_CAM, -600, 0), WAIT(300)]);
+    run(rt, [V(loc("bakery")), V(loc("main_street")), ...getConsent(OWNER, BAKERY_CAM), { ...request(BAKERY_CAM, -600, 0), ...by(OWNER) }, request(MAIN_CAM, -600, 0), WAIT(300)]);
     const [bakery, main] = seen;
     // The bakery's budget recorder keeps 2 days (override); the street camera the world default (30 days).
     expect(bakery!.retainedFrom).toBe(bakery!.requestedAt - 2880);

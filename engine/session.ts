@@ -78,6 +78,10 @@ export interface ActInput {
   window?: TimeWindow;
   query?: QueryValues;
   authorization?: AuthorizationKind;
+  /** For consent: the person who agreed, or the organization to ask. */
+  consentFrom?: string;
+  /** For a subpoena or warrant: ids of the records cited as grounds. */
+  citations?: string[];
 }
 
 /** A question for the person being interviewed (see `interviewQuestions`). */
@@ -378,13 +382,14 @@ export class Session {
         for (const a of spec.about ?? []) for (const f of Object.keys(a.fields)) fields.add(f as PersonFieldId);
       }
     }
-    // Requests still on their way have answered nothing yet.
-    const pending = new Set(player.pendingRequests.map((r) => r.seq));
+    // Requests still on their way, or refused, have answered nothing.
+    const refused = player.inbox.filter((i) => i.notes.some((n) => n.code === "denied"));
+    const unanswered = new Set([...player.pendingRequests, ...refused].map((r) => r.seq));
     const checks: PersonCheck[] = [];
     for (const e of player.log) {
       const action = this.#rt.baked.actions.get(e.actionId);
       const answers = action && subsystemDef(action.subsystem)?.personChecks?.[action.resolve];
-      if (answers && e.target && e.result === "ok" && !pending.has(e.seq)) checks.push({ person: e.target, at: e.at, fields: answers });
+      if (answers && e.target && e.result === "ok" && !unanswered.has(e.seq)) checks.push({ person: e.target, at: e.at, fields: answers });
     }
     return personPage(id, { records: this.#records(), ctx, fields, checks, notes: player.entityNotes[id as keyof typeof player.entityNotes] ?? "" });
   }

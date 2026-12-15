@@ -48,6 +48,8 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
   }
   const plates = cols.filter((c) => c.format === "plate" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, value: item.data[c.key] as string }));
 
+  const names = cols.filter((c) => c.format === "name" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, label: c.label, value: item.data[c.key] as string }));
+
   const span = Number.parseInt(minutes, 10);
   const near = Number.isFinite(span) && span >= 0 ? session.nearby(item.id, span, scope) : [];
   const held = player.evidence;
@@ -94,7 +96,10 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
         </div>
         <div>
           <dt>Legal basis</dt>
-          <dd>{item.legalBasis ?? "none"}</dd>
+          <dd>
+            {item.legalBasis ?? "none"}
+            {item.consentBy ? `: ${labelOf(session, item.consentBy)} agreed` : ""}
+          </dd>
         </div>
         {delivery && (
           <div>
@@ -125,6 +130,13 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
                 </button>
               </>
             )}
+          </li>
+        ))}
+        {names.map((n) => (
+          <li key={n.key}>
+            <button type="button" className="link" onClick={() => onFilter({ ...EMPTY_FILTER, fieldKey: n.key, fieldOp: "eq", fieldValue: n.value })}>
+              Every record with {n.label.toLowerCase()} {n.value}
+            </button>
           </li>
         ))}
         {plates.map((p) => (

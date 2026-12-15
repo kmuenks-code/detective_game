@@ -1,5 +1,5 @@
-import type { z } from "zod";
-import type { EntityKind } from "../model/ids";
+import { z } from "zod";
+import { CharId, parseId, type EntityKind } from "../model/ids";
 
 /**
  * Checked vocabulary (DESIGN §9 milestone 4, §11.1): the names case data may use for event types,
@@ -43,10 +43,11 @@ export interface EventTypeDef {
 }
 
 /**
- * Value formats that identify an entity across records (a plate; later a phone number, an account).
- * An attribute marked with one is matched against evidence columns of the same format.
+ * Value formats that identify an entity across records (a plate, a person's name; later a phone
+ * number, an account). An attribute marked with one is matched against evidence columns of the same
+ * format. `name` is a character's own name: two people can share one, so it never proves identity.
  */
-export type IdentifierFormat = "plate";
+export type IdentifierFormat = "plate" | "name";
 
 export interface AttrDef {
   name: string;
@@ -73,6 +74,11 @@ export interface AttrDef {
 export interface LinkDef {
   from: readonly EntityKind[];
   to: readonly EntityKind[];
+  /**
+   * Whoever or whatever it leads to is whose business the linked thing is (an owner, a user, the
+   * place covered): a record about them is grounds for a court order on it (engine/runtime/legal.ts).
+   */
+  connects?: boolean;
   doc: string;
 }
 
@@ -93,6 +99,15 @@ export const refIf = (key: string, v: unknown, mustBeActor = false): PayloadRef[
   const id = str(v);
   return id ? [{ key, id, mustBeActor }] : [];
 };
+
+/**
+ * Someone a record names: a character, or plain text for a person who isn't in the case (the
+ * background customers of a pharmacy). Either way a record shows only the name.
+ */
+export const Party = z.union([CharId, z.string().trim().min(1)]);
+
+/** The reference in a `Party`, if it is a character rather than plain text. */
+export const partyRef = (key: string, v: unknown): PayloadRef[] => (typeof v === "string" && parseId(v) ? refIf(key, v) : []);
 
 /** Payload references for every string in an array. */
 export const refsIn = (key: string, v: unknown): PayloadRef[] =>

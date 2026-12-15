@@ -611,15 +611,22 @@ button.link.danger {
   padding: 0 4px;
   font-size: 12px;
 }
-.talk fieldset {
+.talk fieldset,
+.basis fieldset {
   border: 1px solid var(--line);
   border-radius: 4px;
   margin: 10px 0;
 }
-.talk .to-show {
+.talk .to-show,
+.basis .to-show {
   list-style: none;
   padding: 0;
 }
-.talk .to-show li {
+.basis select {
+  max-width: 100%;
+}
+
+.talk .to-show li,
+.basis .to-show li {
   margin: 4px 0;
 }
