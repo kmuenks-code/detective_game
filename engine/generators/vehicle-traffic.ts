@@ -20,7 +20,9 @@ import { GenerationError, type GeneratorContext, type GeneratorDef, type Generat
  *    but only one that could physically get there from its previous pass. So the same car shows
  *    up at several cameras, and the output is physically consistent by construction.
  * 3. Vehicles are created the first time they're seen (`veh.gen.NNNN`), with attributes from the
- *    world-rule catalog (fork `vehicle_attrs`) and a plate unique across every vehicle in the case.
+ *    world-rule catalog (fork `vehicle_attrs`) and a plate unique within its state. The state is
+ *    the setting's (or case's) `plates.home`, or for a `plates.outOfState.share` of vehicles one of
+ *    the listed states by weight (fork `vehicle_state`).
  * 4. With world rules `background.names`, each vehicle also gets a registered owner, a background
  *    person `char.gen.NNNN` named from the catalog (fork `vehicle_owners`), so registration
  *    lookups return a realistic list of strangers.
@@ -64,6 +66,9 @@ const MAX_PICKS = 8;
 const MAX_PLATE_TRIES = 1000;
 
 const pad = (n: number, width: number) => String(n).padStart(width, "0");
+
+/** A plate is unique within its issuing state. */
+export const plateKey = (state: string, plate: string) => `${state} ${plate}`;
 
 function drawPasses(config: VehicleTrafficConfig, ctx: GeneratorContext): Pass[] {
   const profile = ctx.rules.background.trafficProfiles[config.profile]!;
@@ -109,16 +114,26 @@ function generate(configs: readonly VehicleTrafficConfig[], ctx: GeneratorContex
   }
   passes.sort((a, b) => a.t - b.t || (a.config.id < b.config.id ? -1 : a.config.id > b.config.id ? 1 : 0) || a.seq - b.seq);
 
-  // Plates already in use (authored vehicles), so generated ones never collide.
+  const plateCfg = ctx.plates;
+  if (!plateCfg) throw new GenerationError(sorted[0]!.id, `vehicle_traffic needs plate states: set "plates": { "home": "<state>" } in the setting or case manifest`);
+
+  // Plates already in use (authored vehicles), so generated ones never collide. A plate is unique
+  // within its issuing state.
   const plates = new Set<string>();
   for (const e of ctx.entities.values()) {
     const plate = e.attrs[VEHICLE_ATTR.plate];
-    if (typeof plate === "string") plates.add(plate);
+    const state = e.attrs[VEHICLE_ATTR.plateState];
+    if (typeof plate === "string") plates.add(plateKey(typeof state === "string" ? state : plateCfg.home, plate));
   }
 
   const poolRng = ctx.rng.fork("vehicle_pool");
   const attrRng = ctx.rng.fork("vehicle_attrs");
   const ownerRng = ctx.rng.fork("vehicle_owners");
+  // Its own fork, so adding plate states left every other attribute draw where it was.
+  const stateRng = ctx.rng.fork("vehicle_state");
+  const away = plateCfg.outOfState;
+  const awayStates = away ? Object.entries(away.states).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([s, w]) => [s, w!] as const) : [];
+  const drawState = (): string => (away && away.share > 0 && stateRng.chance(away.share) ? stateRng.weighted(awayStates) : plateCfg.home);
   const names = ctx.rules.background.names;
   const classWeights = vrules.fleet.map((c, i) => [i, c.count * c.weight] as const);
   const fleet = new Map<string, FleetVehicle>(); // "class:index" → vehicle
@@ -128,16 +143,18 @@ function generate(configs: readonly VehicleTrafficConfig[], ctx: GeneratorContex
   const materialize = (slot: string, generatorId: string): FleetVehicle => {
     vehicleCount++;
     const id = `${ctx.namespace}:veh.gen.${pad(vehicleCount, 4)}`;
+    const state = drawState();
     let plate = makePlate(vrules.platePattern, attrRng);
-    for (let i = 0; plates.has(plate); i++) {
+    for (let i = 0; plates.has(plateKey(state, plate)); i++) {
       if (i >= MAX_PLATE_TRIES) throw new GenerationError(generatorId, `Can't find a free plate for pattern "${vrules.platePattern}"`);
       plate = makePlate(vrules.platePattern, attrRng);
     }
-    plates.add(plate);
+    plates.add(plateKey(state, plate));
     const attrs = {
       [VEHICLE_ATTR.bodyType]: attrRng.weighted(vrules.bodyTypes.map((b) => [b.value, b.weight] as const)),
       [VEHICLE_ATTR.color]: attrRng.weighted(vrules.colors.map((c) => [c.value, c.weight] as const)),
       [VEHICLE_ATTR.plate]: plate,
+      [VEHICLE_ATTR.plateState]: state,
     };
     const links: { rel: string; to: string }[] = [];
     if (names) {

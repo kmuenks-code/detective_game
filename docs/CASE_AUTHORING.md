@@ -130,6 +130,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `t0Calendar` | ISO local datetime | when T0 is on the calendar, e.g. `"2026-03-10T07:00"`. **Required if the case has generators**: they follow the time of day and the day of the week. Otherwise optional, display only |
 | `t0DayNumber` | int, optional | the day number of T0's calendar day, for the `"D<day> HH:MM"` notation (§3). Case 001: `1` (the report is filed on Day 1) |
 | `setting` | slug, optional | the setting package to load from `settings/<setting>/` (§5.4) |
+| `plates` | `{ home, outOfState? }`, optional | plate states (§5.1), **only for a case with no setting**: a setting sets its own (§5.4), and giving both is a load error. Required (here or in the setting) when the case has any vehicle or `vehicle_traffic` generator. `home` is a USPS state code (`"OH"`); `outOfState` is `{ share, states }`, the share (0–1) of background vehicles with plates from elsewhere and the relative weight of each state (`{ "PA": 2, "MI": 1 }`). The toy cases use `{ "home": "OH" }` (case-000) and `{ "home": "MN" }` (case-002) |
 | `seed` | string, optional | the bake seed (§11). Defaults to the case id. Fixed per case: every player gets the same world |
 | `subsystems` | slug[] (≥ 1) | evidence subsystems this case uses. Every action, consent authority and `hasEvidenceMatching.category` must name one of these. The case gets the standard actions of these subsystems |
 | `startLocation` | `loc` id, optional | where the player is at T0 (the station, say). Without it, the first trip takes world rules `travel.defaultMinutes` |
@@ -164,7 +165,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `links` | `{ rel, to }[]`, default `[]` | `rel` is a registered link type (`owned_by`, `employed_by`, `covers`, `registered_to`...) joining the kinds it is registered for; `to` must exist |
 | `initialLocation` | `loc` id, optional | where a movable entity is **at T0**. Afterwards it changes only through relocation effects (§7.3); conditions test it with `entityAt` |
 
-**Vehicle attributes.** `plate`, `color`, `bodyType` (`sedan`, `pickup`, `van`, `tow_truck`...), `make` and `registeredSince` (a GameTime), the same keys generated vehicles get, so cameras, plate readers and registration lookups treat authored and background vehicles alike. Plates must be unique across all vehicles, generated ones included. A `registered_to` link (to a character or organization) makes a registration record (§14.4).
+**Vehicle attributes.** `plate`, `plateState`, `color`, `bodyType` (`sedan`, `pickup`, `van`, `tow_truck`...), `make` and `registeredSince` (a GameTime), the same keys generated vehicles get, so cameras, plate readers and registration lookups treat authored and background vehicles alike. `plateState` is the issuing state as a USPS code (`"OH"`, `"PA"`; the 50 states and DC). Leave it out for a local vehicle: the loader fills in the home state (`plates.home` of the setting or case, §4, §5.4). Give it only for an out-of-state plate. A plate is unique **within its state** across all vehicles, generated ones included: `TOY-001` may exist in Ohio and Pennsylvania, but not twice in Ohio. A `registered_to` link (to a character or organization) makes a registration record (§14.4).
 
 **Places with parts.** When different parts of one place are seen by different cameras, or matter separately (a store's pharmacy, its rear lot), make each part a location of its own with a `part_of` link to the whole, and travel-table edges between them (usually 1 minute). Put each event at the part where it happens. A camera `covers` the parts it sees; a visit to the whole reveals its parts and their cameras (§7.4). The engine doesn't otherwise treat a part as inside its whole: an event at the pharmacy is not "at the store" for cameras covering only the store.
 
@@ -211,7 +212,7 @@ Places and things that outlive one case (the town's streets, its drug store, the
 
 ```
 settings/<setting-id>/
-  setting.json           { "schemaVersion": 1, "id": "bellwether", "name": "Bellwether, Ohio", "description"? }
+  setting.json           { "schemaVersion": 1, "id": "bellwether", "name": "Bellwether, Ohio", "plates"?, "description"? }
   world/                 { "entities": [...], "travel": [...] }
   overrides/             { "overrides": [...] }    world-rule overrides with in-world reasons (§9)
 ```
@@ -222,6 +223,7 @@ settings/<setting-id>/
 - Setting overrides apply before the case's; a case may override a setting value again, with its own reason.
 - Errors name the setting's files, e.g. `settings/bellwether/world/roads.json: travel[3]: …`.
 - Rule of thumb: put it in the setting if it would still exist, unchanged, in a later case in this town.
+- **Plates.** `setting.json` `plates` sets the town's plate states, the same shape as the case manifest's (§4): the home state, and the share and mix of out-of-state traffic. It's a fact about the town, so a case in a setting doesn't set its own. Bellwether: `{ "home": "OH", "outOfState": { "share": 0.05, "states": { "IN": 1, "KY": 1, "MI": 1, "PA": 1, "WV": 1 } } }`, Ohio's neighboring states.
 
 ---
 
@@ -417,10 +419,12 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.interview` | `interviews` | a character | `actionTimes.interview` |
 | `campaign:act.request_footage` | `cctv` | a source with `sourceType: cctv`; takes a time `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.cctv` |
 | `campaign:act.pull_plate_reads` | `vehicles` | a source with `sourceType: plate_reader`; a `window` | `actionTimes.request_filing`, results after `requestTimes.plate_reader` |
-| `campaign:act.search_plate_reads` | `vehicles` | none; a `window` and query `plate` (a pattern, §14.3); searches every reader | as above |
-| `campaign:act.registration_lookup` | `vehicles` | none; query `registration` (`plate?`, `bodyType?`, `color?`, `make?`: a plate or a make is required) | `actionTimes.registration_lookup`, immediate |
+| `campaign:act.search_plate_reads` | `vehicles` | none; a `window` and query `plate` (a pattern, §14.3, and an optional `state`); searches every reader | as above |
+| `campaign:act.registration_lookup` | `vehicles` | none; query `registration` (`plate?`, `state?`, `bodyType?`, `color?`, `make?`: a plate or a make is required) | `actionTimes.registration_lookup`, immediate |
 | `campaign:act.vehicles_by_owner` | `vehicles` | a known character or organization: vehicles registered to it, or listing it as a driver | `actionTimes.registration_lookup`, immediate |
 | `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
+
+**Desks.** The UI groups actions by desk, the office the player goes to: Field, People, Vehicles / DMV, Cameras, Phones & Digital, Records, Business & Financial, Public (§14.6). An action's desk is its subsystem's, so case data never names a desk, and a case-local action sits on the desk of the subsystem it names.
 
 Their times come from world rules (§9), so the same action costs the same in every case. A case changes one only with an override and an in-world reason. Reactions to standard actions (an appeal alarming someone) are case **behavior rules**, not changes to the action. A case may not define an action whose slug repeats a standard action's (`case-000:act.interview` is an error).
 
@@ -640,6 +644,7 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 - **One shared fleet.** All traffic generators in a case draw from the town fleet in world rules, so the same car turns up at several cameras, and a few regulars pass often. A vehicle only passes a location if it could have got there from its previous pass under the travel table, so traffic is physically consistent by construction.
 - **Each generator has its own random stream**, so adding a generator doesn't change another's pass times (though which car makes each pass can change).
 - Only generated vehicles are used. Authored vehicles appear only in authored events for now (see the gaps below).
+- **Plate states.** Each generated vehicle's plate is from the home state, or, for a `plates.outOfState.share` of them, from one of the listed states by weight (§4, §5.4). States come from their own random stream (`vehicle_state`), so changing the out-of-state mix never moves a plate, body type, color or pass. A `vehicle_traffic` generator needs `plates` (in the setting or case); without it the case doesn't load.
 - **Owners.** With world rules `background.names`, each generated vehicle is registered to a generated background person (`char.gen.NNNN`, caseRole `bystander`, a name from the catalog), drawn from its own random stream (`vehicle_owners`), so adding names never moves a pass.
 
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
@@ -704,7 +709,7 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 | knowledge | a knowledge entry has no source (§6.3), or a `conveys` event has nobody who knew the fact yet | `case-000:char.owner knows "…" but has no source: …` |
 | travel (warning) | a road edge is longer than a path through other places (§5.3) | `… ↔ … is listed as 30 min, but the road graph has a 12-min path through other places, so this entry is never used` |
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs) or red herrings (characters with caseRole `red_herring`) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
-| generated | a plate is used twice; generated data outside its generator's window | `Plate "TOY-001" is already used by case-000:veh.van` |
+| generated | a plate is used twice in one state; generated data outside its generator's window | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
 
@@ -733,7 +738,7 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events, and is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
-- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo`, `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15). Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15). Its state is in ES private fields. It offers no save yet (a save holds the hidden world runtime); `tests/session.test.ts` walks everything it returns for hidden keys.
 - The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
 - Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
 - `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` the Session builds from known entities only. ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time` and the subsystem type declarations, so it can't read provenance, the event log or truth.
@@ -753,7 +758,7 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | Kind of name | Where it's used | Examples (owner) |
 |---|---|---|
 | event type | `events[].type`, series and appended-event templates | `meeting`, `trip`, `source_outage` (core); `vehicle_pass`, `vehicle_registration` (vehicles); `call` (phone); `tip_call` (tips) |
-| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `build`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
+| attribute | `attrs` of an entity or character, per kind (and per source type) | `name`, `description`, `note`, `address`, `heightCm`, `build`, `sourceType`, `retention` (core); `quality` for `cctv` sources (cctv); `plate`, `plateState`, `bodyType`, `color`, `make`, `registeredSince` (vehicles) |
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `business_records`, `access_log`... |
 
@@ -761,13 +766,15 @@ Built subsystems: `cctv`, `vehicles`, `field`, `interviews`, `media`. The others
 
 **Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
 
+An identifier can be **qualified** by another public attribute that scopes it (`qualifiedBy`): a plate is unique only within its state, so `plate` is qualified by `plateState`. A record column names its qualifier column (`qualifier: "state"`). When the record has a value there, a known entity matches only if its qualifier agrees: "everything involving this Ohio car" skips a Pennsylvania plate with the same number. A record with no qualifier value (a partly read camera plate) still matches on the plate alone.
+
 **Character attributes** for cameras: `heightCm` (a number) and `build` (`slight`, `medium`, `heavy`). A camera shows height as a band (short below 165 cm, average to 180, tall above).
 
 ### 14.2 CCTV (`cctv`)
 
 A camera (`sourceType: "cctv"`, `covers` one or more places, optional `quality` 0–1, default `cctv.defaultQuality`) records every vehicle and person that an event places at a covered place, inside the requested window and its retention, up to the moment of the request. One record per **appearance**: a subject's sightings at one covered place that overlap or follow each other within `cctv.mergeWithinMinutes` (default 5) are one record, spanning them all and deriving from all their events. So a witness's sighting of a car and the car's `vehicle_pass` a minute earlier make one row, not two. Sightings further apart are separate records: if a character's events at a place leave a gap longer than the window, the footage shows them twice.
 
-- **Vehicle** (`subtype: vehicle`): color, body type, make (if quality ≥ `makeMinQuality`), plate, direction (from a `vehicle_pass`), and `until` for a stay. The plate is full at quality ≥ `plateFullMin`, partial (some characters `?`) at ≥ `platePartialMin`, else none. Which characters a partial plate loses is fixed for that camera, the record's first event and the vehicle, so pulling the same footage twice reads the same. A full plate identifies the vehicle (`shows`).
+- **Vehicle** (`subtype: vehicle`): color, body type, make (if quality ≥ `makeMinQuality`), plate, state (only on a full plate read: a plate too blurred to read fully doesn't show its state either), direction (from a `vehicle_pass`), and `until` for a stay. The plate is full at quality ≥ `plateFullMin`, partial (some characters `?`) at ≥ `platePartialMin`, else none. Which characters a partial plate loses is fixed for that camera, the record's first event and the vehicle, so pulling the same footage twice reads the same. A full plate identifies the vehicle (`shows`).
 - **Person** (`subtype: person`): height band, build, face (`clear` at quality ≥ `identifyMinQuality`, else `unclear`; `hidden` if `concealed` in **every** event of the record: one clear look is enough, so mark `concealed` on each event that shows the hidden face) and a name **only** if the face is clear and the player already knows that person. Otherwise the record is a description, and the person stays unidentified, even if the player meets them later: the footage doesn't change, the player compares.
 - **Gap** (`subtype: gap`): a `source_outage` overlapping the window. Nothing is recorded inside it.
 - Not recorded: `unseen` characters, people riding inside a vehicle (`trip`, `vehicle_pass`), events that aren't observable (`cell_ping`).
@@ -777,13 +784,13 @@ Records never carry entity ids for what they don't identify: an unnamed figure h
 
 ### 14.3 Plate readers (`vehicles`)
 
-A reader (`sourceType: "plate_reader"`, `covers` places) reads the full plate of every `vehicle_pass` at a covered place (`subtype: read`: plate, direction). Pull one reader's log for a window, or **search** every reader for a plate pattern: `?` is one character, `*` any run, the whole plate must match, case is ignored, and a pattern needs at least two known characters (`AB?-12*`). A search reveals the readers that hit. Readers have retention `retention.plate_reader` and outages like cameras.
+A reader (`sourceType: "plate_reader"`, `covers` places) reads the full plate and its issuing state of every `vehicle_pass` at a covered place (`subtype: read`: plate, state, direction). Pull one reader's log for a window, or **search** every reader for a plate pattern: `?` is one character, `*` any run, the whole plate must match, case is ignored, and a pattern needs at least two known characters (`AB?-12*`). A search can also be limited to one state. A search reveals the readers that hit. Readers have retention `retention.plate_reader` and outages like cameras.
 
 ### 14.4 Registration (`vehicles`)
 
 **The registry.** Registration records come from the case's vehicle registry: a source with `"sourceType": "vehicle_registry"` (a `name` is what the player sees, e.g. "Motor vehicle registry"). A case, or its setting, with any `registered_to` vehicle needs **exactly one**; `case:check` reports a missing or second one. Bellwether's is `campaign:src.vehicle_registry`. A lookup reveals it.
 
-Registration records derive from `vehicle_registration` events (actors `[vehicle, owner, ...listed drivers]`). The vehicles subsystem derives one at bake for each vehicle with a `registered_to` link (its `listed_driver` links become the listed drivers), dated `attrs.registeredSince` (or `registration.defaultSince`), tagged `background`. **Author the event yourself** when the registration matters to the story: an authored one replaces the derived one and can carry facts and tags. A lookup returns each vehicle's latest registration on record at the time of the lookup (`subtype: registration`, source the registry: plate, make, color, body type, owner and listed drivers as entity columns, owner kind, since), identifies the vehicle, the owner and the listed drivers, and reveals them.
+Registration records derive from `vehicle_registration` events (actors `[vehicle, owner, ...listed drivers]`). The vehicles subsystem derives one at bake for each vehicle with a `registered_to` link (its `listed_driver` links become the listed drivers), dated `attrs.registeredSince` (or `registration.defaultSince`), tagged `background`. **Author the event yourself** when the registration matters to the story: an authored one replaces the derived one and can carry facts and tags. A lookup returns each vehicle's latest registration on record at the time of the lookup (`subtype: registration`, source the registry: plate, state, make, color, body type, owner and listed drivers as entity columns, owner kind, since), identifies the vehicle, the owner and the listed drivers, and reveals them.
 
 **Fleet vehicles.** A company vehicle is `registered_to` the company; give it `listed_driver` links to the people named on the registration. "Vehicles by owner" on a person finds the vehicles they own **and** those listing them, so a name in another record can lead to a company truck. `driven_by` is different: it's a fact about the world (who usually drives), not part of any record. Over `registration.maxResults` matches, the lookup returns only a `too_many_matches` note (the time is still spent). Background vehicles have generated owners (§11.1), so a partial plate can lead to a stranger.
 
@@ -791,6 +798,23 @@ Registration records derive from `vehicle_registration` events (actors `[vehicle
 
 - `cases/case-000` (the borrowed van) is the engine test case.
 - `cases/case-002` (a hit-and-run at a rural crossing) is a second toy case built only from these mechanisms. It shows how they combine: a camera that reads a partial plate, a low-quality camera that reads none, a plate reader, a registration lookup on a partial plate, a witness who misremembers, and a driver who lies. `tests/fixtures/scripts/case-002-solve.json` solves it.
+
+### 14.6 Desks (milestone 5.5)
+
+Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the action panel shows one tab per desk, in this order, with the desks a case's actions don't use left out:
+
+| Desk | Label | Subsystems |
+|---|---|---|
+| `field` | Field | `field` (visit); later canvass, search operations, physical/forensic |
+| `people` | People | `interviews` |
+| `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers) |
+| `cameras` | Cameras | `cctv` |
+| `phones` | Phones & Digital | milestone 8: `phone`, `location_data`, `social` |
+| `records` | Records | milestone 8: `police_records`, `public_records`, `institutional` |
+| `business` | Business & Financial | milestone 8: `business_records`, `access_logs`, `financial`, `travel` |
+| `public` | Public | `media`; later `tips` |
+
+A new subsystem picks its desk in its `SubsystemDef`; the registry rejects an unknown desk. Offers carry `desk`, and `Session.caseInfo().desks` lists the case's desks in order. Waiting is a command, not an action, and sits under the desks.
 
 ---
 

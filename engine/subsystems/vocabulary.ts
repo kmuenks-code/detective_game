@@ -48,6 +48,11 @@ export const ATTR_REGISTRY: readonly Owned<AttrDef>[] = VOCABULARIES.flatMap((v)
 
 for (const a of ATTR_REGISTRY) {
   if (a.def.identifier && !a.def.public) throw new Error(`Attribute "${a.def.name}" (${a.owner}) is an identifier, so it must be public`);
+  const q = a.def.qualifiedBy;
+  if (q !== undefined) {
+    const qa = ATTR_REGISTRY.find((b) => b.def.name === q && a.def.kinds.every((k) => b.def.kinds.includes(k)));
+    if (!a.def.identifier || !qa?.def.public) throw new Error(`Attribute "${a.def.name}" (${a.owner}): qualifiedBy needs an identifier and a public attribute "${q}" of the same kinds`);
+  }
 }
 
 /** Every subsystem id a manifest may list: built ones and ones with only a vocabulary so far. */

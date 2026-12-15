@@ -13,6 +13,8 @@ const select = (label: string, optionText: RegExp) => {
 };
 const type = (label: string, value: string, scope: HTMLElement = document.body) =>
   fireEvent.change(within(scope).getByLabelText(label, { exact: true, selector: "input" }), { target: { value } });
+const tab = (name: string | RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
+const action = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("UI smoke test", () => {
   it("opens the toy case, requests footage and a registration, and browses, pivots, groups and saves filters", async () => {
@@ -21,18 +23,25 @@ describe("UI smoke test", () => {
     await screen.findByLabelText("Clock");
     expect(screen.getByLabelText("Clock").textContent).toBe("D0 07:00");
 
-    select("Action", /^Visit$/);
+    // Actions sit on desks, in a fixed order; a case shows only the desks its subsystems use.
+    const desks = within(screen.getByRole("tablist", { name: "Desks" })).getAllByRole("tab");
+    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Public"]);
+    expect(screen.getByRole("tab", { name: "Field" }).getAttribute("aria-selected")).toBe("true");
+
+    action(/^Visit/);
     select("Target", /Main Street/);
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     expect(screen.getByRole("status").textContent).toMatch(/Visit: done/);
 
-    select("Action", /Request camera footage/);
+    tab("Cameras");
+    action(/^Request camera footage/);
     select("Target", /main st camera/);
     const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
     type("From", "D-1 23:00", act);
     type("To", "D0 01:00", act);
     select("Legal basis", /consent/);
-    expect(screen.getByText(/results 2 h 00 min later/)).toBeTruthy();
+    expect(screen.getByText(/^Takes .*; results 2 h 00 min later/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Request camera footage .*results 2 h 00 min later/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     expect(screen.getByRole("status").textContent).toMatch(/Results will arrive at D0 09:41/);
 
@@ -40,7 +49,10 @@ describe("UI smoke test", () => {
     expect(screen.getByLabelText("Clock").textContent).toBe("D0 09:41");
 
     // A registration lookup comes back at once; the registry is its source.
-    select("Action", /Look up vehicle registration/);
+    tab("Vehicles / DMV");
+    expect(screen.getByRole("button", { name: /^Look up vehicle registration/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Request camera footage/ })).toBeNull();
+    action(/^Look up vehicle registration/);
     type("Plate", "TOY-001", act);
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
 
@@ -55,8 +67,18 @@ describe("UI smoke test", () => {
     expect(rows()).toBe(2);
     expect(within(table()).getByText("Motor vehicle registry")).toBeTruthy();
 
+    // Workspaces: switching to Known and back keeps the evidence browser as it was.
+    tab(/^Known/);
+    expect(screen.queryByRole("table")).toBeNull();
+    tab("Evidence");
+    expect((screen.getByPlaceholderText("search all records…") as HTMLInputElement).value).toBe("TOY-001");
+    expect(rows()).toBe(2);
+
     // Pivot from a known entity: everything involving the van, and how each record involves it.
-    fireEvent.click(screen.getByRole("button", { name: "Records involving white van TOY-001" }));
+    tab(/^Known/);
+    expect(screen.getByText("plate state: OH")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Records involving white van TOY-001 (OH)" }));
+    expect(screen.getByRole("tab", { name: "Evidence" }).getAttribute("aria-selected")).toBe("true");
     expect((screen.getByPlaceholderText("search all records…") as HTMLInputElement).value).toBe("");
     expect(rows()).toBe(2);
     expect(within(table()).getAllByText("plate")).toHaveLength(2);
@@ -95,6 +117,7 @@ describe("UI smoke test", () => {
     fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "TOY-001" } });
     expect(rows()).toBe(1);
     expect(within(table()).getAllByText("TOY-001")).toHaveLength(1);
+    expect(within(table()).getByText("OH")).toBeTruthy(); // a full plate read shows the state
     expect(within(table()).getByText("D0 00:11")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "" } });
     const firstTime = () => within(table()).getAllByRole("row")[1]!.querySelector("td")!.textContent;

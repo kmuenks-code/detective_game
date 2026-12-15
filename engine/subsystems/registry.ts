@@ -1,5 +1,6 @@
 import type { Resolver } from "../runtime/resolvers";
 import { CCTV_SUBSYSTEM } from "./cctv";
+import { DESKS } from "./desks";
 import { FIELD, INTERVIEWS, MEDIA } from "./field";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
 import { VEHICLES_SUBSYSTEM } from "./vehicles";
@@ -17,6 +18,17 @@ export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEnt
 export const SUBSYSTEM_ORDER: readonly string[] = Object.keys(SUBSYSTEMS).sort();
 
 for (const id of IMPLEMENTED_SUBSYSTEMS) if (!SUBSYSTEMS[id]) throw new Error(`Subsystem "${id}" is marked implemented but not registered`);
+
+for (const s of Object.values(SUBSYSTEMS)) {
+  if (!DESKS.some((d) => d.id === s.desk)) throw new Error(`Subsystem "${s.id}" names unknown desk "${s.desk}"`);
+  for (const [subtype, spec] of Object.entries(s.evidence)) {
+    for (const c of spec.columns) {
+      if (c.qualifier !== undefined && !spec.columns.some((o) => o.key === c.qualifier)) {
+        throw new Error(`${s.id}.${subtype}: column "${c.key}" names qualifier column "${c.qualifier}", which it doesn't have`);
+      }
+    }
+  }
+}
 
 /** Resolver key → the resolver and the subsystem it belongs to. */
 export const SUBSYSTEM_RESOLVERS: Readonly<Record<string, { resolver: Resolver; subsystem: string }>> = (() => {

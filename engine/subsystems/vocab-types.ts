@@ -62,6 +62,11 @@ export interface AttrDef {
    * vehicle's plate against plate reads and camera plates). Only for public attributes.
    */
   identifier?: IdentifierFormat;
+  /**
+   * For an identifier: another public attribute that scopes it (a plate is unique only within its
+   * state). A record whose qualifier column has a value matches only when the values agree.
+   */
+  qualifiedBy?: string;
   doc: string;
 }
 

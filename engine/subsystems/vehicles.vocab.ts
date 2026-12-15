@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { Slug, VehId } from "../model/ids";
+import { UsState } from "../model/plates";
 import { GameTime } from "../model/time";
 import { refIf, type Vocabulary } from "./vocab-types";
 
 /** Attribute and link names the vehicles subsystem (and the traffic generator) read. */
 export const VEHICLE_ATTR = {
   plate: "plate",
+  plateState: "plateState",
   bodyType: "bodyType",
   color: "color",
   make: "make",
@@ -20,7 +22,22 @@ export const VEHICLE_REGISTRY = "vehicle_registry";
 export const VEHICLES_VOCABULARY: Vocabulary = {
   owner: "vehicles",
   attrs: [
-    { name: VEHICLE_ATTR.plate, kinds: ["vehicle"], schema: z.string().min(1), public: true, identifier: "plate", doc: "License plate. Unique across every vehicle in the case." },
+    {
+      name: VEHICLE_ATTR.plate,
+      kinds: ["vehicle"],
+      schema: z.string().min(1),
+      public: true,
+      identifier: "plate",
+      qualifiedBy: "plateState",
+      doc: "License plate. Plate and plateState together are unique across every vehicle in the case.",
+    },
+    {
+      name: VEHICLE_ATTR.plateState,
+      kinds: ["vehicle"],
+      schema: UsState,
+      public: true,
+      doc: "The state that issued the plate (USPS code). Default: the setting's (or case's) plates.home.",
+    },
     { name: VEHICLE_ATTR.bodyType, kinds: ["vehicle"], schema: Slug, public: true, doc: "Body type slug: sedan, suv, pickup, van, tow_truck..." },
     { name: VEHICLE_ATTR.color, kinds: ["vehicle"], schema: z.string().min(1), public: true, doc: "Color as a witness or camera would name it." },
     { name: VEHICLE_ATTR.make, kinds: ["vehicle"], schema: z.string().min(1), public: true, doc: "Make (and model), e.g. a registration record shows it." },

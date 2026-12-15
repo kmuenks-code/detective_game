@@ -8,6 +8,9 @@ const KIND_LABELS: Record<string, string> = {
   source: "Records sources",
 };
 
+/** An attribute name as words: `plateState` → "plate state". */
+const attrLabel = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+
 /** What the player knows about, grouped by kind, with each entity's public attributes and a link to every record involving it. */
 export function KnownEntities({ session, player, onRecords }: { session: Session; player: PlayerState; onRecords: (id: string) => void }) {
   const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined);
@@ -34,7 +37,7 @@ export function KnownEntities({ session, player, onRecords }: { session: Session
                     .filter(([name]) => name !== "name")
                     .map(([name, v]) => (
                       <div key={name} className="attr">
-                        {name}: {String(v).replace(/_/g, " ")}
+                        {attrLabel(name)}: {String(v).replace(/_/g, " ")}
                       </div>
                     ))}
                 </li>

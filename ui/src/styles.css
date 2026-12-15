@@ -1,4 +1,4 @@
-/* Plain working styles (milestones 4 and 5). The desk look comes later. */
+/* Plain working styles (milestones 4 to 5.5). The desk look comes later. */
 :root {
   --ink: #1d1f22;
   --muted: #6b7078;
@@ -298,4 +298,76 @@ button.link.small {
     position: static;
     max-height: none;
   }
+}
+
+/* Desks and workspaces (milestone 5.5) */
+.desk-tabs,
+.workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+.desk-tab,
+.workspace-tab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  color: var(--muted);
+  margin-bottom: -1px;
+}
+.desk-tab {
+  font-size: 12.5px;
+  padding: 3px 8px;
+}
+.workspace-tab {
+  font-size: 14px;
+  padding: 6px 14px;
+}
+.desk-tab.active,
+.workspace-tab.active {
+  background: white;
+  color: var(--ink);
+  border-color: var(--line);
+  font-weight: 600;
+}
+.workspace-tabs {
+  margin-bottom: 12px;
+}
+.desk {
+  padding-top: 8px;
+}
+.action-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.action-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+}
+.action-card:hover {
+  border-color: var(--accent);
+}
+.action-card.selected {
+  border-color: var(--accent);
+  background: #eef4fa;
+}
+.action-cost {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.action-form {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--accent);
+  background: #fafbfc;
 }

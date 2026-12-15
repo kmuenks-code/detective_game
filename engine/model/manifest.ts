@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CaseNamespace, CtrId, EntityId, FlagId, LocId, Slug, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
+import { PlatesConfig } from "./plates";
 import { Duration } from "./time";
 import { NoiseSettings } from "./world-rules";
 
@@ -55,6 +56,8 @@ export const CaseManifest = z.strictObject({
    * businesses are loaded first, and the case refers to them by their `campaign:` ids.
    */
   setting: Slug.optional(),
+  /** Plate states, for a case with no setting (a setting sets its own; giving both is an error). */
+  plates: PlatesConfig.optional(),
   subsystems: z.array(SubsystemId).min(1),
   /** Where the player is at T0 (e.g. the station). Without it, the first trip takes world rules travel.defaultMinutes. */
   startLocation: LocId.optional(),

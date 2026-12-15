@@ -15,6 +15,7 @@ import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, ru
 import type { KnownEntity } from "./query/context";
 import { PART_OF } from "./subsystems/core.vocab";
 import { attrsFor } from "./subsystems/vocabulary";
+import { DESKS } from "./subsystems/desks";
 import { evidenceSpec, subsystemDef } from "./subsystems/registry";
 import type { ColumnSpec } from "./subsystems/types";
 import { jsonClone } from "./util/clone";
@@ -43,6 +44,8 @@ export interface CaseInfo {
   timeLimit: number;
   /** The subsystems the case uses, for grouping evidence. */
   subsystems: { id: string; label: string }[];
+  /** The desks the case's actions sit on, in display order. */
+  desks: { id: string; label: string }[];
 }
 
 export interface EntityCard {
@@ -112,6 +115,7 @@ export class Session {
       briefing: m.briefing,
       timeLimit: m.timeLimit,
       subsystems: m.subsystems.map((id) => ({ id, label: subsystemDef(id)?.label ?? id })),
+      desks: deskList(new Set([...this.#rt.baked.actions.values()].map((a) => subsystemDef(a.subsystem)?.desk).filter((d) => d !== undefined))),
     };
   }
 
@@ -292,6 +296,11 @@ export class Session {
   }
 }
 
+/** The desks in `used`, in display order. */
+function deskList(used: ReadonlySet<string>): { id: string; label: string }[] {
+  return DESKS.filter((d) => used.has(d.id)).map((d) => ({ id: d.id, label: d.label }));
+}
+
 function publicAttrs(e: Entity | Character): Record<string, string | number | boolean> {
   const st = e.attrs["sourceType"];
   const allowed = new Set(attrsFor(e.kind, typeof st === "string" ? st : undefined).filter((a) => a.def.public).map((a) => a.def.name));
@@ -305,10 +314,12 @@ function publicAttrs(e: Entity | Character): Record<string, string | number | bo
 /** An entity's public identifier attributes (a vehicle's plate), for cross-referencing records. */
 function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
   const st = e.attrs["sourceType"];
-  const out: { format: NonNullable<KnownEntity["identifiers"][number]["format"]>; value: string }[] = [];
+  const out: KnownEntity["identifiers"][number][] = [];
   for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
     const v = e.attrs[a.def.name];
-    if (a.def.identifier && a.def.public && typeof v === "string") out.push({ format: a.def.identifier, value: v });
+    if (!a.def.identifier || !a.def.public || typeof v !== "string") continue;
+    const q = a.def.qualifiedBy === undefined ? undefined : e.attrs[a.def.qualifiedBy];
+    out.push({ format: a.def.identifier, value: v, ...(typeof q === "string" ? { qualifier: q } : {}) });
   }
   return out;
 }
@@ -320,7 +331,8 @@ export function entityLabel(e: Entity | Character): string {
   if (typeof name === "string") return name;
   if (e.kind === "vehicle") {
     const parts = [e.attrs["color"], e.attrs["make"] ?? e.attrs["bodyType"], e.attrs["plate"]].filter((x): x is string => typeof x === "string");
-    if (parts.length) return parts.join(" ").replace(/_/g, " ");
+    const state = e.attrs["plateState"];
+    if (parts.length) return parts.join(" ").replace(/_/g, " ") + (typeof state === "string" && typeof e.attrs["plate"] === "string" ? ` (${state})` : "");
   }
   const slug = e.id.slice(e.id.indexOf(".") + 1);
   return slug.replace(/[._]/g, " ");

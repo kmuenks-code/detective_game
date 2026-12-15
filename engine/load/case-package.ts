@@ -6,6 +6,7 @@ import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
 import { CaseManifest } from "../model/manifest";
+import type { PlatesConfig } from "../model/plates";
 import { SettingManifest } from "../model/setting";
 import { SeriesDef } from "../model/series";
 import { TravelEntry } from "../model/travel";
@@ -19,6 +20,7 @@ import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
 import { SUBSYSTEMS, SUBSYSTEM_RESOLVERS, querySpec } from "../subsystems/registry";
+import { VEHICLE_ATTR } from "../subsystems/vehicles.vocab";
 import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
 import { applyOverrides } from "./overrides";
 import { anchorFrom, resolveTimeNotation } from "./time-notation";
@@ -151,6 +153,8 @@ export interface LoadedCase {
   campaign: CampaignContext;
   /** The setting the case takes place in, if any. Its entities, travel and overrides are merged in above. */
   setting?: SettingManifest | undefined;
+  /** Plate states (from the setting, else the case). Authored vehicles without plateState already have `home`. */
+  plates?: PlatesConfig | undefined;
   /** Files present in folders that this milestone doesn't load yet. */
   skipped: readonly string[];
   /** Problems that don't stop the case from loading (e.g. a subsystem the data needs isn't listed). */
@@ -318,6 +322,20 @@ export function buildCase(
 
   if (!manifestResult.success || !campaignResult.success) return { ok: false, errors };
 
+  // Plate states come from the setting, or from the case when it has none: never both.
+  if (setting?.manifest.plates && manifestResult.data.plates) {
+    errors.push({ file: raw.manifest.path, path: "plates", message: `The setting "${setting.manifest.id}" already sets plates: a case in a setting doesn't set its own` });
+  }
+  const plates = setting?.manifest.plates ?? manifestResult.data.plates;
+  const firstVehicle = collections.entities.find((l) => l.value.kind === "vehicle") ?? collections.generators.find((l) => l.value.type === "vehicle_traffic");
+  if (firstVehicle && !plates) {
+    errors.push({
+      file: firstVehicle.file,
+      path: formatPath(firstVehicle.path),
+      message: `The case has vehicles (or vehicle traffic), but no plate states: set "plates": { "home": "<state>" } in the ${raw.setting ? "setting" : "case"} manifest`,
+    });
+  }
+
   const parsed: ParsedCase = { manifest: manifestResult.data, setting, collections, campaign: campaignResult.data, standardActions };
   errors.push(...checkIntegrity(parsed));
   const vocabulary = checkVocabulary(parsed);
@@ -419,8 +437,13 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     characters.set(ch.id, { ...ch, knowledge: [...ch.knowledge, ...(knowledgeByChar.get(ch.id) ?? [])] });
   }
 
+  // A vehicle's plate is from the home state unless it says otherwise.
+  const plates = parsed.setting?.manifest.plates ?? parsed.manifest.plates;
   const entities = new Map<string, Entity | Character>();
-  for (const { value: e } of c.entities) entities.set(e.id, e);
+  for (const { value: e } of c.entities) {
+    const fill = e.kind === "vehicle" && plates && e.attrs[VEHICLE_ATTR.plateState] === undefined;
+    entities.set(e.id, fill ? { ...e, attrs: { ...e.attrs, [VEHICLE_ATTR.plateState]: plates.home } } : e);
+  }
   for (const ch of characters.values()) entities.set(ch.id, ch);
 
   const events = c.events
@@ -472,6 +495,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules, skipped: string[])
     origins,
     campaign: parsed.campaign,
     setting: parsed.setting?.manifest,
+    plates,
     skipped,
   };
 }

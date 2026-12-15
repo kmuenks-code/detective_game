@@ -38,6 +38,8 @@ export const VehicleSeen = z.strictObject({
   make: Nullable(z.string()),
   /** The plate as read: full, partial with `?` for unreadable characters, or null. */
   plate: Nullable(z.string()),
+  /** The plate's issuing state: legible only on a full read. */
+  state: Nullable(z.string()),
   plateRead: z.enum(["full", "partial", "none"]),
   direction: Nullable(z.string()),
 });
@@ -201,6 +203,7 @@ const cctvPull: Resolver = (input, world) => {
             bodyType: str(ent.attrs[VEHICLE_ATTR.bodyType]),
             make: quality >= rules.makeMinQuality ? str(ent.attrs[VEHICLE_ATTR.make]) : null,
             plate: shown,
+            state: plateRead === "full" ? str(ent.attrs[VEHICLE_ATTR.plateState]) : null,
             plateRead,
             direction: s.direction,
           },
@@ -268,6 +271,7 @@ export function checkSourceProvenance(i: ProvenanceInput, projected: (e: WorldEv
 export const CCTV_SUBSYSTEM: SubsystemDef = {
   id: CCTV,
   label: "CCTV",
+  desk: "cameras",
   vocabulary: CCTV_VOCABULARY,
   resolvers: { cctv_pull: cctvPull },
   evidence: {
@@ -278,7 +282,8 @@ export const CCTV_SUBSYSTEM: SubsystemDef = {
         { key: "color", label: "Color", format: "text" },
         { key: "bodyType", label: "Body", format: "enum" },
         { key: "make", label: "Make", format: "text" },
-        { key: "plate", label: "Plate", format: "plate" },
+        { key: "plate", label: "Plate", format: "plate", qualifier: "state" },
+        { key: "state", label: "State", format: "enum" },
         { key: "direction", label: "Direction", format: "enum" },
         { key: "until", label: "Until", format: "time" },
       ],

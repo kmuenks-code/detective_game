@@ -6,6 +6,7 @@
   "timeLimit": 2880,
   "t0Calendar": "2026-03-10T07:00",
   "seed": "case-000",
+  "plates": { "home": "OH" },
   "subsystems": ["interviews", "cctv", "vehicles", "media", "field"],
   "startLocation": "case-000:loc.station",
   "knownAtStart": [

@@ -7,7 +7,7 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { jsonClone } from "../util/clone";
 import { Command, type ActCommand, type DeleteQueryCommand, type SaveQueryCommand } from "./commands";
-import { querySpec } from "../subsystems/registry";
+import { querySpec, subsystemDef } from "../subsystems/registry";
 import type { QueryField } from "../subsystems/types";
 import { resolverTable, type Resolver } from "./resolvers";
 import { Sim, type ActionResult, type GameState } from "./sim";
@@ -43,6 +43,8 @@ export interface ActionOffer {
   id: string;
   label: string;
   subsystem: string;
+  /** The desk the UI groups it under (its subsystem's desk). */
+  desk: string;
   /** Player time, not counting travel. */
   timeCost: number;
   /** For records requests: how long results take to arrive. */
@@ -170,6 +172,7 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
       id: a.id,
       label: a.label,
       subsystem: a.subsystem,
+      desk: subsystemDef(a.subsystem)?.desk ?? a.subsystem,
       timeCost: s.timeOf(a.timeCost, b.worldRules.actionTimes),
       onSite: a.onSite,
       needsWindow: a.params.window,

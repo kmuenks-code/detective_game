@@ -11,7 +11,7 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "fb316a59d27534a81759439807ce9e43";
+const GOLDEN_HASH = "a68a5b59479e9b739e09747374a71942";
 
 describe("bake", () => {
   const baked = bakeRaw();

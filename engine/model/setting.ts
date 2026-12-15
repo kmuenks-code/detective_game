@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Slug } from "./ids";
+import { PlatesConfig } from "./plates";
 
 /**
  * A setting: a shared place (a town, its roads, public cameras and plate readers, businesses) that
@@ -12,5 +13,7 @@ export const SettingManifest = z.strictObject({
   id: Slug,
   name: z.string().min(1),
   description: z.string().optional(),
+  /** The town's plate states: the home state and out-of-state traffic. */
+  plates: PlatesConfig.optional(),
 });
 export type SettingManifest = z.infer<typeof SettingManifest>;

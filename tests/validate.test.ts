@@ -216,11 +216,18 @@ describe("noise budget", () => {
 });
 
 describe("generated data", () => {
-  it("plates are unique across all vehicles", () => {
+  it("plates are unique within their state across all vehicles", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[12].attrs.plate", /Plate "TOY-001" is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[12].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
+  });
+
+  it("the same plate may be issued in two states", () => {
+    const f = findingsOf((raw) => {
+      fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001", plateState: "PA" } });
+    });
+    expect(f.filter((x) => /Plate "TOY-001"/.test(x.message))).toEqual([]);
   });
 });
 

@@ -82,7 +82,7 @@ describe("Session (UI facade)", () => {
 
   it("shows entity cards only for known entities, with public attributes only", () => {
     const s = open();
-    expect(s.entityCard(`${NS}:veh.van`)).toEqual({ id: `${NS}:veh.van`, kind: "vehicle", label: "white van TOY-001", attrs: { bodyType: "van", color: "white", plate: "TOY-001" } });
+    expect(s.entityCard(`${NS}:veh.van`)).toEqual({ id: `${NS}:veh.van`, kind: "vehicle", label: "white van TOY-001 (OH)", attrs: { bodyType: "van", color: "white", plate: "TOY-001", plateState: "OH" } });
     expect(s.entityCard(`${NS}:char.neighbor`)).toBeUndefined(); // not known at the start
     const cam = s.act({ action: "campaign:act.visit", target: `${NS}:loc.main_street` }) && s.entityCard(MAIN_CAM);
     expect(cam?.attrs).toEqual({}); // quality and retention are not public

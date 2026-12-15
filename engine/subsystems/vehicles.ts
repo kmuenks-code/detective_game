@@ -4,6 +4,7 @@ import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { CharId, EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
 import { parseId } from "../model/ids";
+import { US_STATES, UsState } from "../model/plates";
 import { GameTime } from "../model/time";
 import type { ResultNote } from "../model/state";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
@@ -29,11 +30,14 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 export const PlateRead = z.strictObject({
   plate: z.string(),
+  /** The issuing state, as the reader recorded it. */
+  state: z.string().nullable(),
   direction: z.string().nullable(),
 });
 
 export const Registration = z.strictObject({
   plate: z.string(),
+  state: z.string().nullable(),
   make: z.string().nullable(),
   color: z.string().nullable(),
   bodyType: z.string().nullable(),
@@ -45,9 +49,10 @@ export const Registration = z.strictObject({
   since: GameTime,
 });
 
-const PlateQuery = z.strictObject({ plate: PlatePattern });
+const PlateQuery = z.strictObject({ plate: PlatePattern, state: UsState.optional() });
 const RegistrationQuery = z.strictObject({
   plate: PlatePattern.optional(),
+  state: UsState.optional(),
   bodyType: z.string().trim().min(1).optional(),
   color: z.string().trim().min(1).optional(),
   make: z.string().trim().min(1).optional(),
@@ -58,7 +63,7 @@ function readerReliability(world: ResolverWorld): number {
 }
 
 /** Every vehicle_pass one reader logged in [from, to], skipping its outages; gap records for those. */
-function readerLog(world: ResolverWorld, reader: Entity | Character, from: number, to: number, requestedAt: number, plate?: RegExp): EvidenceDraft[] {
+function readerLog(world: ResolverWorld, reader: Entity | Character, from: number, to: number, requestedAt: number, plate?: RegExp, state?: string): EvidenceDraft[] {
   const covered = coveredLocations(reader);
   const reliability = readerReliability(world);
   const events = world.events().filter((e) => e.t <= requestedAt);
@@ -72,6 +77,8 @@ function readerLog(world: ResolverWorld, reader: Entity | Character, from: numbe
     const p = veh ? str(veh.attrs[VEHICLE_ATTR.plate]) : null;
     if (!veh || !p) continue;
     if (plate && !plateMatches(plate, p)) continue;
+    const st = str(veh.attrs[VEHICLE_ATTR.plateState]);
+    if (state !== undefined && st !== state) continue;
     out.push({
       view: {
         category: VEHICLES as SubsystemId,
@@ -80,7 +87,7 @@ function readerLog(world: ResolverWorld, reader: Entity | Character, from: numbe
         eventTime: e.t,
         characters: [],
         locations: [e.location as LocId],
-        data: { plate: p, direction: str(e.payload["direction"]) },
+        data: { plate: p, state: st, direction: str(e.payload["direction"]) },
         reliability,
       },
       derivedFrom: [e.id as EvtId],
@@ -123,7 +130,7 @@ const searchPlateReads: Resolver = (input, world) => {
       reveals.add(r.id);
     }
     if (kept.from > kept.to) continue;
-    const hits = readerLog(world, r, kept.from, kept.to, input.requestedAt, pattern);
+    const hits = readerLog(world, r, kept.from, kept.to, input.requestedAt, pattern, q.state);
     if (hits.length) reveals.add(r.id);
     evidence.push(...hits);
   }
@@ -171,6 +178,7 @@ function registrationDraft(world: ResolverWorld, registry: Entity | Character, e
         locations: [],
         data: {
           plate,
+          state: str(veh.attrs[VEHICLE_ATTR.plateState]),
           make: str(veh.attrs[VEHICLE_ATTR.make]),
           color: str(veh.attrs[VEHICLE_ATTR.color]),
           bodyType: str(veh.attrs[VEHICLE_ATTR.bodyType]),
@@ -214,6 +222,7 @@ const registrationLookup: Resolver = (input, world) => {
     if (!veh) return false;
     const plate = str(veh.attrs[VEHICLE_ATTR.plate]);
     if (pattern && (!plate || !plateMatches(pattern, plate))) return false;
+    if (q.state !== undefined && veh.attrs[VEHICLE_ATTR.plateState] !== q.state) return false;
     if (q.bodyType !== undefined && veh.attrs[VEHICLE_ATTR.bodyType] !== q.bodyType) return false;
     return contains(veh.attrs[VEHICLE_ATTR.color], q.color) && contains(veh.attrs[VEHICLE_ATTR.make], q.make);
   });
@@ -256,10 +265,12 @@ function bakeRegistrations(ctx: BakeEventsContext): { events: WorldEvent[]; orig
 }
 
 const plateField = { name: "plate", label: "Plate", kind: "text" as const, hint: "? = one unknown character, * = any run (e.g. AB?-12*)" };
+const stateField = { name: "state", label: "State", kind: "select" as const, optional: true, options: [...US_STATES] };
 
 export const VEHICLES_SUBSYSTEM: SubsystemDef = {
   id: VEHICLES,
   label: "Vehicles",
+  desk: "vehicles",
   vocabulary: VEHICLES_VOCABULARY,
   resolvers: {
     plate_reader_pull: pullPlateReads,
@@ -268,11 +279,12 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
     registration_by_owner: vehiclesByOwner,
   },
   queries: {
-    plate: { schema: PlateQuery, fields: () => [{ ...plateField, optional: false }] },
+    plate: { schema: PlateQuery, fields: () => [{ ...plateField, optional: false }, stateField] },
     registration: {
       schema: RegistrationQuery,
       fields: (rules) => [
         { ...plateField, optional: true },
+        stateField,
         { name: "bodyType", label: "Body type", kind: "select", optional: true, options: (rules.background.vehicles?.bodyTypes ?? []).map((b) => b.value) },
         { name: "color", label: "Color", kind: "text", optional: true },
         { name: "make", label: "Make", kind: "text", optional: true },
@@ -284,7 +296,8 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
       label: "Plate read",
       data: PlateRead,
       columns: [
-        { key: "plate", label: "Plate", format: "plate" },
+        { key: "plate", label: "Plate", format: "plate", qualifier: "state" },
+        { key: "state", label: "State", format: "enum" },
         { key: "direction", label: "Direction", format: "enum" },
       ],
     },
@@ -292,7 +305,8 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
       label: "Vehicle registration",
       data: Registration,
       columns: [
-        { key: "plate", label: "Plate", format: "plate" },
+        { key: "plate", label: "Plate", format: "plate", qualifier: "state" },
+        { key: "state", label: "State", format: "enum" },
         { key: "color", label: "Color", format: "text" },
         { key: "bodyType", label: "Body", format: "enum" },
         { key: "make", label: "Make", format: "text" },

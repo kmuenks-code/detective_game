@@ -2,11 +2,20 @@ import { useEffect, useState } from "react";
 import type { ActInput, ActionOffer, AuthorizationKind, PlayerState, QueryValues, ResultNote, Session } from "../../engine/public";
 import { formatDuration, labelOf } from "./useSession";
 
-/** Choose an action, its target, window, legal basis and query; see the cost; do it. Plus waiting. */
+/**
+ * Actions grouped by desk (the office the player goes to: Field, Vehicles / DMV, Cameras…). Pick a
+ * desk, then an action card; fill in its target, window, legal basis and query; see the cost; do it.
+ * Waiting sits under the desks, always in reach.
+ */
 export function ActionPanel({ session, player }: { session: Session; player: PlayerState }) {
+  const desks = session.caseInfo().desks;
   const offers = player.ended ? [] : session.offers();
+  const [deskId, setDeskId] = useState("");
   const [actionId, setActionId] = useState("");
-  const offer = offers.find((o) => o.id === actionId);
+  const open = (d: string) => offers.some((o) => o.desk === d);
+  const desk = deskId && open(deskId) ? deskId : (desks.find((d) => open(d.id))?.id ?? "");
+  const deskOffers = offers.filter((o) => o.desk === desk);
+  const offer = deskOffers.find((o) => o.id === actionId);
   const [target, setTarget] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -64,32 +73,54 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   };
 
   return (
-    <section className="panel">
+    <section className="panel act">
       <h2>Act</h2>
-      <label>
-        Action{" "}
-        <select value={actionId} onChange={(e) => setActionId(e.target.value)}>
-          <option value="">Choose…</option>
-          {offers.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
+      <div className="desk-tabs" role="tablist" aria-label="Desks">
+        {desks.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="tab"
+            id={`desk-${d.id}`}
+            aria-selected={d.id === desk}
+            className={d.id === desk ? "desk-tab active" : "desk-tab"}
+            disabled={!open(d.id)}
+            onClick={() => {
+              setDeskId(d.id);
+              setActionId("");
+            }}
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" aria-labelledby={desk ? `desk-${desk}` : undefined} className="desk">
+        {deskOffers.length === 0 && <p className="muted">{player.ended ? "The case is closed." : "Nothing to do here yet."}</p>}
+        <ul className="action-cards">
+          {deskOffers.map((o) => (
+            <li key={o.id}>
+              <button type="button" className={o.id === actionId ? "action-card selected" : "action-card"} aria-pressed={o.id === actionId} onClick={() => setActionId(o.id === actionId ? "" : o.id)}>
+                <span className="action-label">{o.label}</span> <span className="action-cost">{costHint(o)}</span>
+              </button>
+            </li>
           ))}
-        </select>
-      </label>
+        </ul>
 
-      {offer && <OfferFields session={session} offer={offer} {...{ target, setTarget, from, setFrom, to, setTo, auth, setAuth, query, setQuery }} />}
-
-      {offer && (
-        <p className="cost">
-          Takes {formatDuration(offer.timeCost + travel)}
-          {travel ? ` (${formatDuration(travel)} travel)` : ""}
-          {offer.processingTime !== undefined ? `; results ${formatDuration(offer.processingTime)} later` : ""}
-        </p>
-      )}
-      <button type="button" disabled={!offer} onClick={submit}>
-        Do it
-      </button>
+        {offer && (
+          <div className="action-form">
+            <OfferFields session={session} offer={offer} {...{ target, setTarget, from, setFrom, to, setTo, auth, setAuth, query, setQuery }} />
+            <p className="cost">
+              Takes {formatDuration(offer.timeCost + travel)}
+              {travel ? ` (${formatDuration(travel)} travel)` : ""}
+              {offer.processingTime !== undefined ? `; results ${formatDuration(offer.processingTime)} later` : ""}
+            </p>
+            <button type="button" onClick={submit}>
+              Do it
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="wait">
         Wait:{" "}
@@ -194,6 +225,14 @@ function OfferFields(p: FieldProps) {
       ))}
     </div>
   );
+}
+
+/** The cost line on an action card: time taken, plus travel or a wait for results. */
+function costHint(o: ActionOffer): string {
+  const parts = [formatDuration(o.timeCost)];
+  if (o.onSite) parts.push("+ travel");
+  if (o.processingTime !== undefined) parts.push(`· results ${formatDuration(o.processingTime)} later`);
+  return parts.join(" ");
 }
 
 /** Result notes are codes; the wording is the UI's. */

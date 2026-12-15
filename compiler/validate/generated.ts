@@ -1,9 +1,11 @@
 import type { BakedCase } from "../../engine/bake/bake";
+import { plateKey } from "../../engine/generators/vehicle-traffic";
 import { isGeneratedId, parseId } from "../../engine/model/ids";
+import { VEHICLE_ATTR } from "../../engine/subsystems/vehicles.vocab";
 import { findingAt, type Finding } from "./types";
 
 /**
- * Sanity checks on generated data: identifying attributes (plates) are unique across every
+ * Sanity checks on generated data: plates are unique within their issuing state across every
  * vehicle, generated ids use the reserved prefix, and events fall inside their generator's window.
  */
 export function checkGenerated(b: BakedCase): Finding[] {
@@ -12,11 +14,13 @@ export function checkGenerated(b: BakedCase): Finding[] {
   const plates = new Map<string, string>();
   for (const ent of b.entities.values()) {
     if (parseId(ent.id)?.kind !== "veh") continue;
-    const plate = ent.attrs["plate"];
+    const plate = ent.attrs[VEHICLE_ATTR.plate];
     if (typeof plate !== "string") continue;
-    const prev = plates.get(plate);
-    if (prev) findings.push(findingAt(b, "generated", ent.id, `Plate "${plate}" is already used by ${prev}`, { subpath: "attrs.plate" }));
-    else plates.set(plate, ent.id);
+    const state = ent.attrs[VEHICLE_ATTR.plateState];
+    const key = plateKey(typeof state === "string" ? state : "", plate);
+    const prev = plates.get(key);
+    if (prev) findings.push(findingAt(b, "generated", ent.id, `Plate "${plate}"${typeof state === "string" ? ` (${state})` : ""} is already used by ${prev}`, { subpath: "attrs.plate" }));
+    else plates.set(key, ent.id);
   }
 
   for (const ent of b.generatedEntities) {

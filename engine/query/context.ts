@@ -15,7 +15,7 @@ export interface KnownEntity {
   kind: EntityKind;
   label: string;
   /** Public attributes that identify it in records (a vehicle's plate). */
-  identifiers: readonly { format: IdentifierFormat; value: string }[];
+  identifiers: readonly { format: IdentifierFormat; value: string; qualifier?: string }[];
 }
 
 export interface KindSpec {

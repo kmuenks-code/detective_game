@@ -69,7 +69,7 @@ describe("case-002 (toy hit-and-run)", () => {
   it("a plate search across every reader finds the pickup and reveals the reader", () => {
     const s = run(rt, [ACT("search_plate_reads", { window: { from: -700, to: -600 }, query: { plate: "KTR-4471" } }), { type: "wait", until: "inbox" }]);
     const reads = items(s, 0);
-    expect(reads).toEqual([expect.objectContaining({ subtype: "read", source: READER, eventTime: -628, data: { plate: "KTR-4471", direction: "south" } })]);
+    expect(reads).toEqual([expect.objectContaining({ subtype: "read", source: READER, eventTime: -628, data: { plate: "KTR-4471", state: "MN", direction: "south" } })]);
     expect(s.player.knownEntities).toContain(READER);
   });
 

@@ -189,7 +189,7 @@ describe("records never name entities the player doesn't know", () => {
       registration_lookup: () => ({
         evidence: [
           {
-            view: { category: "vehicles", subtype: "registration", source: "case-000:src.vehicle_registry", eventTime: 0, characters: [], locations: [], data: { plate: "TOY-001", make: null, color: null, bodyType: null, owner: "case-000:org.bakery", ownerKind: "organization", listedDrivers: ["case-000:char.neighbor"], since: 0 }, reliability: 1 },
+            view: { category: "vehicles", subtype: "registration", source: "case-000:src.vehicle_registry", eventTime: 0, characters: [], locations: [], data: { plate: "TOY-001", state: "OH", make: null, color: null, bodyType: null, owner: "case-000:org.bakery", ownerKind: "organization", listedDrivers: ["case-000:char.neighbor"], since: 0 }, reliability: 1 },
             derivedFrom: ["case-000:evt.gen.registration.case_000.van"],
             relevance: "background",
           },

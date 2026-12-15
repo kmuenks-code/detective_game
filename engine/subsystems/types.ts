@@ -8,6 +8,7 @@ import type { DataPath } from "../load/errors";
 import type { ActionLogEntry } from "../model/state";
 import type { WorldRules } from "../model/world-rules";
 import type { Resolver } from "../runtime/resolvers";
+import type { DeskId } from "./desks";
 import type { IdentifierFormat, Vocabulary } from "./vocab-types";
 
 /**
@@ -35,6 +36,11 @@ export interface ColumnSpec {
   key: string;
   label: string;
   format: FieldFormat;
+  /**
+   * For an identifier column: the key of the column holding its qualifier (a plate's state). When
+   * that column has a value, a known entity matches only if its qualifier agrees (AttrDef.qualifiedBy).
+   */
+  qualifier?: string;
 }
 
 export interface EvidenceSpec {
@@ -87,6 +93,8 @@ export interface BakeEventsContext {
 export interface SubsystemDef {
   id: string;
   label: string;
+  /** The desk its actions are grouped under in the UI (desks.ts). */
+  desk: DeskId;
   vocabulary: Vocabulary;
   /** Resolver keys this subsystem answers (the `resolve` of its actions). */
   resolvers: Readonly<Record<string, Resolver>>;

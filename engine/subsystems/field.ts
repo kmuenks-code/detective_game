@@ -58,6 +58,7 @@ const visit: Resolver = (input, world) => {
 export const FIELD: SubsystemDef = {
   id: "field",
   label: "Field work",
+  desk: "field",
   vocabulary: { owner: "field" },
   resolvers: { visit },
   evidence: {},
@@ -67,6 +68,7 @@ export const FIELD: SubsystemDef = {
 export const INTERVIEWS: SubsystemDef = {
   id: "interviews",
   label: "Interviews",
+  desk: "people",
   vocabulary: { owner: "interviews" },
   resolvers: { interview: () => ({ evidence: [], reveals: [] }) },
   evidence: {},
@@ -76,6 +78,7 @@ export const INTERVIEWS: SubsystemDef = {
 export const MEDIA: SubsystemDef = {
   id: "media",
   label: "Media",
+  desk: "public",
   vocabulary: { owner: "media" },
   resolvers: { media_appeal: () => ({ evidence: [], reveals: [] }) },
   evidence: {},

@@ -62,8 +62,10 @@ export function involvement(v: EvidenceView, entityId: string, ctx: QueryContext
     } else if (isIdentifierFormat(c.format) && ent) {
       const x = v.data[c.key];
       if (typeof x !== "string") continue;
+      const q = c.qualifier === undefined ? undefined : v.data[c.qualifier];
       for (const idf of ent.identifiers) {
         if (idf.format !== c.format) continue;
+        if (typeof q === "string" && idf.qualifier !== undefined && q !== idf.qualifier) continue;
         const m = identifierMatch(c.format, x, idf.value);
         if (m) out.push({ entity: entityId, via: c.format, column: c.key, ...(m.partial ? { partial: true as const } : {}) });
       }

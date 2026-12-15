@@ -4,6 +4,7 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { IdKind } from "../model/ids";
+import type { PlatesConfig } from "../model/plates";
 import type { NoiseSettings, WorldRules } from "../model/world-rules";
 import type { TravelTime } from "../model/travel";
 import type { Rng } from "../rng/rng";
@@ -43,6 +44,8 @@ export interface GeneratorContext {
   anchor: CalendarAnchor;
   /** Authored entities (and anything generated earlier in the bake). */
   entities: ReadonlyMap<string, Entity | Character>;
+  /** Plate states (setting or case). The loader requires them when there is vehicle traffic. */
+  plates: PlatesConfig | undefined;
 }
 
 export interface GeneratorStats {
