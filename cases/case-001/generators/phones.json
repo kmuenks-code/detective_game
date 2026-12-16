@@ -1,0 +1,20 @@
+{
+  "generators": [
+    {
+      "id": "case-001:gen.phone_life",
+      "type": "phone_life",
+      "description": "DRAFT contacts (milestone 8b report). Ruth and Wade are left out on purpose: the calls between them are the story's. Maya and Daniel stop at the breakup, apart from the call on Day -4.",
+      "window": { "from": "D-425 00:00", "to": "D4 08:00" },
+      "contacts": [
+        { "between": ["case-001:char.erin", "case-001:char.daniel"], "texts": 2, "calls": 0.3, "until": "D-1 22:00" },
+        { "between": ["case-001:char.jonah", "case-001:char.daniel"], "texts": 1.5, "calls": 0.2, "until": "D-1 22:00" },
+        { "between": ["case-001:char.gary", "case-001:char.daniel"], "texts": 0.7, "calls": 0.3, "until": "D-1 22:00" },
+        { "between": ["case-001:char.maya", "case-001:char.daniel"], "texts": 4, "calls": 0.5, "until": "D-7 20:00" },
+        { "between": ["case-001:char.ruth", "case-001:char.cody"], "texts": 1.5, "calls": 0.3 },
+        { "between": ["case-001:char.wade", "case-001:char.travis"], "texts": 1, "calls": 1 },
+        { "between": ["case-001:char.wade", "case-001:char.driver_a"], "texts": 0.5, "calls": 0.6 },
+        { "between": ["case-001:char.wade", "case-001:char.driver_b"], "texts": 0.5, "calls": 0.6 }
+      ]
+    }
+  ]
+}

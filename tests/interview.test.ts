@@ -120,7 +120,7 @@ describe("what people tell", () => {
 
   it("nobody tells what they haven't learned yet", () => {
     const raw = toyRaw();
-    const call = { id: id("evt.owner_told_of_tow"), offset: 30, type: "call", actors: [OWNER], tags: ["background"], facts: [id("fact.van_at_river_lot")] };
+    const call = { id: id("evt.owner_told_of_tow"), offset: 30, type: "call", actors: [OWNER, id("phone.owner"), id("phone.neighbor")], tags: ["background"], facts: [id("fact.van_at_river_lot")] };
     fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events.push(call);
     fileData(raw, CHARS).characters[0].knowledge.push({ factId: id("fact.van_at_river_lot"), belief: "true", disclosure: { default: "if_asked" } });
     fileData(raw, TEXT).interviews[0].statements.push({ factId: id("fact.van_at_river_lot"), text: "They towed it from the river." });

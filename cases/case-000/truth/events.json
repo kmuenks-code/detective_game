@@ -4,7 +4,7 @@
       "id": "case-000:evt.rent_reminder",
       "t": -8580,
       "type": "letter_received",
-      "actors": ["case-000:char.owner"],
+      "actors": ["case-000:char.owner", "case-000:phone.owner"],
       "location": "case-000:loc.bakery",
       "payload": { "from": "landlord" },
       "tags": ["background"],
@@ -14,7 +14,7 @@
       "id": "case-000:evt.van_parked_bakery",
       "t": -660,
       "type": "vehicle_parked",
-      "actors": ["case-000:char.owner", "case-000:veh.van"],
+      "actors": ["case-000:char.owner", "case-000:veh.van", "case-000:phone.owner"],
       "location": "case-000:loc.bakery",
       "tags": ["background"]
     },
@@ -22,7 +22,7 @@
       "id": "case-000:evt.employee_takes_van",
       "t": -415,
       "type": "vehicle_taken",
-      "actors": ["case-000:char.employee", "case-000:veh.van"],
+      "actors": ["case-000:char.employee", "case-000:veh.van", "case-000:phone.employee"],
       "location": "case-000:loc.bakery",
       "payload": { "vehicle": "case-000:veh.van" },
       "tags": ["core"],
@@ -32,7 +32,7 @@
       "id": "case-000:evt.van_pass_main_st",
       "t": -409,
       "type": "vehicle_pass",
-      "actors": ["case-000:veh.van", "case-000:char.employee"],
+      "actors": ["case-000:veh.van", "case-000:char.employee", "case-000:phone.employee"],
       "location": "case-000:loc.main_street",
       "payload": { "vehicle": "case-000:veh.van", "direction": "east" },
       "tags": ["core"],
@@ -42,7 +42,7 @@
       "id": "case-000:evt.neighbor_sees_van",
       "t": -408,
       "type": "sighting",
-      "actors": ["case-000:char.neighbor", "case-000:veh.van"],
+      "actors": ["case-000:char.neighbor", "case-000:veh.van", "case-000:phone.neighbor"],
       "location": "case-000:loc.main_street",
       "tags": ["coincidental"],
       "facts": ["case-000:fact.neighbor_saw_van", "case-000:fact.van_turned_toward_river"]
@@ -51,7 +51,7 @@
       "id": "case-000:evt.van_parked_at_lot",
       "t": -395,
       "type": "vehicle_parked",
-      "actors": ["case-000:char.employee", "case-000:veh.van"],
+      "actors": ["case-000:char.employee", "case-000:veh.van", "case-000:phone.employee"],
       "location": "case-000:loc.river_lot",
       "tags": ["core"],
       "facts": ["case-000:fact.van_at_river_lot"]
@@ -61,7 +61,7 @@
       "t": -394,
       "tEnd": -370,
       "type": "trip",
-      "actors": ["case-000:char.employee"],
+      "actors": ["case-000:char.employee", "case-000:phone.employee"],
       "location": "case-000:loc.employee_home",
       "payload": { "from": "case-000:loc.river_lot", "mode": "walk" },
       "tags": ["core"]
@@ -78,7 +78,7 @@
       "id": "case-000:evt.alarm_off_at_night",
       "t": -417,
       "type": "access",
-      "actors": ["case-000:char.employee"],
+      "actors": ["case-000:char.employee", "case-000:phone.employee"],
       "location": "case-000:loc.bakery",
       "payload": { "system": "alarm", "action": "disarm" },
       "tags": ["core"]
@@ -87,7 +87,7 @@
       "id": "case-000:evt.case_reported",
       "t": 0,
       "type": "report_filed",
-      "actors": ["case-000:char.owner"],
+      "actors": ["case-000:char.owner", "case-000:phone.owner"],
       "location": "case-000:loc.bakery",
       "tags": ["core"]
     }

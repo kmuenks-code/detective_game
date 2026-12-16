@@ -46,6 +46,22 @@ describe("case-002 (toy hit-and-run)", () => {
     expect(driver.endedAt).toBe(solved.player.ended!.at);
   });
 
+  it("the driver's phone was at the crossing: a plate read is grounds for its past locations (data only)", () => {
+    const before = run(rt, readScript("case-002-solve").slice(0, 10));
+    const phone = `${NS}:phone.driver`;
+    const read = Object.values(before.player.evidence).map((e) => e.item).find((v) => v.subtype === "read" && v.data["plate"] === "KTR-4471")!;
+    const wait: Command = { type: "wait", until: "inbox" };
+    const s = run(rt, [
+      ACT("numbers_of", { target: `${NS}:char.driver` as never }),
+      ACT("request_phone_locations", { target: phone as never, window: { from: -700, to: -500 } as never, authorization: "subpoena", citations: [read.id] }),
+      wait,
+      wait,
+    ], {}, before);
+    const stays = Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === "stay");
+    expect(stays.map((v) => String(v.data["area"]).replace(`${NS}:src.tower_`, ""))).toEqual(["farms", "route7", "crossing", "farms"]);
+    expect(validateRun(rt.baked, s)).toEqual([]);
+  });
+
   it("keeps a timeline over its records with no case-specific code (workspace, after the case ends)", () => {
     const record = items(solved, 2).find((v) => v.subtype === "vehicle")!;
     const r = step(rt, solved, { type: "timeline_add", entry: { lane: "confirmed", from: record.eventTime!, text: "A pickup at the gas station", place: record.locations[0], evidence: [record.id] } } as never);

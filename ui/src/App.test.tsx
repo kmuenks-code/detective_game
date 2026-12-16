@@ -28,7 +28,7 @@ describe("UI smoke test", () => {
 
     // Actions sit on desks, in a fixed order; a case shows only the desks its subsystems use.
     const desks = within(screen.getByRole("tablist", { name: "Desks" })).getAllByRole("tab");
-    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Business & Financial", "Public"]);
+    expect(desks.map((d) => d.textContent)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Phones & Digital", "Records", "Business & Financial", "Public"]);
     expect(screen.getByRole("tab", { name: "Field" }).getAttribute("aria-selected")).toBe("true");
 
     action(/^Visit/);

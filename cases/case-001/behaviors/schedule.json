@@ -284,7 +284,8 @@
               "duration": 20,
               "type": "delivery",
               "actors": [
-                "case-001:char.lyle"
+                "case-001:char.lyle",
+                "case-001:phone.lyle"
               ],
               "location": "case-001:loc.kessler_cabin",
               "unseen": [

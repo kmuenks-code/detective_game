@@ -48,6 +48,7 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
   }
   const plates = cols.filter((c) => c.format === "plate" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, value: item.data[c.key] as string }));
 
+  const numbers = [...new Set(cols.filter((c) => c.format === "phone").flatMap((c) => (typeof item.data[c.key] === "string" ? [item.data[c.key] as string] : [])))];
   const names = cols.filter((c) => c.format === "name" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, label: c.label, value: item.data[c.key] as string }));
 
   const span = Number.parseInt(minutes, 10);
@@ -143,6 +144,13 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
           <li key={p.key}>
             <button type="button" className="link" onClick={() => onFilter({ ...EMPTY_FILTER, fieldKey: p.key, fieldOp: "plate", fieldValue: p.value })}>
               Every record whose plate could be {p.value}
+            </button>
+          </li>
+        ))}
+        {numbers.map((n) => (
+          <li key={n}>
+            <button type="button" className="link" onClick={() => onFilter({ ...EMPTY_FILTER, text: n })}>
+              Every record with the number {n}
             </button>
           </li>
         ))}

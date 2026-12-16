@@ -47,12 +47,12 @@ describe("case-000 loads", () => {
   it("indexes everything", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
-    expect(c.entities.size).toBe(19); // 16 entities + 3 characters
+    expect(c.entities.size).toBe(25); // 22 entities + 3 characters
     expect(c.facts.size).toBe(6);
     expect(c.events).toHaveLength(10);
     expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(13); // the standard actions of its nine subsystems
+    expect(c.actions.size).toBe(20); // the standard actions of its eleven subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -112,21 +112,21 @@ describe("integrity errors name the file and path", () => {
       const ents = fileData(raw, ENTITIES).entities;
       ents.push({ ...ents[0] });
     });
-    expectError(errors, ENTITIES, "entities[16].id", /Duplicate id "case-000:loc.bakery"/);
+    expectError(errors, ENTITIES, "entities[22].id", /Duplicate id "case-000:loc.bakery"/);
   });
 
   it("ids defined with another namespace", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-001:loc.elsewhere", kind: "location" });
     });
-    expectError(errors, ENTITIES, "entities[16].id", /must use its namespace/);
+    expectError(errors, ENTITIES, "entities[22].id", /must use its namespace/);
   });
 
   it("references into another case", () => {
     const errors = errorsOf((raw) => {
       fileData(raw, EVENTS).events[0].actors.push("case-001:char.stranger");
     });
-    expectError(errors, EVENTS, "events[0].actors[1]", /belongs to another case/);
+    expectError(errors, EVENTS, "events[0].actors[2]", /belongs to another case/);
   });
 
   it("campaign references other than declared flags", () => {
@@ -134,7 +134,7 @@ describe("integrity errors name the file and path", () => {
       fileData(raw, EVENTS).events[0].actors.push("campaign:char.recurring");
       fileData(raw, RULES).rules[1].trigger = { campaignFlag: "campaign:flag.not_imported" };
     });
-    expectError(errors, EVENTS, "events[0].actors[1]", /is campaign data: name a setting in manifest.json/);
+    expectError(errors, EVENTS, "events[0].actors[2]", /is campaign data: name a setting in manifest.json/);
     expectError(errors, RULES, "rules[1].trigger.campaignFlag", /not declared in manifest campaign.imports/);
   });
 
@@ -180,7 +180,7 @@ describe("integrity errors name the file and path", () => {
       fileData(raw, "manifest.json").subsystems = ["interviews", "field"];
     });
     expectError(errors, RULES, "rules[4].trigger.actionTaken.id", /"campaign:act.media_appeal" belongs to subsystem "media", which is not listed/);
-    expectError(errors, "world/characters.json", "characters[0].consentAuthority[0].subsystem", /"cctv" is not listed/);
+    expectError(errors, "world/characters.json", "characters[0].consentAuthority[1].subsystem", /"cctv" is not listed/);
   });
 
   it("outcome priorities are unique", () => {
@@ -272,8 +272,8 @@ describe("standard actions and milestone 3 load checks", () => {
 
   it("standard actions are offered only for the case's subsystems", () => {
     const raw = toyRaw();
-    fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media", "business_records", "access_logs"];
-    expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.request_access_log", "campaign:act.request_business_records", "campaign:act.request_footage"]);
+    fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media", "business_records", "access_logs", "phone"];
+    expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.number_lookup", "campaign:act.numbers_of", "campaign:act.request_access_log", "campaign:act.request_business_records", "campaign:act.request_call_records", "campaign:act.request_footage", "campaign:act.request_texts"]);
   });
 
   it("references to unknown standard actions are errors", () => {
@@ -360,6 +360,13 @@ describe("parseStandardActions", () => {
       "campaign:act.police_check",
       "campaign:act.request_business_records",
       "campaign:act.request_access_log",
+      "campaign:act.number_lookup",
+      "campaign:act.numbers_of",
+      "campaign:act.request_call_records",
+      "campaign:act.request_texts",
+      "campaign:act.ping_phone",
+      "campaign:act.request_phone_locations",
+      "campaign:act.tower_dump",
       "campaign:act.media_appeal",
     ]);
   });

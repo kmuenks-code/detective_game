@@ -5,14 +5,15 @@ import { GameTime } from "../model/time";
 import { BUSINESS_RECORDS } from "../subsystems/business-records.vocab";
 import { nestedPlaces } from "../subsystems/places";
 import type { GeneratorContext, GeneratorDef, GeneratorOutput } from "./types";
-import { Whereabouts, daysOf, drawName } from "./workplace";
+import { Townspeople } from "./townspeople";
+import { Whereabouts, daysOf } from "./workplace";
 
 /**
  * `dispensing`: the prescriptions a pharmacy fills in the ordinary way, so that its log is as long
  * and as dull as a real one.
  *
  * Patients come from a fixed pool and come back: each has their own prescriber, drug, quantity, way
- * of paying and (mostly) of picking up. They are names only, never entities. Drugs, payment and
+ * of paying and (mostly) of picking up. They are people from town (townspeople.ts). Drugs, payment and
  * pickup shares come from world rules (`background.dispensing`).
  *
  * Who fills them, and when the pharmacy is open, comes from the schedule: the `shift` events with
@@ -40,22 +41,26 @@ export type DispensingConfig = z.infer<typeof DispensingConfig>;
 
 /** A patient picks up the way they usually do this often. */
 const USUAL_PICKUP = 0.85;
+const PRESCRIBER_AGES = [32, 74] as const;
 
 function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): GeneratorOutput {
   const out: GeneratorOutput = { entities: [], events: [], producedBy: new Map(), stats: {} };
   const rules = ctx.rules.background.dispensing!;
-  const names = ctx.rules.background.names!;
+  const drawn = new Set<string>();
   const where = new Whereabouts(ctx);
   const volume = ctx.noise.backgroundVolume?.[BUSINESS_RECORDS as never] ?? 1;
 
   for (const c of [...configs].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const people = ctx.rng.fork(`gen:${c.id}:people`);
-    const prescribers = Array.from({ length: c.prescribers }, () => `Dr. ${drawName(names, people)}`);
+    const town = new Townspeople(ctx, out, c.id, drawn);
+    const prescribers = Array.from({ length: c.prescribers }, () => town.create(people, "Dr. ", PRESCRIBER_AGES));
     const pickup = (rng: typeof people) => rng.weighted(rules.pickups.map((p) => [p.value, p.weight] as const));
     const patients = Array.from({ length: c.patients }, () => {
       const drug = people.weighted(rules.drugs.map((d) => [d, d.weight] as const));
+      const who = town.draw(people);
+      drawn.add(who);
       return {
-        name: drawName(names, people),
+        who,
         prescriber: people.pick(prescribers),
         drug: drug.drug,
         quantity: people.pick(drug.quantities),
@@ -81,8 +86,8 @@ function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): 
         const how = rng.chance(USUAL_PICKUP) ? p.pickup : pickup(rng);
         const turn = rng.next();
         if (t < c.window.from || t >= c.window.to) continue;
-        const there = onShift(t).filter((who) => t >= 0 || !parseId(who) || where.canBeAt(who as CharId, c.location, t));
-        const strangers = there.filter((who) => !parseId(who));
+        const there = onShift(t).filter((who) => t >= 0 || where.canBeAt(who as CharId, c.location, t));
+        const strangers = there.filter((who) => ctx.background.has(who));
         const choice = t >= 0 && strangers.length > 0 ? strangers : there;
         const pharmacist = choice[Math.floor(turn * choice.length)];
         if (pharmacist === undefined) continue;
@@ -90,9 +95,9 @@ function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): 
           id: `${ctx.namespace}:evt.gen.${slug}.${String(++n).padStart(6, "0")}`,
           t,
           type: "dispense",
-          actors: parseId(pharmacist) && t < 0 ? [pharmacist] : [],
+          actors: t < 0 ? [pharmacist] : [],
           location: c.location,
-          payload: { patient: p.name, prescriber: p.prescriber, drug: p.drug, quantity: p.quantity, payment: p.payment, pickup: how, pharmacist },
+          payload: { patient: p.who, prescriber: p.prescriber, drug: p.drug, quantity: p.quantity, payment: p.payment, pickup: how, pharmacist },
           tags: ["background"],
           facts: [],
           conveys: [],

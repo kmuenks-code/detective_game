@@ -28,7 +28,7 @@
     },
     {
       "character": "case-001:char.voss",
-      "note": "DRAFT (milestone 8a), for review. Found by name once the dispensing log shows him. The bible has him on the phone from Florida; until phone interviews exist he is interviewed like anyone else.",
+      "note": "DRAFT (milestone 8a), for review. Found by name once the dispensing log shows him. He is on the phone from Florida: interviews need no travel.",
       "statements": [
         { "factId": "case-001:fact.voss_retired", "text": "I retired three years ago and moved to Florida." },
         { "factId": "case-001:fact.voss_innocent", "text": "Prescriptions, in my name, in Bellwether? I didn't write them. I haven't written one since I retired." }

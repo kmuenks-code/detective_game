@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { clockAt, isWeekend } from "../model/calendar";
-import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import { GenId, LocId, Slug, SubsystemId, parseId } from "../model/ids";
@@ -8,6 +7,7 @@ import { GameTime } from "../model/time";
 import type { BackgroundVehicles } from "../model/world-rules";
 import { REGISTERED_TO, VEHICLE_ATTR } from "../subsystems/vehicles.vocab";
 import type { Rng } from "../rng/rng";
+import { backgroundPerson } from "./townspeople";
 import { GenerationError, type GeneratorContext, type GeneratorDef, type GeneratorOutput } from "./types";
 
 /**
@@ -161,19 +161,7 @@ function generate(configs: readonly VehicleTrafficConfig[], ctx: GeneratorContex
       const ownerId = `${ctx.namespace}:char.gen.${pad(vehicleCount, 4)}`;
       const first = ownerRng.weighted(names.first.map((n) => [n.value, n.weight] as const));
       const last = ownerRng.weighted(names.last.map((n) => [n.value, n.weight] as const));
-      const owner = {
-        id: ownerId,
-        kind: "character",
-        name: `${first} ${last}`,
-        attrs: {},
-        links: [],
-        profile: { age: ownerRng.int(18, 86), personality: [], routine: [] },
-        motivations: [],
-        secrets: [],
-        caseRole: "bystander",
-        knowledge: [],
-        consentAuthority: [],
-      } as unknown as Character;
+      const owner = backgroundPerson(ownerId, `${first} ${last}`, ownerRng.int(18, 86));
       links.push({ rel: REGISTERED_TO, to: ownerId });
       out.entities.push({ id, kind: "vehicle", attrs, links } as unknown as Entity, owner);
       out.producedBy.set(ownerId, generatorId);

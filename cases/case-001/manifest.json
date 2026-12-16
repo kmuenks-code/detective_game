@@ -8,7 +8,7 @@
   "t0DayNumber": 1,
   "seed": "case-001",
   "setting": "bellwether",
-  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "media", "business_records", "access_logs", "physical"],
+  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "media", "business_records", "access_logs", "phone", "location_data", "physical"],
   "knownAtStart": [
     "case-001:char.erin",
     "case-001:char.daniel",
@@ -22,6 +22,7 @@
     "case-001:phone.daniel"
   ],
   "recordsAtStart": ["case-001:evt.report_filed"],
+  "exigency": [{ "subject": "case-001:char.daniel" }],
   "counters": [
     {
       "id": "case-001:ctr.suspicion",

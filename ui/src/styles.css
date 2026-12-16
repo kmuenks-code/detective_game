@@ -235,6 +235,7 @@ table.records td.summary {
   color: var(--muted);
 }
 table.records td button.link {
+  text-align: left;
   font-family: inherit;
 }
 button.more {

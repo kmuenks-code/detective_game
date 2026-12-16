@@ -1,0 +1,13 @@
+{
+  "description": "The ping and Daniel's plate in the depot lot are grounds for a warrant: every phone in the depot's area that hour. Cody's and Daniel's are two of about thirty.",
+  "commands": [
+    {"type":"act","action":"campaign:act.ping_phone","target":"case-001:phone.daniel","authorization":"exigent"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.bus_depot_lot"},
+    {"type":"act","action":"campaign:act.search_plate_reads","query":{"plate":"HKM-3082"},"window":{"from":-2640,"to":0}},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.tower_dump","target":"campaign:src.tower_depot","window":{"from":-1920,"to":-1860},"authorization":"warrant","citations":["case-001:ev.r0_1","case-001:ev.r2_1"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"}
+  ]
+}

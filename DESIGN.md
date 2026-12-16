@@ -284,7 +284,7 @@ Every subsystem follows the same pattern: **entities + world events → a resolv
 - **Phone records:** call and SMS logs for a number over a range; content only with authorization; deleted messages flagged as missing.
 - **Location data:** kept separate from phone records because it answers *where*, not *who*.
   - *Phone pings:* the location of a specific phone, often granted under the exigent exception in missing-person cases. A phone that is off returns its last known location.
-  - *Historical cell-site data:* the approximate area for a number over time, at tower or sector precision.
+  - *Historical cell-site data:* the approximate area for a number over time, at tower precision. Decided 2026-12-15 (8b): a ping gives the same area and no more, so the player finds the place by visiting it or by its cameras.
   - *Tower dumps:* every device on a tower in a time window. Huge and noisy by design, it's a filtering challenge.
   - *App and fitness location history:* precise but needs provider process. Gaps happen when phones die or location is turned off.
 - **Vehicle registration and license plate readers:**
@@ -471,7 +471,7 @@ Each milestone should end with something runnable and with tests.
 7. **Interviews:** topic-based, with stance, confrontation and topic-specific disclosures.
 8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, the rest of police records (incident reports, parking tickets, dispatch), public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization. Built in six slices, each runnable, tested and planned on its own:
    - **8a (built).** Legal process, business records, access logs, finding a person by name, workplace and pharmacy generators.
-   - **8b.** Phone records and location data.
+   - **8b (built).** Phone records, location data, ordinary phone life made on request, one town population behind every name in a record.
    - **8c.** Financial, travel, institutional checks.
    - **8d.** Public and court records, the rest of police records.
    - **8e.** Social, tip line, canvass, media appeals.

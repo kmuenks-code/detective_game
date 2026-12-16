@@ -11,8 +11,8 @@ As of 2026-12-15. Slice 8a built the legal process and the first two subsystems 
 | Row | Now |
 | --- | --- |
 | `fact.scheme`, A (dispensing log) | **Plays.** Subpoena for 14 months of the log: 5,137 fills up to Day -1. Grouped by prescriber, Dr. Voss has 120, all cash and all drive-thru |
-| `fact.scheme`, B (license and interview) | **Half plays.** Voss can be found by name and says he wrote none of them. His inactive license waits for 8d, a phone interview for 8b. Until then he is interviewed like anyone in town |
-| `fact.wade_ring`, A (patients match the tow drivers) | **In data.** Two of the drivers have placeholder names, see D1 |
+| `fact.scheme`, B (license and interview) | **Half plays.** Voss can be found by name and says he wrote none of them. His inactive license waits for 8d. He is interviewed by phone from Florida: interviews need no travel, so nothing more had to be built |
+| `fact.wade_ring`, A (patients match the tow drivers) | **In data.** Named in 8b: Dale Burkett and Ron Tillis |
 | `fact.abduction`, A (alarm log) | **Plays.** Gary consents, and the log shows Ruth's code at 23:21 and 23:58 |
 | `fact.gary_unrelated`, A and B | **Plays.** Corporate (or a subpoena) gives the shrink reports. Shown one, Gary admits the fudging |
 | Kendra's "three or four times" (schedules) | **Plays.** The schedule shows she closed with Daniel twice, on Days -8 and -6 |
@@ -26,7 +26,7 @@ Scripts: `case-001-pharmacy.json` (by the book, done at Day 1, 17:05) and `case-
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| D1 | **The two unnamed tow drivers give the scheme away.** Their placeholder names ("PLACEHOLDER: Pruitt tow driver A (paid pickup patient)") are now patients in the dispensing log, so the player reads them | Give me two ordinary names |
+| D1 | **The two unnamed tow drivers give the scheme away.** Their placeholder names ("PLACEHOLDER: Pruitt tow driver A (paid pickup patient)") are now patients in the dispensing log, so the player reads them | Done in 8b: Dale Burkett and Ron Tillis |
 | D2 | **Corporate and the dispensing log.** The bible says corporate may consent to it. I made corporate ask for a subpoena, or the case's one clear legal moment could be skipped with a letter | Keep it |
 | D3 | **Who mentions whom** (open since milestone 7). Drafted: Erin names Gary and Jonah, Gary names Kendra and Ruth | Read the DRAFT lines and correct them |
 | D4 | **The staff schedule is my draft.** See below | Check the three marked rows |
@@ -61,7 +61,7 @@ Marked DRAFT in `text/interviews.json`: Erin's opening, all of Gary's, and two b
 
 ## For later slices
 
-- **8b:** phone interviews (Voss is in Florida), and the emergency ping. The emergency rule is built and tested but no action uses it yet.
+- **8b:** the emergency ping. The emergency rule is built and tested but no action uses it yet.
 - **8d:** the cabin deed still needs a date (gap G10).
 - **8f:** the bible lets the player arrest Wade, but DESIGN.md had no arrest action. A generic one is now listed there.
 

@@ -1,13 +1,14 @@
 {
   "entities": [
-    { "id": "campaign:loc.town_hall", "kind": "location", "attrs": { "name": "Town hall" } },
-    { "id": "campaign:loc.town_square", "kind": "location", "attrs": { "name": "Town square" } },
+    { "id": "campaign:loc.town_hall", "kind": "location", "attrs": { "name": "Town hall" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_square" }] },
+    { "id": "campaign:loc.town_square", "kind": "location", "attrs": { "name": "Town square" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_square" }] },
     {
       "id": "campaign:src.square_camera",
       "kind": "source",
       "attrs": { "sourceType": "cctv", "retention": "cctv_town_square" },
       "links": [{ "rel": "covers", "to": "campaign:loc.town_square" }]
-    }
+    },
+    { "id": "campaign:src.tower_square", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Square area" } }
   ],
   "travel": [{ "between": ["campaign:loc.town_hall", "campaign:loc.town_square"], "minutes": "5m" }]
 }

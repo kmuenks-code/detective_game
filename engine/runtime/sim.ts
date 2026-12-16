@@ -102,6 +102,7 @@ export class Sim {
   readonly a: CaseAnalysis;
   readonly travel: TravelTime;
   private readonly appendedById = new Map<string, WorldEvent>();
+  private readonly ordinaryById = new Map<string, WorldEvent>();
   /** Template id → times of its repeat instances. */
   private readonly instanceTimes = new Map<string, number[]>();
   /** What is left of what the player is doing, in time order. */
@@ -116,6 +117,7 @@ export class Sim {
     this.a = analyze(b);
     this.travel = makeTravelTime(b.travel, b.worldRules.travel.defaultMinutes);
     for (const e of s.world.appendedEvents) this.indexAppended(e);
+    for (const e of s.world.ordinaryEvents) this.ordinaryById.set(e.id, e);
   }
 
   get now(): GameTime {
@@ -185,7 +187,7 @@ export class Sim {
   }
 
   eventById(id: string): WorldEvent | undefined {
-    return this.a.bakedEvents.get(id) ?? this.appendedById.get(id);
+    return this.a.bakedEvents.get(id) ?? this.appendedById.get(id) ?? this.ordinaryById.get(id);
   }
 
   private hasEvidenceMatching(m: EvidenceMatch, shown?: ReadonlySet<string>): boolean {
@@ -703,6 +705,11 @@ export class Sim {
   ): EvId[] {
     const p = this.s.player;
     const ids: EvId[] = [];
+    for (const e of out.background ?? []) {
+      if (this.ordinaryById.has(e.id)) continue;
+      this.ordinaryById.set(e.id, e);
+      this.s.world.ordinaryEvents.push(e);
+    }
     // A record's places are what it shows (the street a camera covers): the player learns they exist.
     const placesShown = out.evidence.flatMap((d) => d.view.locations);
     const knownAfter = new Set<string>([...p.knownEntities, ...out.reveals, ...placesShown]);

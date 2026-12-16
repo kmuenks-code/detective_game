@@ -86,7 +86,7 @@ describe("setting load errors", () => {
     (places.entities[places.entities.length - 1] as Record<string, unknown>)["kind"] = "location";
     places.entities[0]!.links = [{ rel: "next_to", to: "case-000:loc.bakery" }];
     const e = errorsOf(raw);
-    expectError(e, `${ROOT}/world/places.json`, "entities[3].id", /defined by a setting, so it uses the campaign namespace/);
+    expectError(e, `${ROOT}/world/places.json`, "entities[4].id", /defined by a setting, so it uses the campaign namespace/);
     expectError(e, `${ROOT}/world/places.json`, "entities[0].links[0].to", /Setting data can't refer to case data/);
   });
 

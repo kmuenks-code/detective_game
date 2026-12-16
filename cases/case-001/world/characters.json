@@ -6,7 +6,7 @@
       "name": "Daniel Mercer",
       "attrs": { "heightCm": 183, "build": "slight", "weightKg": 68, "homeAddress": "Linden Court, Apt 3" },
       "initialLocation": "case-001:loc.kessler_cabin",
-      "links": [{ "rel": "employed_by", "to": "campaign:org.hollis_drug" }],
+      "links": [{ "rel": "lives_at", "to": "case-001:loc.daniel_apartment" }, { "rel": "employed_by", "to": "campaign:org.hollis_drug" }],
       "profile": { "age": 29, "job": "campaign:org.hollis_drug" },
       "motivations": ["get out of Bellwether and start over", "get paid for what he found"],
       "secrets": [{ "factId": "case-001:fact.blackmail", "relatedToCase": true, "protectiveness": 0.5 }],
@@ -18,18 +18,18 @@
       "kind": "character",
       "name": "Erin Mercer",
       "attrs": { "heightCm": 168, "build": "medium", "weightKg": 62 },
-      "links": [{ "rel": "sibling_of", "to": "case-001:char.daniel" }],
+      "links": [{ "rel": "lives_at", "to": "case-001:loc.erin_house" }, { "rel": "sibling_of", "to": "case-001:char.daniel" }],
       "profile": { "age": 33 },
       "motivations": ["find her brother"],
       "caseRole": "witness",
-      "consentAuthority": [{ "subsystem": "physical", "sourceIds": ["case-001:obj.envelope"] }]
+      "consentAuthority": [{ "subsystem": "phone", "sourceIds": ["case-001:phone.erin"] }, { "subsystem": "physical", "sourceIds": ["case-001:obj.envelope"] }]
     },
     {
       "id": "case-001:char.ruth",
       "kind": "character",
       "name": "Ruth Kessler",
       "attrs": { "heightCm": 163, "build": "medium", "weightKg": 66, "homeAddress": "214 Orchard Rd" },
-      "links": [{ "rel": "parent_of", "to": "case-001:char.cody" }, { "rel": "pharmacist_in_charge_at", "to": "campaign:org.hollis_drug" }],
+      "links": [{ "rel": "lives_at", "to": "case-001:loc.ruth_home" }, { "rel": "parent_of", "to": "case-001:char.cody" }, { "rel": "pharmacist_in_charge_at", "to": "campaign:org.hollis_drug" }],
       "profile": { "age": 56, "job": "campaign:org.hollis_drug" },
       "motivations": ["protect Cody above all", "keep Daniel alive and hidden from Wade"],
       "secrets": [
@@ -44,7 +44,7 @@
       "kind": "character",
       "name": "Cody Kessler",
       "attrs": { "heightCm": 170, "build": "heavy", "weightKg": 91 },
-      "links": [{ "rel": "employed_by", "to": "campaign:org.tire_shop" }],
+      "links": [{ "rel": "lives_at", "to": "campaign:src.tower_orchard" }, { "rel": "employed_by", "to": "campaign:org.tire_shop" }],
       "profile": { "age": 26, "job": "campaign:org.tire_shop" },
       "motivations": ["shield Ruth"],
       "secrets": [{ "factId": "case-001:fact.car_staged", "relatedToCase": true, "protectiveness": 0.8 }],
@@ -76,7 +76,7 @@
       "id": "case-001:char.voss",
       "kind": "character",
       "name": "Dr. Alan Voss",
-      "attrs": { "heightCm": 173, "build": "medium", "weightKg": 70, "homeAddress": "Florida" },
+      "attrs": { "heightCm": 173, "build": "medium", "weightKg": 70, "homeAddress": "Florida", "outOfArea": true },
       "profile": { "age": 78 },
       "caseRole": "witness"
     },
@@ -91,6 +91,7 @@
       "secrets": [{ "factId": "case-001:fact.gary_fudges_shrink", "relatedToCase": false, "protectiveness": 0.7 }],
       "caseRole": "red_herring",
       "consentAuthority": [
+        { "subsystem": "phone", "sourceIds": ["case-001:phone.gary"] },
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
         { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
       ],
@@ -103,7 +104,8 @@
       "attrs": { "heightCm": 165, "build": "slight", "weightKg": 57 },
       "links": [{ "rel": "ex_partner_of", "to": "case-001:char.daniel" }],
       "profile": { "age": 28 },
-      "caseRole": "witness"
+      "caseRole": "witness",
+      "consentAuthority": [{ "subsystem": "phone", "sourceIds": ["case-001:phone.maya"] }]
     },
     {
       "id": "case-001:char.jonah",
@@ -112,7 +114,8 @@
       "attrs": { "heightCm": 178, "build": "medium", "weightKg": 75 },
       "links": [{ "rel": "friend_of", "to": "case-001:char.daniel" }],
       "profile": { "age": 30, "job": "campaign:org.the_lantern" },
-      "caseRole": "witness"
+      "caseRole": "witness",
+      "consentAuthority": [{ "subsystem": "phone", "sourceIds": ["case-001:phone.jonah"] }]
     },
     {
       "id": "case-001:char.kendra",
@@ -134,21 +137,22 @@
     {
       "id": "case-001:char.driver_a",
       "kind": "character",
-      "name": "PLACEHOLDER: Pruitt tow driver A (paid pickup patient)",
+      "name": "Dale Burkett",
       "profile": { "age": 30, "job": "campaign:org.pruitt_towing" },
       "caseRole": "conspirator"
     },
     {
       "id": "case-001:char.driver_b",
       "kind": "character",
-      "name": "PLACEHOLDER: Pruitt tow driver B (paid pickup patient; phones in the false tip)",
+      "name": "Ron Tillis",
       "profile": { "age": 30, "job": "campaign:org.pruitt_towing" },
       "caseRole": "conspirator"
     },
     {
       "id": "case-001:char.neighbor",
       "kind": "character",
-      "name": "PLACEHOLDER: Linden Court neighbor",
+      "name": "Denise Novak",
+      "links": [{ "rel": "lives_at", "to": "campaign:loc.linden_court" }],
       "attrs": { "heightCm": 160, "build": "slight", "weightKg": 54 },
       "profile": { "age": 40 },
       "caseRole": "witness"
@@ -156,21 +160,21 @@
     {
       "id": "case-001:char.depot_traveler",
       "kind": "character",
-      "name": "PLACEHOLDER: depot traveler",
+      "name": "Neil Garrison",
       "profile": { "age": 40 },
       "caseRole": "witness"
     },
     {
       "id": "case-001:char.bus_passenger",
       "kind": "character",
-      "name": "PLACEHOLDER: young man with a duffel on the 05:40 bus",
+      "name": "Owen Strand",
       "profile": { "age": 25 },
       "caseRole": "bystander"
     },
     {
       "id": "case-001:char.kendra_friend",
       "kind": "character",
-      "name": "PLACEHOLDER: Kendra's friend who reposted",
+      "name": "Brooke Ellison",
       "profile": { "age": 27 },
       "caseRole": "bystander"
     }

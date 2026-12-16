@@ -112,6 +112,76 @@
       "resolve": "access_log"
     },
     {
+      "id": "campaign:act.number_lookup",
+      "label": "Look up a phone number",
+      "subsystem": "phone",
+      "timeCost": { "rule": "number_lookup" },
+      "params": { "query": "phone_number" },
+      "resolve": "number_lookup"
+    },
+    {
+      "id": "campaign:act.numbers_of",
+      "label": "List someone's phone numbers",
+      "subsystem": "phone",
+      "timeCost": { "rule": "number_lookup" },
+      "target": { "kinds": ["character", "organization"] },
+      "resolve": "numbers_of"
+    },
+    {
+      "id": "campaign:act.request_call_records",
+      "label": "Request call records",
+      "subsystem": "phone",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "call_records" },
+      "target": { "kinds": ["phone"] },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "subpoena"] },
+      "resolve": "call_records"
+    },
+    {
+      "id": "campaign:act.request_texts",
+      "label": "Request text messages",
+      "subsystem": "phone",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "text_wording" },
+      "target": { "kinds": ["phone"] },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "text_wording"
+    },
+    {
+      "id": "campaign:act.ping_phone",
+      "label": "Ping a phone",
+      "subsystem": "location_data",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "phone_ping" },
+      "target": { "kinds": ["phone"] },
+      "authorization": { "kinds": ["consent", "warrant", "exigent"] },
+      "resolve": "phone_ping"
+    },
+    {
+      "id": "campaign:act.request_phone_locations",
+      "label": "Request past locations",
+      "subsystem": "location_data",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "phone_locations" },
+      "target": { "kinds": ["phone"] },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "subpoena"] },
+      "resolve": "phone_locations"
+    },
+    {
+      "id": "campaign:act.tower_dump",
+      "label": "Request a tower dump",
+      "subsystem": "location_data",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "tower_dump" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "cell_tower" } },
+      "params": { "window": true },
+      "authorization": { "kinds": ["warrant"] },
+      "resolve": "tower_dump"
+    },
+    {
       "id": "campaign:act.media_appeal",
       "label": "Public appeal",
       "subsystem": "media",

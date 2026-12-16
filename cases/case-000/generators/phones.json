@@ -1,0 +1,10 @@
+{
+  "generators": [
+    {
+      "id": "case-000:gen.phone_life",
+      "type": "phone_life",
+      "window": { "from": "D-60 00:00", "to": "D2 07:00" },
+      "contacts": [{ "between": ["case-000:char.owner", "case-000:char.employee"], "texts": 2, "calls": 0.5 }]
+    }
+  ]
+}

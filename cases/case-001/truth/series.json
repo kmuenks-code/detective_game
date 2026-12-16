@@ -20,9 +20,9 @@
         "pickup": {
           "order": "cycle",
           "values": [
-            { "driver": "case-001:char.travis", "truck": "case-001:veh.travis_truck" },
-            { "driver": "case-001:char.driver_a", "truck": "case-001:veh.driver_a_truck" },
-            { "driver": "case-001:char.driver_b", "truck": "case-001:veh.driver_b_truck" }
+            { "driver": "case-001:char.travis", "phone": "case-001:phone.travis", "truck": "case-001:veh.travis_truck" },
+            { "driver": "case-001:char.driver_a", "phone": "case-001:phone.driver_a", "truck": "case-001:veh.driver_a_truck" },
+            { "driver": "case-001:char.driver_b", "phone": "case-001:phone.driver_b", "truck": "case-001:veh.driver_b_truck" }
           ]
         },
         "script": {
@@ -38,7 +38,7 @@
         {
           "id": "case-001:evt.forged_fill",
           "type": "dispense",
-          "actors": ["case-001:char.ruth"],
+          "actors": ["case-001:char.ruth", "case-001:phone.ruth"],
           "location": "campaign:loc.hollis_drug_pharmacy",
           "payload": { "patient": "$pickup.driver", "prescriber": "case-001:char.voss", "drug": "$script.drug", "quantity": "$script.quantity", "payment": "cash", "pickup": "drive_thru" },
           "tags": ["conspiracy"],
@@ -49,7 +49,7 @@
           "offset": "20m",
           "duration": "3m",
           "type": "pickup",
-          "actors": ["$pickup.driver", "$pickup.truck"],
+          "actors": ["$pickup.driver", "$pickup.truck", "$pickup.phone"],
           "location": "campaign:loc.hollis_drug_drive_thru",
           "tags": ["conspiracy"],
           "facts": ["case-001:fact.wade_ring", "case-001:fact.scheme"]
@@ -58,7 +58,7 @@
           "id": "case-001:evt.forged_pickup_route9",
           "offset": "35m",
           "type": "vehicle_pass",
-          "actors": ["$pickup.truck", "$pickup.driver"],
+          "actors": ["$pickup.truck", "$pickup.driver", "$pickup.phone"],
           "location": "campaign:loc.route9",
           "payload": { "vehicle": "$pickup.truck" },
           "tags": ["conspiracy"],
@@ -83,7 +83,7 @@
           "id": "case-001:evt.inventory_report",
           "duration": "20m",
           "type": "inventory_report",
-          "actors": ["case-001:char.gary"],
+          "actors": ["case-001:char.gary", "case-001:phone.gary"],
           "location": "campaign:loc.hollis_drug",
           "payload": { "departments": ["cosmetics", "general merchandise", "controlled drugs"] },
           "tags": ["red_herring"],
@@ -93,7 +93,7 @@
           "id": "case-001:evt.shrink_adjustment",
           "offset": "30m",
           "type": "shrink_adjustment",
-          "actors": ["case-001:char.gary"],
+          "actors": ["case-001:char.gary", "case-001:phone.gary"],
           "location": "campaign:loc.hollis_drug",
           "payload": { "departments": ["cosmetics", "general merchandise"] },
           "tags": ["red_herring"],

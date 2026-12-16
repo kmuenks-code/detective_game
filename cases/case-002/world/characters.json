@@ -4,6 +4,7 @@
       "id": "case-002:char.driver",
       "kind": "character",
       "name": "Toy Driver",
+      "links": [{ "rel": "lives_at", "to": "case-002:loc.driver_home" }],
       "attrs": { "heightCm": 186, "build": "heavy" },
       "initialLocation": "case-002:loc.driver_home",
       "profile": { "age": 44, "personality": ["defensive"] },

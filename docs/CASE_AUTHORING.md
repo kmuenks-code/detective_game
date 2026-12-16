@@ -28,7 +28,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 8a): the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 8b): phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -279,9 +279,9 @@ The loader sorts events by `t`, then by `id`.
 The full list, with each type's payload and owner, is in `engine/subsystems/*.vocab.ts`. If no type fits, ask for one: a new type is a generic engine change (CLAUDE.md), not case data.
 
 - **Occupants.** In `trip` and `vehicle_pass`, people riding in a vehicle that is also an actor are inside it: cameras see the vehicle, not them.
-- **Not observable.** Some types exist only as records (`cell_ping`, `phone_stationary`): no camera sees their actors.
+- **Not observable.** Some types exist only as records (`cell_ping`, `phone_stationary`, `phone_off`): no camera sees their actors.
 - Only characters, vehicles, phones and objects are placed. Organizations, accounts and sources have no position.
-- Presence is never inferred from links. A phone is placed only by events it's an actor in, so a phone can sit at home while its owner's car is on a plate reader.
+- Presence is never inferred from links. The story places a phone only by events it's an actor in (§21.3), so a phone can sit at home while its owner's car is on a plate reader.
 - `vehicle_pass` payloads hold the vehicle id only. Plate, color and body type come from the vehicle entity, so every record of the pass agrees.
 - **Outages.** `source_outage` (actors `[source]`, `t` to `tEnd`, payload `{ reason? }` with a slug reason such as `broken`) takes a camera or reader offline: a pull over that time returns a gap record derived from the outage event, and nothing recorded during it. Attach facts to it like any event (`fact.dock_camera_broken`).
 - **Tips.** `tip_call` payload `{ claim?, claims: fact ids }` says which facts a tip asserts (true or false), so the tip line (milestone 8) can check them.
@@ -431,6 +431,13 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.find_person` | `driver_licenses` | none; query `person_name` (`name`, with `*` for any letters): the licenses of people with that name, who become known. More than `licenses.maxResults` matches return only `too_many_matches` | `actionTimes.license_lookup`, immediate |
 | `campaign:act.request_business_records` | `business_records` | a source with `sourceType: business_records`; a `window` and query `record_type` (one kind, or any); consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.business_records` |
 | `campaign:act.request_access_log` | `access_logs` | a source with `sourceType: access_log`; a `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.access_log` |
+| `campaign:act.number_lookup` | `phone` | none; query `phone_number` (`number`, with `?` for one digit and `*` for any run; at least four known digits): whose name it is in | `actionTimes.number_lookup`, immediate |
+| `campaign:act.numbers_of` | `phone` | a known character or organization: the numbers in their name, or that they use | as above |
+| `campaign:act.request_call_records` | `phone` | a known phone; a `window`; consent or subpoena | `actionTimes.request_filing`, results after `requestTimes.call_records` |
+| `campaign:act.request_texts` | `phone` | a known phone; a `window`; consent or warrant | as above, `requestTimes.text_wording` |
+| `campaign:act.ping_phone` | `location_data` | a known phone; consent, warrant or emergency | as above, `requestTimes.phone_ping` |
+| `campaign:act.request_phone_locations` | `location_data` | a known phone; a `window`; consent or subpoena | as above, `requestTimes.phone_locations` |
+| `campaign:act.tower_dump` | `location_data` | a known source with `sourceType: cell_tower`; a `window`; warrant | as above, `requestTimes.tower_dump` |
 | `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
 
 **Desks.** The UI groups actions by desk, the office the player goes to: Field, People, Vehicles / DMV, Cameras, Phones & Digital, Records, Business & Financial, Public (§14.6). An action's desk is its subsystem's, so case data never names a desk, and a case-local action sits on the desk of the subsystem it names.
@@ -561,6 +568,8 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `background.dispensing` | ordinary prescriptions (§11.3): `drugs` (`{ drug, quantities, weight }`), `payments` and `pickups` (`{ value, weight }`). **Placeholder catalog** |
 | `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
+| `background.phones` | ordinary phone life (§11.4): `minAge`, `numberPattern` (`D` = digit), `contacts` (texts and calls on an average day with a close, a middling and a distant contact), `business` (`customers`, `calls` from each), `missed` (share of calls nobody answers), `employed`, `outings`, and the `texts` people send. **Placeholder catalog** |
+| `phones` | `maxResults` (a number lookup), `maxDump` (phones in one tower dump), `since` (when phone service dates from) |
 
 A case changes these only through `overrides/`, and **every override needs an in-world reason**:
 
@@ -712,11 +721,29 @@ A pharmacy's ordinary prescriptions.
 | `location`, `window` | the pharmacy, and for how long |
 | `role` | whose shifts fill prescriptions (default `pharmacist`) |
 | `perDay` | prescriptions on an average day |
-| `patients`, `prescribers` | how many different ones. They are names only, never people in the case |
+| `patients`, `prescribers` | how many different ones. They are people of the town, drawn from the background population |
 
 - Each patient keeps the same prescriber, drug, quantity and way of paying, and comes back.
 - **The schedule decides** when the pharmacy is open and who fills: the `shift` events with that `role` at that place. So the log and the schedule always agree. Without such shifts there are no prescriptions.
 - Use drug names from the `background.dispensing` catalog in authored `dispense` events, or they stand out.
+
+**Names are people.** Everyone a generator names in a record (patients, prescribers, staff) is a person of the background population, the same one that owns the cars in traffic. So "Find a person by name" finds them all, and a failed search never shows who matters.
+
+### 11.4 `phone_life`
+
+What phones do when nothing is happening. A case with the `phone` subsystem needs one, or its phones are silent.
+
+| Field | Notes |
+|---|---|
+| `window` | for how long. Cover the time players can ask about |
+| `contacts` | the case's people who are ordinarily in touch: `{ between: [char, char], texts, calls, since?, until? }`, per average day |
+
+Months of calls for every phone in town would be far too much to bake, so **this generator makes nothing at bake**. Its events are made when the player's request needs them, and then join the log as background. They are a fixed function of the seed, the phones, the day and the story so far, so the order of requests changes nothing, and both phones of a call always show the same call.
+
+- **The story wins.** A phone is where story events put it, and takes the travel time to get there and back. One that is off, or left lying somewhere, sends and answers nothing.
+- **From T0 on**, the case's people get and send only texts and unanswered calls, because what they do then depends on the player.
+- **No contact without you.** Two of the case's people never have an ordinary call or text unless `contacts` lists them. If a link between two people should be found, author its calls as events and leave the pair out, so those are the only ones.
+- **Ordinary days:** home at night, shifts and jobs by day (the `shift` events where there are any, else the employer's place), an errand now and then. Background people live and work in areas drawn by each tower's `homes` and `jobs`.
 
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
@@ -793,6 +820,7 @@ A pharmacy's ordinary prescriptions.
 | physical (warning) | a vehicle or object's `initialLocation` differs from where the log last put it (people move around unlogged; things shouldn't) | `…'s initialLocation is …, but the log last puts it at … and nothing logged moves it` |
 | knowledge | a knowledge entry has no source (§6.3), or a `conveys` event has nobody who knew the fact yet | `case-000:char.owner knows "…" but has no source: …` |
 | travel (warning) | a road edge is longer than a path through other places (§5.3) | `… ↔ … is listed as 30 min, but the road graph has a 12-min path through other places, so this entry is never used` |
+| phones (warning) | a story event puts someone somewhere, and nothing says where their phone was (§21.3) | `case-000:char.owner is here at T+0d 00:00, but nothing says where their phone was: …` |
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs) or red herrings (characters with caseRole `red_herring`) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
 | generated | a plate is used twice in one state; generated data outside its generator's window | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
@@ -848,9 +876,9 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`phone`, `location_data`, `public_records`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`public_records`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
-**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
+**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
 
 An identifier can be **qualified** by another public attribute that scopes it (`qualifiedBy`): a plate is unique only within its state, so `plate` is qualified by `plateState`. A record column names its qualifier column (`qualifier: "state"`). When the record has a value there, a known entity matches only if its qualifier agrees: "everything involving this Ohio car" skips a Pennsylvania plate with the same number. A record with no qualifier value (a partly read camera plate) still matches on the plate alone.
 
@@ -895,7 +923,7 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 | `people` | People | `interviews` |
 | `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
-| `phones` | Phones & Digital | milestone 8: `phone`, `location_data`, `social` |
+| `phones` | Phones & Digital | `phone`, `location_data`; later `social` |
 | `records` | Records | `police_records`; milestone 8: `public_records`, `institutional` |
 | `business` | Business & Financial | `business_records`, `access_logs`; later `financial`, `travel` |
 | `public` | Public | `media`; later `tips` |
@@ -1213,7 +1241,7 @@ Only ties the player knows about count, so a refusal never hints at a hidden one
 "exigency": [{ "subject": "case-000:char.owner", "when": [{ "timeBefore": 2880 }] }]
 ```
 
-An unjustified claim works too, but its records are `improper`, like consent without authority. No standard action uses it before slice 8b.
+An unjustified claim works too, but its records are `improper`, like consent without authority. The player is never told. `ping_phone` is the first standard action that allows it: a phone is tied to whoever owns or uses it.
 
 ### 19.5 For subsystem authors
 
@@ -1247,3 +1275,53 @@ Give a source its own retention with `attrs.retention` where the business keeps 
 One event type, `access`, with `{ system, action, user? }`: an alarm disarmed, a badge swiped, a login. An `access_log` source lists its `attrs.systems` and has every `access` event of those systems at the places it covers. The log shows `user`, or else the first character among the actors. A `source_outage` shows as a gap, as it does for cameras.
 
 A log says whose **code** was used. If someone used another person's code, make the doer the actor and name the other in `user`.
+
+---
+
+## 21. Phones and location data (milestone 8b)
+
+Two subsystems, because they answer different questions: `phone` says who was in touch, `location_data` says where a phone was. Both records come from the case's phone company: one source with `sourceType: "phone_carrier"`.
+
+### 21.1 Phones and numbers
+
+```json
+{ "id": "case-000:phone.owner", "kind": "phone", "attrs": { "number": "555-0101" }, "links": [{ "rel": "owned_by", "to": "case-000:char.owner" }] }
+```
+
+- `owned_by` is whose name the number is in (the subscriber); `used_by` is who uses it, when that is someone else. `line: "business"` marks a business line. A phone in an organization's name never moves.
+- **Leave the number out** unless it matters: one is drawn at bake. Every adult and organization without a phone gets one too, so a missing phone never shows who matters. Author a phone for anyone whose phone your data refers to.
+- Records show numbers, never names. A number turns into "555-0101 (Toy Owner)" once the player has looked it up.
+
+### 21.2 Calls and texts
+
+| Event | Actors | Payload |
+|---|---|---|
+| `call` | the caller's phone, the other phone, and whoever spoke | `answered?` (`false` = a missed call), `instruction?` (your note; no record shows it) |
+| `text` | the sender's phone, the other phone, and whoever wrote or read it | `content`: the wording |
+| `messages_deleted` | the phone, and whoever did it | `thread_with`: the other phone |
+
+- The order of the two phones matters: the first one called or wrote.
+- **Call records** list calls and texts with time, numbers, minutes and result. A text's row doesn't support the event's facts: that it was sent isn't what it said.
+- **Text wording** takes a warrant or consent and is kept for a much shorter time (`retention.text_wording`). After a deletion, that phone's earlier texts come back marked `deleted`, without wording. The other phone still has them.
+
+### 21.3 Where phones are
+
+Every place needs a cell tower: a `served_by` link to a source with `sourceType: "cell_tower"`, on the place itself or on what it is `part_of`. The tower's `name` is the area the player reads ("Bus depot area"). `homes` and `jobs` weigh how much of the town lives and works there.
+
+**An area is all any record gives.** The player learns of the area's public places and has to find the right one. Mark homes and hideouts `"private": true`: an area never mentions those. Check each place in an area for a name that says too much.
+
+- **Put the phone among the actors** of every event where its owner is somewhere, or the phone has an ordinary day instead. `case:check` warns about events that leave this open.
+- **Left behind:** `phone_stationary` over `[t, tEnd]`, at the place it lies. A phone at home while its owner's car is elsewhere is a clue.
+- **Off:** `phone_off`, and `phone_on` if it comes back. A ping then gives the last area, and when.
+- `cell_ping` puts a phone somewhere at a moment, and carries facts. Location records support only facts on these network events, not those of whatever else happened there.
+- `lives_at` (character → place or tower) says where someone lives. Left out, an area is drawn, which can land on a telling one: set it for anyone whose records the player will read. `outOfArea: true` is for someone beyond every tower of the case.
+
+**A tower dump** has every phone in the area, so a quiet area gives the answer away. Give such a tower a small `homes` weight rather than 0.
+
+### 21.4 Consent
+
+Someone who may consent has `{ "subsystem": "phone", "sourceIds": ["<their phone>"] }` in their `consentAuthority`. That covers calls, texts and locations. Asked about their own phone without it, they decline.
+
+### 21.5 Saves
+
+A save made before a case's data changed can't be continued. The player is told and can discard it.

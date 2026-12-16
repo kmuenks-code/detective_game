@@ -19,6 +19,7 @@
         { "factId": "case-000:fact.owner_behind_on_rent", "belief": "true", "disclosure": { "default": "if_pressed" } }
       ],
       "consentAuthority": [
+        { "subsystem": "phone", "sourceIds": ["case-000:phone.owner"] },
         { "subsystem": "cctv", "sourceIds": ["case-000:src.bakery_camera"] },
         { "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] }
       ]
@@ -27,7 +28,7 @@
       "id": "case-000:char.employee",
       "kind": "character",
       "name": "Toy Employee",
-      "links": [{ "rel": "employed_by", "to": "case-000:org.bakery" }],
+      "links": [{ "rel": "employed_by", "to": "case-000:org.bakery" }, { "rel": "lives_at", "to": "case-000:loc.employee_home" }],
       "initialLocation": "case-000:loc.employee_home",
       "profile": { "age": 24, "job": "case-000:org.bakery", "personality": ["nervous"] },
       "motivations": ["keep the job"],

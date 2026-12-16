@@ -194,6 +194,9 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     const def = eventTypeDef(e.type);
     if (!def) return; // unknown types are reported by the vocabulary check
     if (def.requiresLocation && !e.location) err(file, [...path, "location"], `"${e.type}" events need a location`);
+    if (def.phones !== undefined && e.actors.filter((a) => parseId(a)?.kind === "phone").length !== def.phones) {
+      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.phones === 1 ? "one phone" : `${def.phones} phones`} among the actors`);
+    }
     if (def.payload) {
       const r = def.payload.safeParse(e.payload);
       if (!r.success) {

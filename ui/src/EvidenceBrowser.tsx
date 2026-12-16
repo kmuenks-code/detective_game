@@ -24,7 +24,7 @@ interface Props {
 const PAGE = 200;
 const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
 const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
-const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", name: "same name" };
+const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", phone: "phone number", name: "same name" };
 
 /**
  * Every record the player holds, in one browser (DESIGN §6.5, §7): search across all kinds; filter
@@ -85,6 +85,11 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
     if (c.format === "plate") {
       const plate = v.data[c.key];
       if (typeof plate === "string") set({ fieldKey: c.key, fieldOp: "plate", fieldValue: plate, kind: "", only: null });
+    }
+    // A number can stand in several columns (who called, who was called), so this searches them all.
+    if (c.format === "phone") {
+      const number = v.data[c.key];
+      if (typeof number === "string") setFilter({ ...EMPTY_FILTER, text: number });
     }
   };
   const selectedItem = selected ? byId.get(selected) : undefined;
@@ -245,12 +250,12 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
                 {rows.slice(0, shown).map(({ v, matches }) => (
                   <tr key={v.id} className={v.id === selected ? "selected" : undefined} onClick={() => setSelected(v.id === selected ? null : v.id)}>
                     {columns.map((c) => (
-                      <td key={c.key} className={c.format === "plate" ? "plate" : c.key === "@summary" ? "summary" : undefined}>
-                        {c.format === "plate" && typeof v.data[c.key] === "string" ? (
+                      <td key={c.key} className={c.format === "plate" || c.format === "phone" ? "plate" : c.key === "@summary" ? "summary" : undefined}>
+                        {(c.format === "plate" || c.format === "phone") && typeof v.data[c.key] === "string" ? (
                           <button
                             type="button"
                             className="link"
-                            title="Records whose plate could be this"
+                            title={c.format === "plate" ? "Records whose plate could be this" : "Records with this number"}
                             onClick={(e) => {
                               e.stopPropagation();
                               pivotCell(v, c);

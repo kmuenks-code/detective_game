@@ -1,0 +1,8 @@
+{
+  "description": "Daniel may be in danger, so his phone is pinged at once: it is off, last seen in the bus depot's area at 00:20 on Day 0. That leads to the depot lot.",
+  "commands": [
+    {"type":"act","action":"campaign:act.ping_phone","target":"case-001:phone.daniel","authorization":"exigent"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.bus_depot_lot"}
+  ]
+}

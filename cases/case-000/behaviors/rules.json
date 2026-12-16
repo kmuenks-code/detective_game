@@ -189,7 +189,8 @@
               "actors": [
                 "case-000:char.employee",
                 "case-000:phone.employee",
-                "case-000:char.owner"
+                "case-000:char.owner",
+                "case-000:phone.owner"
               ],
               "tags": [
                 "core"

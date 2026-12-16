@@ -1,0 +1,5 @@
+{
+  "generators": [
+    { "id": "case-002:gen.phone_life", "type": "phone_life", "window": { "from": "D-30 00:00", "to": "D2 08:00" } }
+  ]
+}

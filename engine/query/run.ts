@@ -20,7 +20,7 @@ import { cellText, cellValues, columnsOf, sortValue } from "./render";
  * Matches say *how* a record involves the entity. They never say whether it matters.
  */
 
-export type MatchVia = "source" | "person" | "place" | "named" | "plate" | "name";
+export type MatchVia = "source" | "person" | "place" | "named" | "plate" | "name" | "phone";
 
 export interface Match {
   entity: string;
@@ -84,7 +84,9 @@ function fieldMatches(v: EvidenceView, f: FieldFilter, ctx: QueryContext): boole
     const x = v.data[col.key];
     return typeof x === "string" && identifierMatch(col.format, x, f.value) !== undefined;
   }
-  const vals = cellValues(v, col, ctx).map((s) => s.toLowerCase());
+  // A phone number is shown with its owner once known; the bare number still counts.
+  const bare = col.format === "phone" && typeof v.data[col.key] === "string" ? [v.data[col.key] as string] : [];
+  const vals = [...cellValues(v, col, ctx), ...bare].map((s) => s.toLowerCase());
   return f.op === "eq" ? vals.some((s) => s === want) : vals.some((s) => s.includes(want));
 }
 

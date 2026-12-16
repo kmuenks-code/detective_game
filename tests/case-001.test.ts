@@ -3,6 +3,7 @@ import { checkCase, loadAndBake } from "../compiler/check-case";
 import { findCopresence } from "../compiler/validate/copresence";
 import { baselineRun, validateRun, withRunEvents } from "../compiler/validate/run";
 import { heightBand } from "../engine/model/person";
+import { PhoneLife, StoryLog } from "../engine/generators/phone-life";
 import { makeRuntime } from "../engine/runtime/game";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
@@ -433,5 +434,106 @@ describe("case 001: the pharmacy (milestone 8a)", () => {
 
   it("both logs are valid", () => {
     for (const s of [byTheBook, shortcut]) expect(validateRun(rt.baked, s).filter((f) => f.severity === "error")).toEqual([]);
+  });
+});
+
+describe("case 001: phones (milestone 8b)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
+  const rows = (s: GameState, subtype: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype);
+  const number = (phone: string) => rt.baked.entities.get(ns(`phone.${phone}`) as never)!.attrs["number"];
+  const pinged = run(rt, readScript("case-001-ping"));
+  const calls = run(rt, readScript("case-001-phones"));
+  const dump = run(rt, readScript("case-001-dump"));
+  const CABIN = ns("loc.kessler_cabin");
+  /** The whole idle run's log, with every supply run in it. */
+  const log = withRunEvents(rt.baked, baselineRun(rt.baked)).events;
+  const story = new StoryLog(log, { has: (i) => rt.baked.generatedBy.has(i) || rt.baked.derivedBy.has(i) });
+  const life = PhoneLife.of(rt.baked);
+
+  it("the emergency ping on Daniel's phone: off, last in the depot's area at 00:20, and proper", () => {
+    const [ping] = rows(pinged, "ping");
+    expect(ping).toMatchObject({ eventTime: at(0, 0, 20), legalBasis: "exigent", data: { area: "campaign:src.tower_depot", state: "off" } });
+    expect(pinged.world.evidenceProvenance[ping!.id]!.improper).toBeUndefined();
+    expect(pinged.player.knownEntities).toContain("campaign:loc.bus_depot_lot");
+  });
+
+  it("Daniel's phone: nothing after 00:20 but calls nobody answers, though the car is towed with it", () => {
+    const phone = ns("phone.daniel");
+    expect(life.stays(phone, at(0, 0, 21), at(4, 8), story)).toEqual([]);
+    const after = [...life.talk(phone, at(0, 0, 21), at(4, 8), story), ...log.filter((e) => e.type === "call" && e.t > at(0, 0, 20) && e.actors.includes(phone as never))];
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.filter((e) => e.actors.filter((a) => a.includes(":phone."))[0] === phone)).toEqual([]);
+    expect(after.filter((e) => e.type === "call" && e.payload["answered"] !== false)).toEqual([]);
+  });
+
+  it("Ruth's phone lies at home through the abduction and every supply run", () => {
+    const home = life.towerOf.get(ns("loc.ruth_home"));
+    const trips = log.filter((e) => e.actors.includes(ns("char.ruth") as never) && e.location === CABIN);
+    expect(new Set(trips.map((e) => Math.floor((e.t + 1920) / 1440))).size).toBeGreaterThanOrEqual(3);
+    for (const e of [...trips, { t: at(-1, 23, 30) }]) {
+      const [stay, ...rest] = life.stays(ns("phone.ruth"), e.t, e.t, story);
+      expect([stay?.area, rest.length]).toEqual([home, 0]);
+    }
+  });
+
+  it("Ruth's calls: Pruitt Towing after the confrontation and on Day 0, and Cody", () => {
+    const between = (a: string, b: string) => rows(calls, "call").filter((v) => v.data["from"] === number(a) && v.data["to"] === number(b)).map((v) => [v.eventTime, v.data["minutes"]]);
+    expect(between("ruth", "pruitt_business")).toEqual([[at(-3, 22, 40), 11], [at(0, 9, 30), 6]]);
+    expect(between("ruth", "cody")).toEqual(expect.arrayContaining([[at(-2, 21), 34], [at(0, 7, 30), 8]]));
+    expect(rows(calls, "subscriber").map((v) => [v.data["number"], v.data["subscriber"], v.data["user"]])).toContainEqual([number("pruitt_business"), "campaign:org.pruitt_towing", ns("char.wade")]);
+  });
+
+  it("Cody's past locations near the depot break \"home all night\" and lead to the cabin", () => {
+    const depot = rows(calls, "stay").filter((v) => v.data["area"] === "campaign:src.tower_depot").map((v) => [v.eventTime, v.data["until"]]);
+    expect(depot).toEqual([[at(-1, 22, 48), at(-1, 23, 1)], [at(0, 0, 19), at(0, 0, 41)]]);
+    const said = calls.player.interviews.at(-1)!.exchanges.map((x) => x.answer.join(" "));
+    expect(said[1]).toBe("Saturday? I was home all night.");
+    expect(said[2]).toMatch(/I wasn't home/);
+    expect(said[3]).toMatch(/cabin/);
+  });
+
+  it("the depot's tower dump holds Cody's and Daniel's phones among many", () => {
+    const phones = new Set(rows(dump, "tower").map((v) => v.data["phone"]));
+    expect(phones).toContain(number("cody"));
+    expect(phones).toContain(number("daniel"));
+    expect(phones).not.toContain(number("ruth"));
+    expect(phones.size).toBeGreaterThan(15);
+  });
+
+  it("no phone's locations ever mention the cabin, not even one that is up there", () => {
+    const s0 = run(rt, []);
+    const lyle = ns("phone.lyle");
+    const there = log.find((e) => e.location === CABIN && e.actors.includes(lyle as never) && e.tEnd! > e.t)!;
+    const s: GameState = { ...s0, player: { ...s0.player, knownEntities: [...s0.player.knownEntities, lyle] as never } };
+    const ping = { type: "act", action: "campaign:act.ping_phone", target: lyle, authorization: "exigent", citations: [] } as never;
+    // Filing and answering take half an hour between them.
+    const all = run(rt, [{ type: "wait", minutes: there.t - 28 }, ping, { type: "wait", until: "inbox" }], {}, s);
+    expect(rows(all, "ping").map((v) => v.data["area"])).toEqual([life.towerOf.get(CABIN)]);
+    expect(JSON.stringify(all.player)).not.toContain("kessler_cabin");
+  });
+
+  it("Cody's texts with Ruth come back deleted after his interview; hers still have the words", () => {
+    const s = run(rt, [{ type: "wait", minutes: 60 }], {}, calls);
+    const ask = (p: string) => ({ type: "act", action: "campaign:act.request_texts", target: ns(`phone.${p}`), window: { from: at(-3, 0), to: s.player.clock - 30 }, authorization: "warrant", citations: rows(s, "call").filter((v) => v.data["from"] === number("ruth") && v.data["to"] === number("cody")).slice(0, 2).map((v) => v.id) }) as never;
+    const inbox: Command = { type: "wait", until: "inbox" };
+    const read = (p: string) => {
+      const got = run(rt, [ask(p), inbox, inbox], {}, s);
+      expect(validateRun(rt.baked, got).filter((f) => f.severity === "error")).toEqual([]);
+      return rows(got, "message").filter((v) => [v.data["from"], v.data["to"]].includes(number(p === "cody" ? "ruth" : "cody") as never));
+    };
+    const [his, hers] = [read("cody"), read("ruth")];
+    expect(his.length).toBeGreaterThan(0);
+    expect(his.map((v) => v.eventTime)).toEqual(hers.map((v) => v.eventTime));
+    expect(his.every((v) => v.data["wording"] === null && v.data["state"] === "deleted")).toBe(true);
+    expect(hers.every((v) => typeof v.data["wording"] === "string")).toBe(true);
+  });
+
+  it("the logs are valid, and everyone a record names can be found by name", () => {
+    for (const s of [pinged, calls, dump]) expect(validateRun(rt.baked, s)).toEqual([]);
+    const people = new Set([...rt.baked.entities.values()].filter((e) => e.kind === "character").map((e) => e.id as string));
+    const named = rt.baked.events.flatMap((e) => ["patient", "prescriber", "employee"].map((k) => e.payload[k]).filter((x) => typeof x === "string"));
+    expect(named.length).toBeGreaterThan(5000);
+    expect([...new Set(named)].filter((x) => !people.has(x as string))).toEqual([]);
   });
 });

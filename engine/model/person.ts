@@ -40,6 +40,7 @@ export const PERSON_SECTIONS = [
       { id: "weight", label: "Weight" },
       { id: "build", label: "Build" },
       { id: "address", label: "Home address" },
+      { id: "phones", label: "Phone numbers" },
     ],
   },
   {

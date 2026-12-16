@@ -1,0 +1,27 @@
+{
+  "description": "Ruth's alarm code at 23:21 is grounds for her call records. They show Pruitt Towing's line right after the confrontation, and Cody. His past locations put his phone near the bus depot when he says he was home.",
+  "commands": [
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.hollis_drug"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.gary"},
+    {"type":"interview_ask","topic":"campaign:topic.consent","subject":"campaign:src.hollis_alarm"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.request_access_log","target":"campaign:src.hollis_alarm","window":{"from":-7680,"to":-1560},"authorization":"consent","consentFrom":"case-001:char.gary"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.numbers_of","target":"case-001:char.ruth"},
+    {"type":"act","action":"campaign:act.request_call_records","target":"case-001:phone.ruth","window":{"from":-7680,"to":0},"authorization":"subpoena","citations":["case-001:ev.r3_61"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-7697"}},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-2549"}},
+    {"type":"act","action":"campaign:act.request_phone_locations","target":"case-001:phone.cody","window":{"from":-2280,"to":-1200},"authorization":"subpoena","citations":["case-001:ev.r5_38"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.cody"},
+    {"type":"interview_ask","topic":"campaign:topic.whereabouts","window":{"from":-2040,"to":-1800}},
+    {"type":"interview_present","evidence":"case-001:ev.r8_4"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"case-001:char.daniel"},
+    {"type":"interview_end"}
+  ]
+}

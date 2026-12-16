@@ -1,16 +1,17 @@
 import { z } from "zod";
 import type { WorldEvent } from "../model/event";
-import { CharId, GenId, LocId, Slug, isEntityIdKind, parseId } from "../model/ids";
+import { CharId, GenId, LocId, Slug, parseId } from "../model/ids";
 import { GameTime } from "../model/time";
 import { ACCESS, ACCESS_LOGS } from "../subsystems/access-logs.vocab";
 import { BUSINESS_RECORDS } from "../subsystems/business-records.vocab";
 import { nestedPlaces } from "../subsystems/places";
 import type { GeneratorContext, GeneratorDef, GeneratorOutput } from "./types";
-import { Whereabouts, daysOf, drawName, endsAfterItStarts, hoursOn, hoursShape } from "./workplace";
+import { Townspeople } from "./townspeople";
+import { Whereabouts, daysOf, endsAfterItStarts, hoursOn, hoursShape } from "./workplace";
 
 /**
  * `staff_activity`: a workplace's ordinary week. Each line of `shifts` is one person's regular
- * shift: an authored character (`who`), or an employee who is only a name. It makes
+ * shift: an authored character (`who`), or an employee from town (townspeople.ts). It makes
  *
  *   - a `shift` event for each day (the schedule: who was meant to be there)
  *   - with `badge`, a badge in and a badge out
@@ -22,7 +23,7 @@ import { Whereabouts, daysOf, drawName, endsAfterItStarts, hoursOn, hoursShape }
  * evening whose last alarm event is authored isn't closed twice; and if anyone was still using the
  * door after closing time, the last of them arms the alarm, after that.
  *
- * From T0 on records still name authored characters, but the events don't place them: what they do
+ * From T0 on records still name everyone, but the events don't place them: what they do
  * then depends on the player. `absentFrom` is for someone who stays on the schedule but stops coming.
  */
 
@@ -59,10 +60,16 @@ const EVENING = 360;
 function generate(configs: readonly StaffActivityConfig[], ctx: GeneratorContext): GeneratorOutput {
   const out: GeneratorOutput = { entities: [], events: [], producedBy: new Map(), stats: {} };
   const where = new Whereabouts(ctx);
+  const hired = new Set<string>();
 
   for (const c of [...configs].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const people = ctx.rng.fork(`gen:${c.id}:people`);
-    const staff = c.shifts.map((s) => ({ ...s, person: s.who ?? drawName(ctx.rules.background.names!, people) }));
+    const town = new Townspeople(ctx, out, c.id, hired);
+    const staff = c.shifts.map((s) => {
+      const person = s.who ?? town.draw(people);
+      hired.add(person);
+      return { ...s, person };
+    });
     const rng = ctx.rng.fork(`gen:${c.id}`);
     const slug = parseId(c.id)!.slug;
     const places = nestedPlaces(ctx.entities.values(), c.location);
@@ -84,11 +91,10 @@ function generate(configs: readonly StaffActivityConfig[], ctx: GeneratorContext
       out.producedBy.set(ev.id, c.id);
       where.add(ev);
     };
-    const isCharacter = (p: string) => isEntityIdKind(parseId(p)?.kind ?? "evt");
     const there = (p: string, t: number, absentFrom?: number) =>
-      (absentFrom === undefined || t < absentFrom) && (!isCharacter(p) || t >= 0 || where.canBeAt(p as CharId, c.location, t));
+      (absentFrom === undefined || t < absentFrom) && (t >= 0 || where.canBeAt(p as CharId, c.location, t));
     const use = (person: string, t: number, system: string, action: string) =>
-      add({ t, type: ACCESS, actors: isCharacter(person) && t < 0 ? [person] : [], payload: { system, action, user: person } });
+      add({ t, type: ACCESS, actors: t < 0 ? [person] : [], payload: { system, action, user: person } });
 
     for (const day of daysOf(c.window, ctx)) {
       // Every draw happens whoever turns up, so one person's absence changes nobody else's day.
@@ -99,7 +105,7 @@ function generate(configs: readonly StaffActivityConfig[], ctx: GeneratorContext
       for (const s of today) {
         add({ t: s.on.from, tEnd: s.on.to, type: "shift", payload: { employee: s.person, role: s.role } });
         if (s.badge) {
-          const stayed = isCharacter(s.person) ? where.stayedUntil(s.person, places, s.on.to, EVENING) : undefined;
+          const stayed = where.stayedUntil(s.person, places, s.on.to, EVENING);
           const at = { in: s.on.from - s.early, out: stayed === undefined ? s.on.to + s.late : stayed + 1 };
           for (const way of ["in", "out"] as const) {
             const logged = authored.some((e) => e.payload["system"] === BADGE && e.payload["action"] === way && e.t >= s.on.from - 60 && e.t < s.on.to + EVENING && (e.payload["user"] ?? e.actors[0]) === s.person);
