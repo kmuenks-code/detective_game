@@ -120,6 +120,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
       pendingEffects: [],
       scheduleDone: {},
       appendedEvents: [],
+      ordinaryEvents: [],
       entityLocations,
       scheduleShifts: {},
       evidenceProvenance: {},

@@ -18,6 +18,9 @@ const colocated = (doc: string, extra: Partial<EventTypeDef> = {}): EventTypeDef
 
 export const COVERS = "covers";
 export const PART_OF = "part_of";
+export const LIVES_AT = "lives_at";
+export const PRIVATE = "private";
+export const OUT_OF_AREA = "outOfArea";
 
 /** Character attributes that describe a person in records. */
 export const PERSON_ATTR = { height: "heightCm", weight: "weightKg", build: "build", address: "homeAddress" } as const;
@@ -28,6 +31,8 @@ export const CORE_VOCABULARY: Vocabulary = {
     { name: "name", kinds: ENTITY_KINDS.filter((k) => k !== "character"), schema: text, public: true, doc: "Display name (places, organizations, things). Characters use their own `name` field." },
     { name: "description", kinds: ENTITY_KINDS, schema: text, public: true, doc: "What the player sees on the entity's card: a short neutral description." },
     { name: "note", kinds: ENTITY_KINDS, schema: text, doc: "Author's note. Never shown to the player and read by no subsystem." },
+    { name: PRIVATE, kinds: ["location"], schema: z.boolean(), doc: "A home or another place not open to the public: a record of a whole area never mentions it, so it can't give it away." },
+    { name: OUT_OF_AREA, kinds: ["character"], schema: z.boolean(), doc: "Lives beyond every cell tower of the case, so their phone has no location records here." },
     { name: "address", kinds: ["location", "organization", "property"], schema: text, public: true, doc: "Street address." },
     // Descriptions are never public: the player learns them from records (a license, a report, footage).
     // Any left out are filled in when the case is baked (engine/bake/people.ts), for everyone alike.
@@ -49,6 +54,7 @@ export const CORE_VOCABULARY: Vocabulary = {
     [PART_OF]: { from: ["location", "organization"], to: ["location", "organization"], doc: "A smaller place inside a larger one; a branch of an organization." },
     located_at: { from: ["organization", "object", "property"], to: ["location"], connects: true, doc: "Where an organization or thing is." },
     owned_by: { from: ["phone", "object", "social_account", "property", "source", "vehicle"], to: ["character", "organization"], connects: true, doc: "Who owns it." },
+    [LIVES_AT]: { from: ["character"], to: ["location", "source"], doc: "Where they live: a place in the case, or just the cell tower whose area it is in. Their phone spends the night there. Drawn when left out." },
     owns: { from: ["character", "organization"], to: ["organization", "property", "object"], doc: "Ownership seen from the owner." },
     used_by: { from: ["phone", "vehicle", "object", "account", "social_account"], to: ["character"], connects: true, doc: "Who uses it day to day (not necessarily the owner)." },
     held_by: { from: ["account"], to: ["character", "organization"], connects: true, doc: "The account holder." },

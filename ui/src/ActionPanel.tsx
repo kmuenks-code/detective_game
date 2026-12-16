@@ -338,7 +338,7 @@ export function noteText(session: Session, n: ResultNote): string {
     case "overwritten":
       return `Records before ${session.formatTime(n.to)} were already overwritten${n.source ? ` at ${labelOf(session, n.source)}` : ""}.`;
     case "too_many_matches":
-      return `${n.count} records match: too many to list (limit ${n.limit}). Narrow the search.`;
+      return `More than ${n.limit} records match: too many to list. Narrow the search.`;
     case "no_records":
       return "No records found.";
     case "granted": {

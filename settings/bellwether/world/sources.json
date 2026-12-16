@@ -54,6 +54,13 @@
     { "id": "campaign:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" }, "links": [] },
     { "id": "campaign:src.license_registry", "kind": "source", "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" }, "links": [] },
     { "id": "campaign:src.police_records", "kind": "source", "attrs": { "sourceType": "police_records", "name": "Police records" }, "links": [] },
+    { "id": "campaign:src.phone_company", "kind": "source", "attrs": { "sourceType": "phone_carrier", "name": "Phone company" }, "links": [] },
+    { "id": "campaign:src.tower_center", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Town center", "description": "Cell tower area: Main St and the streets around it", "homes": 4, "jobs": 8, "note": "DRAFT (milestone 8b report)" }, "links": [] },
+    { "id": "campaign:src.tower_depot", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Bus depot area", "description": "Cell tower area: the bus depot and the streets around it", "homes": 0.2, "jobs": 1, "note": "DRAFT (milestone 8b report)" }, "links": [] },
+    { "id": "campaign:src.tower_linden", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Linden Court area", "description": "Cell tower area: Linden Court and the streets around it", "homes": 4, "jobs": 1, "note": "DRAFT (milestone 8b report)" }, "links": [] },
+    { "id": "campaign:src.tower_orchard", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Orchard Rd area", "description": "Cell tower area: the streets around Orchard Rd", "homes": 4, "jobs": 1, "note": "DRAFT (milestone 8b report)" }, "links": [] },
+    { "id": "campaign:src.tower_route9", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Route 9 area", "description": "Cell tower area: Route 9 on the edge of town", "homes": 1, "jobs": 3, "note": "DRAFT (milestone 8b report)" }, "links": [] },
+    { "id": "campaign:src.tower_harlan", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Harlan County, along CR-14", "description": "Cell tower area: County Road 14 and the country around it", "homes": 0.5, "jobs": 0, "note": "DRAFT (milestone 8b report)" }, "links": [] },
     { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "description": "Bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
   ]
 }

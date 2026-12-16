@@ -19,6 +19,8 @@ const TRAVEL = "world/travel.json";
 const E = "case-000:char.employee";
 const O = "case-000:char.owner";
 const N = "case-000:char.neighbor";
+/** Someone's phone: everyone in the toy case has one, named after them. */
+const phone = (who: string) => who.replace(":char.", ":phone.");
 
 /** Mutates the toy case, bakes it, and returns the validators' findings. */
 function findingsOf(mutate: (raw: RawCaseFiles) => void): Finding[] {
@@ -103,7 +105,7 @@ describe("physical consistency", () => {
 
   it("doesn't place actors of remote events, or entities that have no position", () => {
     const f = findingsOf((raw) => {
-      addEvent(raw, { id: "case-000:evt.call", t: -400, type: "call", actors: [E, O], location: "case-000:loc.main_street" });
+      addEvent(raw, { id: "case-000:evt.call", t: -400, type: "call", actors: [E, O, phone(E), phone(O)], location: "case-000:loc.main_street" });
       addEvent(raw, { id: "case-000:evt.order", t: -400, type: "announcement", actors: ["case-000:org.bakery"], location: "case-000:loc.river_lot" });
     });
     expect(f).toEqual([]);
@@ -120,7 +122,7 @@ describe("knowledge consistency", () => {
 
   it("lets a fact travel through a conveys event", () => {
     const raw = toyRaw();
-    addEvent(raw, { id: "case-000:evt.confession", t: -300, type: "call", actors: [E, O], conveys: ["case-000:fact.employee_took_van"] });
+    addEvent(raw, { id: "case-000:evt.confession", t: -300, type: "call", actors: [E, O, phone(E), phone(O)], conveys: ["case-000:fact.employee_took_van"] });
     fileData(raw, CHARS).characters[0].knowledge.push({ factId: "case-000:fact.employee_took_van", belief: "true", disclosure: { default: "if_pressed" } });
     const b = bakeRaw(raw);
     expect(validateBaked(b)).toEqual([]);
@@ -129,7 +131,7 @@ describe("knowledge consistency", () => {
 
   it("lets a liar spread a false fact", () => {
     const raw = toyRaw();
-    addEvent(raw, { id: "case-000:evt.alibi", t: 60, type: "call", actors: [E, N], conveys: ["case-000:fact.employee_home_all_night"] });
+    addEvent(raw, { id: "case-000:evt.alibi", t: 60, type: "call", actors: [E, N, phone(E), phone(N)], conveys: ["case-000:fact.employee_home_all_night"] });
     fileData(raw, "knowledge/neighbor.json").knowledge[0].entries.push({
       factId: "case-000:fact.employee_home_all_night",
       belief: "true",
@@ -151,7 +153,7 @@ describe("knowledge consistency", () => {
 
   it("nobody can pass on what nobody knows yet", () => {
     const f = findingsOf((raw) => {
-      addEvent(raw, { id: "case-000:evt.early_call", t: -500, type: "call", actors: [E, O], conveys: ["case-000:fact.employee_took_van"] });
+      addEvent(raw, { id: "case-000:evt.early_call", t: -500, type: "call", actors: [E, O, phone(E), phone(O)], conveys: ["case-000:fact.employee_took_van"] });
     });
     expectAt(f, EVENTS, "events[10].conveys[0]", /Nobody in this event knew "case-000:fact\.employee_took_van" by T-0d 08:20/);
   });
@@ -166,7 +168,7 @@ describe("in-world lies (knowledge.asserts)", () => {
       asserts: true,
       disclosure: { default: "never" },
     });
-    addEvent(raw, { id: "case-000:evt.cover_story", t: 30, type: "call", actors: [O, N], conveys: ["case-000:fact.employee_home_all_night"] });
+    addEvent(raw, { id: "case-000:evt.cover_story", t: 30, type: "call", actors: [O, N, phone(O), phone(N)], conveys: ["case-000:fact.employee_home_all_night"] });
     fileData(raw, "knowledge/neighbor.json").knowledge[0].entries.push({
       factId: "case-000:fact.employee_home_all_night",
       belief: "true",
@@ -222,7 +224,7 @@ describe("generated data", () => {
     const f = findingsOf((raw) => {
       fileData(raw, ENTITIES).entities.push({ id: "case-000:veh.twin", kind: "vehicle", attrs: { plate: "TOY-001" } });
     });
-    expectAt(f, ENTITIES, "entities[16].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
+    expectAt(f, ENTITIES, "entities[22].attrs.plate", /Plate "TOY-001" \(OH\) is already used by case-000:veh\.van/);
   });
 
   it("the same plate may be issued in two states", () => {
@@ -324,7 +326,6 @@ describe("case:check", () => {
       expect(report.text).toMatch(/case-000:gen\.main_street_traffic: \d+ events, 1\d\.\d\/h average/);
       expect(report.text).toMatch(/3 other seeds baked and validated/);
       expect(report.text).toMatch(/events \(derived\)\s+\d+/);
-      expect(report.text).toMatch(/awaiting subsystem[^\n]*\n\s+phone: attrs\.number, call/);
       const written = JSON.parse(readFileSync(report.written!, "utf8")) as { hash: string; events: unknown[] };
       expect(written.hash).toBe(report.baked!.bake.hash);
       expect(written.events).toHaveLength(report.baked!.events.length);
@@ -347,7 +348,7 @@ describe("case:check validates the baseline run", () => {
   it("counts knowledge that a scheduled change brings", () => {
     const raw = toyRaw();
     const events = fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events;
-    events.push({ id: "case-000:evt.owner_told_of_tow", offset: 30, type: "call", actors: ["case-000:char.owner"], tags: ["background"], facts: ["case-000:fact.van_at_river_lot"] });
+    events.push({ id: "case-000:evt.owner_told_of_tow", offset: 30, type: "call", actors: [O, phone(O), phone(N)], tags: ["background"], facts: ["case-000:fact.van_at_river_lot"] });
     raw.files = raw.files.filter((f) => !f.path.startsWith("text/")); // written for the owner's own knowledge
     fileData(raw, CHARS).characters[0].knowledge = [{ factId: "case-000:fact.van_at_river_lot", belief: "true", disclosure: { default: "volunteer" } }];
     const b = bakeRaw(raw);

@@ -1,22 +1,22 @@
 {
   "entities": [
-    { "id": "campaign:loc.hollis_drug", "kind": "location", "attrs": { "name": "Hollis Drug", "address": "Main St", "note": "The front of the store: entrance, sales floor and back office. The pharmacy and the rear lot are places of their own, part of it." } },
+    { "id": "campaign:loc.hollis_drug", "kind": "location", "attrs": { "name": "Hollis Drug", "address": "Main St", "note": "The front of the store: entrance, sales floor and back office. The pharmacy and the rear lot are places of their own, part of it." }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
     { "id": "campaign:loc.hollis_drug_pharmacy", "kind": "location", "attrs": { "name": "Hollis Drug pharmacy", "note": "Counter, dispensary and the drive-thru window" }, "links": [{ "rel": "part_of", "to": "campaign:loc.hollis_drug" }] },
     { "id": "campaign:loc.hollis_drug_dock", "kind": "location", "attrs": { "name": "Hollis Drug rear lot and loading dock", "note": "Staff parking and the rear door, off Main St" }, "links": [{ "rel": "part_of", "to": "campaign:loc.hollis_drug" }] },
-    { "id": "campaign:loc.hollis_drug_drive_thru", "kind": "location", "attrs": { "name": "Hollis Drug pharmacy drive-thru" } },
-    { "id": "campaign:loc.main_st", "kind": "location", "attrs": { "name": "Main St outside Hollis Drug" } },
-    { "id": "campaign:loc.linden_court", "kind": "location", "attrs": { "name": "Linden Court", "description": "Apartment complex" } },
-    { "id": "campaign:loc.bus_depot", "kind": "location", "attrs": { "name": "Bellwether bus depot" } },
+    { "id": "campaign:loc.hollis_drug_drive_thru", "kind": "location", "attrs": { "name": "Hollis Drug pharmacy drive-thru" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.main_st", "kind": "location", "attrs": { "name": "Main St outside Hollis Drug" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.linden_court", "kind": "location", "attrs": { "name": "Linden Court", "description": "Apartment complex" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_linden" }] },
+    { "id": "campaign:loc.bus_depot", "kind": "location", "attrs": { "name": "Bellwether bus depot" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_depot" }] },
     { "id": "campaign:loc.bus_depot_lot", "kind": "location", "attrs": { "name": "Bus depot parking lot" }, "links": [{ "rel": "part_of", "to": "campaign:loc.bus_depot" }] },
-    { "id": "campaign:loc.depot_side_street", "kind": "location", "attrs": { "name": "Side street two blocks from the bus depot", "note": "A back street to Main St that passes no camera or plate reader." } },
+    { "id": "campaign:loc.depot_side_street", "kind": "location", "attrs": { "private": true, "name": "Side street two blocks from the bus depot", "note": "A back street to Main St that passes no camera or plate reader." }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_depot" }] },
     { "id": "campaign:loc.depot_approach", "kind": "location", "attrs": { "name": "Road into the bus depot area" }, "links": [{ "rel": "part_of", "to": "campaign:loc.bus_depot" }] },
-    { "id": "campaign:loc.pruitt_towing", "kind": "location", "attrs": { "name": "Pruitt Towing and Recovery", "description": "Tow lot" } },
-    { "id": "campaign:loc.route9", "kind": "location", "attrs": { "name": "Route 9 plate-reader site" } },
-    { "id": "campaign:loc.the_lantern", "kind": "location", "attrs": { "name": "The Lantern", "description": "Bar" } },
-    { "id": "campaign:loc.voss_clinic", "kind": "location", "attrs": { "name": "Dr. Voss's former clinic", "description": "Closed" } },
-    { "id": "campaign:loc.tire_shop", "kind": "location", "attrs": { "name": "Tire shop" } },
-    { "id": "campaign:loc.cr14_junction", "kind": "location", "attrs": { "name": "County Road 14 junction", "county": "Harlan" } },
-    { "id": "campaign:loc.harlan_feed", "kind": "location", "attrs": { "name": "Harlan Farm and Feed", "county": "Harlan" } },
-    { "id": "campaign:loc.harlan_er", "kind": "location", "attrs": { "name": "Harlan County ER", "county": "Harlan" } }
+    { "id": "campaign:loc.pruitt_towing", "kind": "location", "attrs": { "name": "Pruitt Towing and Recovery", "description": "Tow lot" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_route9" }] },
+    { "id": "campaign:loc.route9", "kind": "location", "attrs": { "name": "Route 9 plate-reader site" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_route9" }] },
+    { "id": "campaign:loc.the_lantern", "kind": "location", "attrs": { "name": "The Lantern", "description": "Bar" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.voss_clinic", "kind": "location", "attrs": { "name": "Dr. Voss's former clinic", "description": "Closed" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.tire_shop", "kind": "location", "attrs": { "name": "Tire shop" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.cr14_junction", "kind": "location", "attrs": { "name": "County Road 14 junction", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+    { "id": "campaign:loc.harlan_feed", "kind": "location", "attrs": { "name": "Harlan Farm and Feed", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+    { "id": "campaign:loc.harlan_er", "kind": "location", "attrs": { "name": "Harlan County ER", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] }
   ]
 }

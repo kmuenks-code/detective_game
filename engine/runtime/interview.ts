@@ -144,11 +144,11 @@ export function answer(s: Speaker, q: Question): Answer {
 
 /**
  * Their answer to a request for a source's records. Someone who would hand over what isn't theirs
- * to give answers just like someone who may.
+ * to give answers just like someone who may. Their own phone (`own`) is always theirs to refuse.
  */
-export function consentAnswer(s: Speaker, source: string, press: boolean): "agrees" | "declines" | "not_theirs" {
+export function consentAnswer(s: Speaker, source: string, press: boolean, own = false): "agrees" | "declines" | "not_theirs" {
   const would = [...s.ch.consentAuthority, ...(s.ch.offers ?? [])].filter((a) => (a.sourceIds as readonly string[]).includes(source));
-  if (would.length === 0) return "not_theirs";
+  if (would.length === 0) return own ? "declines" : "not_theirs";
   const willing = press || s.memory.stance.cooperation >= s.rules.stance.guardedBelow;
   return willing && would.some((a) => (a.when ?? []).every((c) => s.holds(c))) ? "agrees" : "declines";
 }

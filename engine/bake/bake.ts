@@ -13,7 +13,9 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { traceKnowledge } from "./knowledge";
 import { describePeople } from "./people";
+import { assignPhones } from "./phones";
 import { expandSeries } from "./series";
+import { PHONE } from "../subsystems/phone.vocab";
 import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
 /**
@@ -43,7 +45,7 @@ export interface BakeInfo {
 export interface BakedCase extends Omit<LoadedCase, "events" | "entities"> {
   /** Authored and generated entities, characters included. */
   entities: ReadonlyMap<string, Entity | Character>;
-  /** Generated entities only (vehicles and their owners), in creation order. */
+  /** Generated entities only (vehicles, background people, and the phones nobody authored), in creation order. */
   generatedEntities: readonly (Entity | Character)[];
   /** The whole world event log, authored and generated, sorted by time, then id. */
   events: readonly WorldEvent[];
@@ -93,7 +95,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     if (configs.length === 0) continue;
     let out;
     try {
-      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, rules: c.worldRules, noise, travel, anchor, entities, events: [...c.events, ...series.events, ...generated.events], plates: c.plates });
+      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, rules: c.worldRules, noise, travel, anchor, entities, background: new Set(generated.entities.map((e) => e.id)), events: [...c.events, ...series.events, ...generated.events], plates: c.plates });
     } catch (e) {
       if (e instanceof GenerationError) {
         const o = c.origins.get(e.generatorId);
@@ -119,6 +121,16 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   const people = describePeople(entities, c.worldRules.background.people, rng);
   const characters = new Map([...c.characters].map(([id, ch]) => [id, people.get(id) ?? ch] as const));
   generated.entities = generated.entities.map((e) => people.get(e.id) ?? e);
+
+  // Phones and numbers nobody authored, for everyone alike (see phones.ts).
+  if ((c.manifest.subsystems as readonly string[]).includes(PHONE)) {
+    const { phones, ownerOf } = assignPhones(c.manifest.id, entities, new Set(generatedBy.keys()), c.worldRules.background.phones, rng);
+    generated.entities.push(...phones);
+    for (const [phone, owner] of ownerOf) {
+      const o = origins.get(owner);
+      if (o) origins.set(phone, o);
+    }
+  }
 
   // Events subsystems derive from entity data (registrations from `registered_to` links), for the
   // subsystems this case uses, in a fixed order.

@@ -80,6 +80,8 @@ describe("available actions", () => {
       "campaign:act.interview",
       "campaign:act.license_lookup",
       "campaign:act.media_appeal",
+      "campaign:act.number_lookup",
+      "campaign:act.numbers_of",
       "campaign:act.police_check",
       "campaign:act.registration_lookup",
       "campaign:act.search_plate_reads",

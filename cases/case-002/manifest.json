@@ -8,7 +8,7 @@
   "t0DayNumber": 0,
   "seed": "case-002",
   "plates": { "home": "MN" },
-  "subsystems": ["field", "interviews", "cctv", "vehicles", "driver_licenses", "police_records"],
+  "subsystems": ["field", "interviews", "cctv", "vehicles", "driver_licenses", "police_records", "phone", "location_data"],
   "startLocation": "case-002:loc.sheriff_office",
   "knownAtStart": [
     "case-002:loc.crossing",

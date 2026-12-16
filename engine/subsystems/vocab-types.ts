@@ -30,6 +30,8 @@ export interface EventTypeDef {
   /** Movement types and the like need a `location`. */
   requiresLocation?: boolean;
   payload?: z.ZodType;
+  /** How many phones are among the actors (phone records and location data). */
+  phones?: number;
   /** Ids inside the payload, so the loader can check they resolve. */
   refs?: (payload: Record<string, unknown>) => PayloadRef[];
   /**
@@ -43,11 +45,11 @@ export interface EventTypeDef {
 }
 
 /**
- * Value formats that identify an entity across records (a plate, a person's name; later a phone
- * number, an account). An attribute marked with one is matched against evidence columns of the same
+ * Value formats that identify an entity across records (a plate, a person's name, a phone
+ * number; later an account). An attribute marked with one is matched against evidence columns of the same
  * format. `name` is a character's own name: two people can share one, so it never proves identity.
  */
-export type IdentifierFormat = "plate" | "name";
+export type IdentifierFormat = "plate" | "name" | "phone";
 
 export interface AttrDef {
   name: string;

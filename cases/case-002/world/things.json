@@ -7,6 +7,14 @@
       "links": [{ "rel": "registered_to", "to": "case-002:char.driver" }],
       "initialLocation": "case-002:loc.driver_home"
     },
+    { "id": "case-002:phone.driver", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.driver" }] },
+    { "id": "case-002:phone.cyclist", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.cyclist" }] },
+    { "id": "case-002:phone.clerk", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.clerk" }] },
+    { "id": "case-002:src.phone_company", "kind": "source", "attrs": { "sourceType": "phone_carrier", "name": "Phone company" } },
+    { "id": "case-002:src.tower_town", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Town area", "homes": 8, "jobs": 8 } },
+    { "id": "case-002:src.tower_route7", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Route 7 area", "homes": 1, "jobs": 1 } },
+    { "id": "case-002:src.tower_crossing", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Crossing area", "homes": 0.2, "jobs": 0 } },
+    { "id": "case-002:src.tower_farms", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Farms along the lane", "homes": 1, "jobs": 0 } },
     {
       "id": "case-002:src.vehicle_registry",
       "kind": "source",

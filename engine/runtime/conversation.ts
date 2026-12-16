@@ -15,7 +15,7 @@ import { INTERVIEW } from "../subsystems/interviews.vocab";
 import { evidenceSpec } from "../subsystems/registry";
 import type { ActCommand, InterviewCommand } from "./commands";
 import * as talk from "./interview";
-import { entityLabel, playerTimeFormatter } from "./known";
+import { entityLabel, playerLabel, playerTimeFormatter } from "./known";
 import { giveConsent, hasConsented, takesConsent } from "./legal";
 import type { EvidenceDraft } from "./resolvers";
 import type { Sim } from "./sim";
@@ -61,6 +61,12 @@ export function subjectsFor(sim: Sim, t: TopicDef): EntityId[] {
     return e !== undefined && (t.subject as readonly string[] | undefined)?.includes(e.kind) === true && (!t.consent || takesConsent(sim, e));
   });
 }
+
+/** Whether a thing is their own phone: the one they use, or that is in their name. */
+const ownPhone = (sim: Sim, who: string, id: string) => {
+  const e = sim.b.entities.get(id);
+  return e?.kind === "phone" && e.links.some((l) => l.to === who);
+};
 
 const applies = (sim: Sim, when: AlwaysOrWhen | undefined) => when === true || (when !== undefined && when.some((c) => sim.holds(c)));
 
@@ -186,7 +192,7 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
 
   if (topic.consent) {
     const source = cmd.subject!;
-    const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press);
+    const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press, ownPhone(sim, rec.character, source));
     if (what === "agrees") giveConsent(sim, rec.character, source);
     const own = what === "agrees" ? t.own(t.speaker.text?.consents?.find((c) => c.source === source)?.text) : undefined;
     t.record({ kind, question: words, topic: cmd.topic, subject: source }, [own ?? t.generic(what)], []);
@@ -307,7 +313,7 @@ class Talk {
   question(t: TopicDef, subject: string | undefined, window: { from: GameTime; to: GameTime } | undefined): string {
     const fmt = playerTimeFormatter(this.sim.b);
     const fill: Record<string, string> = {
-      ...(subject ? { subject: entityLabel(this.sim.b.entities.get(subject)!) } : {}),
+      ...(subject ? { subject: playerLabel(this.sim.b, new Set<string>(this.sim.s.player.knownEntities), this.sim.b.entities.get(subject)!) } : {}),
       ...(window ? { from: fmt(window.from), to: fmt(window.to) } : {}),
     };
     return t.ask.replace(/\{(subject|from|to)\}/g, (raw, k: string) => fill[k] ?? raw);

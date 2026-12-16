@@ -47,9 +47,9 @@ describe("desks", () => {
   });
 
   it("caseInfo lists the desks the case's actions use, in display order", () => {
-    expect(open("cases/case-000").caseInfo().desks.map((d) => d.label)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Records", "Business & Financial", "Public"]);
+    expect(open("cases/case-000").caseInfo().desks.map((d) => d.label)).toEqual(["Field", "People", "Vehicles / DMV", "Cameras", "Phones & Digital", "Records", "Business & Financial", "Public"]);
     // case-002 doesn't use the media subsystem: no Public desk.
-    expect(open("cases/case-002").caseInfo().desks.map((d) => d.id)).toEqual(["field", "people", "vehicles", "cameras", "records"]);
+    expect(open("cases/case-002").caseInfo().desks.map((d) => d.id)).toEqual(["field", "people", "vehicles", "cameras", "phones", "records"]);
   });
 });
 

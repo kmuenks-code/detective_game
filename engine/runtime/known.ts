@@ -6,6 +6,7 @@ import type { PlayerState } from "../model/state";
 import { formatGameTime } from "../model/time";
 import type { KnownEntity, QueryContext } from "../query/context";
 import { PART_OF } from "../subsystems/core.vocab";
+import { OWNED_BY, PHONE_NUMBER, USED_BY } from "../subsystems/phone.vocab";
 import { evidenceSpec } from "../subsystems/registry";
 import { attrsFor } from "../subsystems/vocabulary";
 
@@ -26,10 +27,13 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
   const known = new Set<string>(player.knownEntities);
   const entities = new Map<string, KnownEntity>();
   const children = new Map<string, string[]>();
+  const owners = new Map<string, string>();
   for (const id of known) {
     const e = baked.entities.get(id);
     if (!e) continue;
-    entities.set(id, { id, kind: e.kind, label: entityLabel(e), identifiers: identifiersOf(e) });
+    entities.set(id, { id, kind: e.kind, label: playerLabel(baked, known, e), identifiers: identifiersOf(e) });
+    const owner = e.kind === "phone" ? ownerOf(e, knownIn(baked, known)) : undefined;
+    if (owner) owners.set(String(e.attrs[PHONE_NUMBER]), entityLabel(owner));
     if (e.kind !== "location") continue;
     for (const l of e.links) {
       if (l.rel === PART_OF && known.has(l.to)) children.set(l.to, [...(children.get(l.to) ?? []), id]);
@@ -53,6 +57,7 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
       return s ? { label: s.label, columns: s.columns, ...(s.about ? { about: s.about } : {}) } : undefined;
     },
     entity: (id) => entities.get(id),
+    phoneOwner: (number) => owners.get(number),
     placeWithParts: parts,
     formatTime,
     dayOf: (t) => formatTime(t).split(" ")[0]!,
@@ -72,8 +77,23 @@ function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
   return out;
 }
 
-/** What the UI calls an entity: a character's name, a `name` attribute, a vehicle's look and plate, else its id's slug. */
-export function entityLabel(e: Entity | Character): string {
+/** An entity's label as this player may read it: a phone says whose it is once they know that person. */
+export function playerLabel(baked: BakedCase, known: ReadonlySet<string>, e: Entity | Character): string {
+  return entityLabel(e, knownIn(baked, known));
+}
+
+type Lookup = (id: string) => Entity | Character | undefined;
+const knownIn = (baked: BakedCase, known: ReadonlySet<string>): Lookup => (who) => (known.has(who) ? baked.entities.get(who) : undefined);
+
+/** Whose phone it is, as far as the player knows: the name it is in, or else who uses it. */
+const ownerOf = (phone: Entity | Character, knownOwner: Lookup) =>
+  phone.links.filter((l) => l.rel === OWNED_BY || l.rel === USED_BY).map((l) => knownOwner(l.to)).find((x) => x !== undefined);
+
+/**
+ * What the UI calls an entity: a character's name, a `name` attribute, a vehicle's look and plate,
+ * a phone's number with whose it is, else its id's slug. `knownOwner` gives an entity the player knows.
+ */
+export function entityLabel(e: Entity | Character, knownOwner: Lookup = () => undefined): string {
   if (e.kind === "character") return (e as Character).name;
   const name = e.attrs["name"];
   if (typeof name === "string") return name;
@@ -81,6 +101,11 @@ export function entityLabel(e: Entity | Character): string {
     const parts = [e.attrs["color"], e.attrs["make"] ?? e.attrs["bodyType"], e.attrs["plate"]].filter((x): x is string => typeof x === "string");
     const state = e.attrs["plateState"];
     if (parts.length) return parts.join(" ").replace(/_/g, " ") + (typeof state === "string" && typeof e.attrs["plate"] === "string" ? ` (${state})` : "");
+  }
+  const number = e.attrs[PHONE_NUMBER];
+  if (e.kind === "phone" && typeof number === "string") {
+    const owner = ownerOf(e, knownOwner);
+    return owner ? `${number} (${entityLabel(owner)})` : number;
   }
   const slug = e.id.slice(e.id.indexOf(".") + 1);
   return slug.replace(/[._]/g, " ");

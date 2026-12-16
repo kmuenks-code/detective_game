@@ -6,6 +6,8 @@ import { DESKS } from "./desks";
 import { FIELD, MEDIA } from "./field";
 import { INTERVIEWS } from "./interviews";
 import { LICENSES_SUBSYSTEM } from "./licenses";
+import { LOCATION_SUBSYSTEM } from "./location-data";
+import { PHONE_SUBSYSTEM } from "./phone";
 import { POLICE_SUBSYSTEM } from "./police";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
 import { VEHICLES_SUBSYSTEM } from "./vehicles";
@@ -16,7 +18,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */

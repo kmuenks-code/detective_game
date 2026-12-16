@@ -99,6 +99,27 @@ export const BackgroundDispensing = z.strictObject({
 });
 export type BackgroundDispensing = z.infer<typeof BackgroundDispensing>;
 
+/** Phones and what people do with them all day (bake/phones.ts, generators/phone-life.ts). */
+export const BackgroundPhones = z.strictObject({
+  /** People this old or older have a phone. */
+  minAge: z.number().int().min(0),
+  /** `D` = a digit, anything else is literal. E.g. `555-DDDD`. */
+  numberPattern: z.string().regex(/^[0-9-]*D[0-9D-]*$/, 'Expected a pattern like "555-DDDD" (D = digit)'),
+  /** The people someone keeps in touch with, closest first: average texts and calls a day between the two. */
+  contacts: z.array(z.strictObject({ texts: z.number().min(0), calls: z.number().min(0) })).min(1),
+  /** Calls on a business's line: how many people call it, and how often each does. */
+  business: z.strictObject({ customers: z.number().int().min(0), calls: z.number().min(0) }),
+  /** Share of calls nobody picks up. */
+  missed: z.number().min(0).max(1),
+  /** Share of people with a job somewhere, when the case doesn't say. */
+  employed: z.number().min(0).max(1),
+  /** Chance of an outing on a day off, and of an errand after work. */
+  outings: z.strictObject({ dayOff: z.number().min(0).max(1), evening: z.number().min(0).max(1) }),
+  /** Wording of ordinary texts. */
+  texts: z.array(z.string().trim().min(1)).min(1),
+});
+export type BackgroundPhones = z.infer<typeof BackgroundPhones>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
@@ -107,6 +128,7 @@ export const BackgroundRules = z.strictObject({
   people: BackgroundPeople.optional(),
   offenses: BackgroundOffenses.optional(),
   dispensing: BackgroundDispensing.optional(),
+  phones: BackgroundPhones.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
@@ -148,6 +170,16 @@ export const LicenseRules = z.strictObject({
 });
 export type LicenseRules = z.infer<typeof LicenseRules>;
 
+export const PhoneRules = z.strictObject({
+  /** A number lookup matching more phones than this returns none: narrow the search. */
+  maxResults: z.number().int().min(1),
+  /** A tower dump with more rows than this returns none: narrow the window. */
+  maxDump: z.number().int().min(1),
+  /** When numbers were assigned (game time, long before T0). */
+  since: GameTime,
+});
+export type PhoneRules = z.infer<typeof PhoneRules>;
+
 /**
  * Campaign-level rules of the world (DESIGN §11.2): the same action costs and behaves the same
  * from case to case, so players can learn heuristics. Cases override only with an in-world reason.
@@ -182,6 +214,7 @@ export const WorldRules = z.strictObject({
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
   licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600, maxResults: 10 }),
+  phones: PhoneRules.default({ maxResults: 10, maxDump: 3000, since: -525600 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),
 });

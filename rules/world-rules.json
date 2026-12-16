@@ -6,13 +6,21 @@
     "plate_reader": 43200,
     "business_records": 1051200,
     "access_log": 129600,
-    "staff_schedule": 129600
+    "staff_schedule": 129600,
+    "call_records": 525600,
+    "text_wording": 14400,
+    "phone_locations": 525600
   },
   "requestTimes": {
     "cctv": 120,
     "plate_reader": 60,
     "business_records": 120,
     "access_log": 60,
+    "call_records": 240,
+    "text_wording": 360,
+    "phone_ping": 15,
+    "phone_locations": 240,
+    "tower_dump": 360,
     "subpoena": 240,
     "warrant": 180,
     "organization_consent": 240
@@ -26,6 +34,7 @@
     "media_appeal": 60,
     "registration_lookup": 10,
     "license_lookup": 10,
+    "number_lookup": 10,
     "police_check": 10
   },
   "legal": {
@@ -45,6 +54,8 @@
     "police_records": 0.95,
     "business_records": 0.95,
     "access_log": 0.98,
+    "phone": 0.99,
+    "location_data": 0.9,
     "witness": 0.7
   },
   "reliabilityBands": [
@@ -136,7 +147,7 @@
       { "id": "campaign:topic.state_of_mind", "label": "How someone seemed lately", "ask": "How has {subject} seemed to you lately?", "subject": ["character"] },
       { "id": "campaign:topic.left_anything", "label": "Anything someone left with them", "ask": "Did {subject} leave anything with you?", "subject": ["character"] },
       { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true },
-      { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source"], "consent": true }
+      { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source", "phone"], "consent": true }
     ]
   },
   "noise": {
@@ -146,6 +157,51 @@
     "maliciousTips": 0
   },
   "background": {
+    "phones": {
+      "minAge": 14,
+      "numberPattern": "555-DDDD",
+      "contacts": [
+        { "texts": 3, "calls": 0.4 },
+        { "texts": 1, "calls": 0.25 },
+        { "texts": 0.4, "calls": 0.1 }
+      ],
+      "business": { "customers": 60, "calls": 0.08 },
+      "missed": 0.2,
+      "employed": 0.7,
+      "outings": { "dayOff": 0.6, "evening": 0.3 },
+      "texts": [
+        "ok",
+        "On my way",
+        "Running late, 10 min",
+        "Call me when you can",
+        "Did you eat yet?",
+        "Can't talk right now, text me",
+        "Thanks!",
+        "What time works for you?",
+        "haha yeah",
+        "Sounds good",
+        "Need anything from the store?",
+        "Home by 6",
+        "Sorry, just saw this",
+        "Can you pick up milk",
+        "Maybe this weekend?",
+        "Not tonight, I'm beat",
+        "How's work going",
+        "You up?",
+        "Let me check and get back to you",
+        "Don't forget it's trash day",
+        "Love you too",
+        "Is it supposed to snow?",
+        "Got it",
+        "No worries",
+        "Talk later",
+        "Did the car start?",
+        "Good morning",
+        "Good luck today",
+        "I left it on the counter",
+        "Who won?"
+      ]
+    },
     "dispensing": {
       "drugs": [
         { "drug": "hydrocodone-acetaminophen 5-325 mg", "quantities": [20, 30, 60], "weight": 22 },

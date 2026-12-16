@@ -64,7 +64,7 @@ Twelve named characters: four inside the scheme, two red-herring anchors, and si
 
 ### Descriptions and police records
 
-Approved for milestone 6.5. A page shows these only once a record does. The other five placeholder characters get engine-made descriptions until milestone 11, as do home addresses not listed here.
+Approved for milestone 6.5. A page shows these only once a record does. The other five minor characters get engine-made descriptions until milestone 11, as do home addresses not listed here.
 
 | Character | Height | Build | Weight | Home address | Criminal record |
 | --- | --- | --- | --- | --- | --- |
@@ -80,12 +80,12 @@ Approved for milestone 6.5. A page shows these only once a record does. The othe
 | Jonah | 178 cm | medium | 75 kg | | Drunk driving, 4 years ago, convicted |
 | Kendra | 170 cm | medium | 64 kg | | none |
 | Lyle | 177 cm | medium | 82 kg | | Hunting without a license, 11 years ago, fined |
-| Linden Court neighbor (placeholder) | 160 cm | slight | 54 kg | | none |
+| Denise Novak (Linden Court neighbor) | 160 cm | slight | 54 kg | | none |
 
 - **The depot driver** reads as average height, heavy. That rules out Daniel (tall, slight) and Travis (tall, heavy), but fits both Cody and Gary, so a description narrows it down without settling it. The Linden Court neighbor is short and slight on purpose: they are on camera beside Travis on Day 0, and must not look like the depot driver.
 - **The three records** have nothing to do with the case. They are ordinary background that a suspicious reader can make too much of.
 
-**Background population.** Store customers and drive-thru pickups, Wade's other tow drivers (two more are paid pickup "patients"), Linden Court neighbors, depot travelers, and town traffic generate the volume around these twelve.
+**Background population.** Store customers and drive-thru pickups, Wade's other tow drivers (two more are paid pickup "patients": Dale Burkett and Ron Tillis), Linden Court neighbors, depot travelers, and town traffic generate the volume around these twelve. Four of them have names of their own: Denise Novak (the Linden Court neighbor), Neil Garrison (the depot traveler), Owen Strand (the young man on the 05:40 bus) and Brooke Ellison (Kendra's friend).
 
 ## Ground-truth timeline
 

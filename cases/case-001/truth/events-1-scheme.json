@@ -8,9 +8,9 @@
     { "id": "case-001:evt.jonah_offense", "t": "D-1437 01:15", "type": "criminal_offense", "actors": ["case-001:char.jonah"], "payload": { "charge": "Operating a vehicle under the influence", "level": "misdemeanor", "disposition": "convicted" }, "tags": ["background"] },
 
     { "id": "case-001:evt.cody_field_contact", "t": "D-427 23:10", "tEnd": "D-427 23:30", "type": "police_field_contact", "actors": ["case-001:char.cody", "case-001:char.travis"], "payload": { "outcome": "no arrest" }, "tags": ["conspiracy"], "facts": ["case-001:fact.coercion", "case-001:fact.wade_ring"] },
-    { "id": "case-001:evt.coercion_meeting", "t": "D-425 18:00", "tEnd": "D-425 18:40", "type": "meeting", "actors": ["case-001:char.wade", "case-001:char.ruth", "case-001:char.cody"], "location": "campaign:loc.pruitt_towing", "tags": ["conspiracy"], "facts": ["case-001:fact.coercion", "case-001:fact.wade_ring"] },
+    { "id": "case-001:evt.coercion_meeting", "t": "D-425 18:00", "tEnd": "D-425 18:40", "type": "meeting", "actors": ["case-001:char.wade", "case-001:char.ruth", "case-001:char.cody", "case-001:phone.wade", "case-001:phone.ruth", "case-001:phone.cody"], "location": "campaign:loc.pruitt_towing", "tags": ["conspiracy"], "facts": ["case-001:fact.coercion", "case-001:fact.wade_ring"] },
 
     { "id": "case-001:evt.dock_cam_down", "t": "D-121 06:00", "tEnd": "D10 00:00", "type": "source_outage", "actors": ["campaign:src.hollis_dock_cam"], "payload": { "reason": "broken" }, "tags": ["core"], "facts": ["case-001:fact.dock_camera_broken"] },
-    { "id": "case-001:evt.dock_cam_ticket", "t": "D-121 10:00", "type": "maintenance_ticket", "actors": ["case-001:char.gary"], "location": "campaign:loc.hollis_drug", "payload": { "item": "rear dock camera", "status": "open" }, "tags": ["background"], "facts": ["case-001:fact.dock_camera_broken"] }
+    { "id": "case-001:evt.dock_cam_ticket", "t": "D-121 10:00", "type": "maintenance_ticket", "actors": ["case-001:char.gary", "case-001:phone.gary"], "location": "campaign:loc.hollis_drug", "payload": { "item": "rear dock camera", "status": "open" }, "tags": ["background"], "facts": ["case-001:fact.dock_camera_broken"] }
   ]
 }

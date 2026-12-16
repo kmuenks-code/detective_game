@@ -55,6 +55,10 @@ export function cellValues(v: EvidenceView, c: ColumnSpec, ctx: QueryContext): s
   const one = (y: unknown): string | undefined => {
     if (y === null || y === undefined || y === "") return undefined;
     if (c.format === "entity" && typeof y === "string") return labelIn(ctx, y);
+    if (c.format === "phone" && c.showOwner && typeof y === "string") {
+      const owner = ctx.phoneOwner?.(y);
+      return owner === undefined ? y : `${y} (${owner})`;
+    }
     if (c.format === "time" && typeof y === "number") return ctx.formatTime(y);
     if (c.format === "enum" && typeof y === "string") return y.replace(/_/g, " ");
     if (c.format === "height" && typeof y === "number") return heightText(y);

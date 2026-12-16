@@ -14,25 +14,6 @@ const text = z.string().min(1);
 
 export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
   {
-    owner: "phone",
-    attrs: [
-      { name: "number", kinds: ["phone"], schema: text, public: true, doc: "The phone number." },
-      { name: "line", kinds: ["phone"], schema: z.enum(["personal", "business"]), doc: "Personal or business line." },
-    ],
-    eventTypes: {
-      call: remote("A phone call between the actors' phones."),
-      text: remote("A text message."),
-      messages_deleted: remote("Someone deletes messages from a phone."),
-    },
-  },
-  {
-    owner: "location_data",
-    eventTypes: {
-      cell_ping: { presence: "colocated", requiresLocation: true, observable: false, doc: "A phone registers with the network at a place (location data, not something anyone sees)." },
-      phone_stationary: { presence: "colocated", requiresLocation: true, observable: false, doc: "A phone stays at one place over [t, tEnd]." },
-    },
-  },
-  {
     owner: "public_records",
     attrs: [
       { name: "county", kinds: ["location", "property"], schema: text, public: true, doc: "County, for deeds and permits." },

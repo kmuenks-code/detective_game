@@ -2,7 +2,8 @@ import type { ActionDef } from "../model/action";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { EvidenceView } from "../model/evidence";
-import type { CharId, EntityId } from "../model/ids";
+import { PhoneLife } from "../generators/phone-life";
+import { parseId, type CharId, type EntityId } from "../model/ids";
 import { DECISION_TIMES, RELEASE_ATTR, type AuthorizationKind, type ImproperReason } from "../model/legal";
 import type { ActionLogEntry, ResultNote } from "../model/state";
 import type { QueryContext } from "../query/context";
@@ -135,9 +136,10 @@ export function decide(sim: Sim, action: ActionDef, entry: ActionLogEntry): Extr
   return cited.filter((v) => isAbout(sim, v, around, ctx, known)).length < need ? no("unconnected") : undefined;
 }
 
-/** Whether someone may consent to an action on a target. */
+/** Whether someone may consent to an action on a target. For a phone, that is everything the phone company has on it. */
 function hasAuthority(who: Thing, action: ActionDef, target: string): boolean {
-  return (who.consentAuthority ?? []).some((a) => a.subsystem === action.subsystem && (a.sourceIds as readonly string[]).includes(target));
+  const phone = parseId(target)?.kind === "phone";
+  return (who.consentAuthority ?? []).some((a) => (phone || a.subsystem === action.subsystem) && (a.sourceIds as readonly string[]).includes(target));
 }
 
 /** Hidden: why a basis doesn't hold, though it works. */
@@ -185,6 +187,12 @@ export function tiedTo(sim: Sim, target: Thing, known: ReadonlySet<string> | und
     for (const l of e.links) if (l.rel === PART_OF) partsOf.set(l.to, [...(partsOf.get(l.to) ?? []), e.id]);
   }
   for (const id of out) for (const part of partsOf.get(id) ?? []) out.add(part);
+  // Phone records place people by area: one that names the area is about the places in it, and the other way round.
+  const towers = PhoneLife.of(sim.b).towerOf;
+  for (const [place, tower] of towers) {
+    if (known && !(known.has(place) && known.has(tower))) continue;
+    if (tower === target.id || out.has(place)) out.add(tower === target.id ? place : tower);
+  }
   return out;
 }
 

@@ -2,6 +2,7 @@ import type { BakedCase } from "../../engine/bake/bake";
 import type { Origin } from "../../engine/load/case-package";
 import { makeRuntime, startGame, step, type GameState } from "../../engine/runtime/game";
 import { checkKnowledge } from "./knowledge";
+import { checkPhones } from "./phones";
 import { checkPhysical } from "./physical";
 import { checkProvenance } from "./provenance";
 import type { Finding } from "./types";
@@ -16,12 +17,12 @@ const byTimeThenId = (a: { t: number; id: string }, b: { t: number; id: string }
  */
 export function validateRun(b: BakedCase, state: GameState): Finding[] {
   const merged = withRunEvents(b, state);
-  return [...checkPhysical(merged), ...checkKnowledge(merged), ...checkProvenance(merged, state)];
+  return [...checkPhysical(merged), ...checkKnowledge(merged), ...checkPhones(merged), ...checkProvenance(merged, state)];
 }
 
 /** The baked case with a run's appended events merged into its log (origins mapped to their templates). */
 export function withRunEvents(b: BakedCase, state: GameState): BakedCase {
-  const appended = state.world.appendedEvents;
+  const appended = [...state.world.appendedEvents, ...state.world.ordinaryEvents];
   const origins = new Map<string, Origin>(b.origins);
   for (const e of appended) {
     if (origins.has(e.id)) continue;

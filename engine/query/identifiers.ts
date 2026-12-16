@@ -10,6 +10,9 @@ import type { IdentifierFormat } from "../subsystems/vocab-types";
  *
  * Names: case and spacing are ignored, and the whole name must agree (`*` in a typed pattern is any
  * run). Two people can share a name, so a match is only ever that: the same name.
+ *
+ * Phone numbers: only digits count, so spaces and dashes don't matter. In a typed pattern `?` is
+ * one digit and `*` any run.
  */
 
 export interface IdentifierMatch {
@@ -35,9 +38,21 @@ function sameName(written: string, pattern: string): IdentifierMatch | undefined
   return same ? { partial: false } : undefined;
 }
 
+/** A typed phone number pattern as a test of a number's digits. */
+export function phonePattern(pattern: string): RegExp {
+  const body = pattern.replace(/[^0-9?*]/g, "").replace(/\?/g, "[0-9]").replace(/\*/g, "[0-9]*");
+  return new RegExp(`^${body}$`);
+}
+
+export const digitsOf = (number: string): string => number.replace(/[^0-9]/g, "");
+
+const sameNumber = (written: string, pattern: string): IdentifierMatch | undefined =>
+  digitsOf(pattern) !== "" && phonePattern(pattern).test(digitsOf(written)) ? { partial: false } : undefined;
+
 const MATCHERS: Readonly<Record<IdentifierFormat, (recordValue: string, pattern: string) => IdentifierMatch | undefined>> = {
   plate: plateCouldBe,
   name: sameName,
+  phone: sameNumber,
 };
 
 /** Whether a record's value of this format could be `pattern` (an entity's identifier, or a typed pattern). */

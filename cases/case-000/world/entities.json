@@ -1,10 +1,10 @@
 {
   "entities": [
-    { "id": "case-000:loc.bakery", "kind": "location", "attrs": { "name": "Bakery" } },
-    { "id": "case-000:loc.main_street", "kind": "location", "attrs": { "name": "Main Street" } },
-    { "id": "case-000:loc.river_lot", "kind": "location", "attrs": { "name": "River parking lot" } },
-    { "id": "case-000:loc.impound_lot", "kind": "location", "attrs": { "name": "Impound lot" } },
-    { "id": "case-000:loc.employee_home", "kind": "location", "attrs": { "name": "Employee's flat" } },
+    { "id": "case-000:loc.bakery", "kind": "location", "attrs": { "name": "Bakery" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
+    { "id": "case-000:loc.main_street", "kind": "location", "attrs": { "name": "Main Street" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
+    { "id": "case-000:loc.river_lot", "kind": "location", "attrs": { "name": "River parking lot" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:loc.impound_lot", "kind": "location", "attrs": { "name": "Impound lot" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:loc.employee_home", "kind": "location", "attrs": { "private": true, "name": "Employee's flat" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_hill" }] },
     {
       "id": "case-000:org.bakery",
       "kind": "organization",
@@ -49,7 +49,13 @@
       "attrs": { "number": "555-0100" },
       "links": [{ "rel": "used_by", "to": "case-000:char.employee" }]
     },
-    { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" } },
+    { "id": "case-000:phone.owner", "kind": "phone", "attrs": { "number": "555-0101" }, "links": [{ "rel": "owned_by", "to": "case-000:char.owner" }] },
+    { "id": "case-000:phone.neighbor", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-000:char.neighbor" }] },
+    { "id": "case-000:src.phone_company", "kind": "source", "attrs": { "sourceType": "phone_carrier", "name": "Phone company" } },
+    { "id": "case-000:src.tower_town", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Town area", "homes": 3, "jobs": 5 } },
+    { "id": "case-000:src.tower_river", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "River area", "homes": 1, "jobs": 1 } },
+    { "id": "case-000:src.tower_hill", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Hill area", "homes": 4, "jobs": 0 } },
+    { "id": "case-000:loc.station", "kind": "location", "attrs": { "name": "Police station" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
     { "id": "case-000:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" } },
     { "id": "case-000:src.license_registry", "kind": "source", "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" } },
     { "id": "case-000:src.police_records", "kind": "source", "attrs": { "sourceType": "police_records", "name": "Police records" } }

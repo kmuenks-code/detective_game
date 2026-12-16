@@ -17,7 +17,7 @@ import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./play
 import { personPage, type PersonCheck, type PersonPage } from "./player/person";
 import type { PersonFieldId } from "./model/person";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
-import { playerTimeFormatter, entityLabel, knownContext } from "./runtime/known";
+import { playerTimeFormatter, entityLabel, knownContext, playerLabel } from "./runtime/known";
 import { attrsFor } from "./subsystems/vocabulary";
 import { DESKS } from "./subsystems/desks";
 import { evidenceSpec, subsystemDef } from "./subsystems/registry";
@@ -224,7 +224,7 @@ export class Session {
     if (!(this.#state.player.knownEntities as readonly string[]).includes(id)) return undefined;
     const e = this.#rt.baked.entities.get(id);
     if (!e) return undefined;
-    return { id: e.id, kind: e.kind, label: entityLabel(e), attrs: publicAttrs(e) };
+    return { id: e.id, kind: e.kind, label: playerLabel(this.#rt.baked, new Set<string>(this.#state.player.knownEntities), e), attrs: publicAttrs(e) };
   }
 
   /** An action's label (for log and inbox entries). */

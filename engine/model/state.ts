@@ -46,6 +46,11 @@ export const WorldRuntime = z.strictObject({
   scheduleDone: z.record(SchedId, z.enum(["fired", "skipped"])),
   /** Reactive events appended to the log so far, in the order they were appended. */
   appendedEvents: z.array(WorldEvent),
+  /**
+   * Ordinary background events made when the player asked for records of them (generators/phone-life.ts).
+   * Only past events, and only those some record derives from.
+   */
+  ordinaryEvents: z.array(WorldEvent).default([]),
   /** Current location of every entity that has one, after relocations. */
   entityLocations: z.record(EntityId, LocId),
   /** Net minutes each scheduled change has been moved by `shiftScheduled`. */

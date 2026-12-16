@@ -50,6 +50,8 @@ export interface ColumnSpec {
   qualifier?: string;
   /** For an `entity` column: it names someone in passing (an employer), which doesn't make the record about them in court. */
   aside?: boolean;
+  /** For a `phone` column: once the player knows whose number it is, the name is shown next to it. */
+  showOwner?: boolean;
 }
 
 /**

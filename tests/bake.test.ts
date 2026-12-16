@@ -11,7 +11,7 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "fb25b64a0c174021bf5aa327cdbf2ace";
+const GOLDEN_HASH = "daa5babd63e263e6b5467ddf708703f6";
 
 describe("bake", () => {
   const baked = bakeRaw();
@@ -76,9 +76,10 @@ describe("bake", () => {
     const b = bakeRaw(raw);
     expect(b.bake.generatedEvents).toBe(0);
     // Plus the van's registration, which the vehicles subsystem derives from its registered_to
-    // link, and a driver's license for each of the three characters.
-    expect(b.bake.derivedEvents).toBe(4);
-    expect(b.events).toHaveLength(14);
+    // link, and a driver's license for each of the three characters, and phone service for the
+    // three of them and the bakery.
+    expect(b.bake.derivedEvents).toBe(8);
+    expect(b.events).toHaveLength(18);
     const reg = b.events.find((e) => b.derivedBy.get(e.id) === "vehicles")!;
     expect(reg).toMatchObject({ type: "vehicle_registration", actors: ["case-000:veh.van", "case-000:org.bakery"], tags: ["background"] });
   });
