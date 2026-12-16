@@ -3,10 +3,11 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import type { CharId, EntityId, EvtId, SubsystemId } from "../model/ids";
-import { isGeneratedId, parseId } from "../model/ids";
+import { Slug, isGeneratedId, parseId } from "../model/ids";
 import { OffenseDisposition, OffenseLevel } from "../model/offense";
 import { BUILDS } from "../model/person";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
+import type { CaseVocabulary } from "./case-vocabulary";
 import { checkOneSource, cmpStr, description, relevanceOf, sourceOfType } from "./common";
 import { FIELD_CONTACT, MISSING_PERSON, OFFENSE, POLICE_RECORDS, POLICE_VOCABULARY } from "./police.vocab";
 import type { BakeEventsContext, RecordOfEvent, SubsystemDef } from "./types";
@@ -21,8 +22,6 @@ import type { BakeEventsContext, RecordOfEvent, SubsystemDef } from "./types";
  * a record says little by itself.
  */
 
-const RELATIONS = ["sibling", "parent", "child", "ex_partner", "friend"] as const;
-
 export const Offense = z.strictObject({ person: z.string(), charge: z.string(), level: OffenseLevel, disposition: OffenseDisposition });
 
 export const FieldContact = z.strictObject({ present: z.array(z.string()), reason: z.string().nullable(), outcome: z.string().nullable() });
@@ -36,22 +35,17 @@ export const MissingPerson = z.strictObject({
   address: z.string().nullable(),
   employer: z.string().nullable(),
   reporter: z.string().nullable(),
-  /** What the reporter is to the missing person. */
-  relation: z.enum(RELATIONS).nullable(),
+  /** What the reporter is to the missing person: the words of a link between them (LinkDef.relation). */
+  relation: Slug.nullable(),
 });
 
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
-/** What the reporter is to the missing person, from either one's family and friendship links. */
-function relationOf(reporter: Entity | Character, subject: Entity | Character): (typeof RELATIONS)[number] | null {
-  const out = (rel: string) => reporter.links.some((l) => l.rel === rel && l.to === subject.id);
-  const back = (rel: string) => subject.links.some((l) => l.rel === rel && l.to === reporter.id);
-  if (out("parent_of")) return "parent";
-  if (back("parent_of")) return "child";
-  if (out("sibling_of") || back("sibling_of")) return "sibling";
-  if (out("ex_partner_of") || back("ex_partner_of")) return "ex_partner";
-  if (out("friend_of") || back("friend_of")) return "friend";
-  return null;
+/** What the reporter is to the missing person: the first link either has to the other that says, the reporter's own first. */
+function relationOf(vocabulary: CaseVocabulary, reporter: Entity | Character, subject: Entity | Character): string | null {
+  const said = (from: Entity | Character, to: Entity | Character, way: "forward" | "back") =>
+    from.links.filter((l) => l.to === to.id).map((l) => vocabulary.link(l.rel)?.relation?.[way]).find((w) => w !== undefined);
+  return said(reporter, subject, "forward") ?? said(subject, reporter, "back") ?? null;
 }
 
 /** The record the police hold of one event, or undefined if it isn't one they keep. */
@@ -102,7 +96,7 @@ function recordOf(e: WorldEvent, world: ResolverWorld): RecordOfEvent | undefine
         ...description(subject as Character),
         employer,
         reporter: reporter?.id ?? null,
-        relation: reporter ? relationOf(reporter, subject) : null,
+        relation: reporter ? relationOf(world.baked.vocabulary, reporter, subject) : null,
       },
       employer ? [employer] : [],
     );
@@ -136,15 +130,15 @@ function bakeOffenses(ctx: BakeEventsContext): { events: WorldEvent[]; origin: M
   if (!rules) return { events, origin };
   const people = [...ctx.entities.values()].filter((e): e is Character => e.kind === "character" && isGeneratedId(e.id)).sort((a, b) => cmpStr(a.id, b.id));
   for (const ch of people) {
-    const rng = ctx.rng.fork(`offense:${ch.id}`);
-    const years = Math.min(rules.maxYearsAgo, ch.profile.age - 18);
+    const rng = ctx.town.rngFor(ch.id).fork(`offense:${ch.id}`);
+    const years = Math.min(rules.maxYearsAgo, ch.profile.age - ctx.town.birthdays(ch.id) - 18);
     if (!rng.chance(rules.share) || years < 1) continue;
     const o = rng.weighted(rules.catalog.map((c) => [c, c.weight] as const));
     const p = parseId(ch.id)!;
     const id = `${ctx.namespace}:evt.gen.offense.${p.namespace.replace(/-/g, "_")}.${p.slug}` as EvtId;
     events.push({
       id,
-      t: -rng.int(YEAR / 2, years * YEAR),
+      t: ctx.town.timeFor(ch.id, -rng.int(YEAR / 2, years * YEAR)),
       type: OFFENSE,
       actors: [ch.id as EntityId],
       payload: { charge: o.charge, level: o.level, disposition: o.disposition },

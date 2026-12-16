@@ -24,7 +24,9 @@ interface Props {
 const PAGE = 200;
 const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
 const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
-const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", phone: "phone number", name: "same name" };
+const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", phone: "phone number", account: "account digits", name: "same name" };
+/** Columns that hold a plate or number, which can be followed to other records. */
+const isNumber = (c: ColumnSpec) => c.format === "plate" || c.format === "phone" || c.format === "account";
 
 /**
  * Every record the player holds, in one browser (DESIGN §6.5, §7): search across all kinds; filter
@@ -87,7 +89,7 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
       if (typeof plate === "string") set({ fieldKey: c.key, fieldOp: "plate", fieldValue: plate, kind: "", only: null });
     }
     // A number can stand in several columns (who called, who was called), so this searches them all.
-    if (c.format === "phone") {
+    if (c.format === "phone" || c.format === "account") {
       const number = v.data[c.key];
       if (typeof number === "string") setFilter({ ...EMPTY_FILTER, text: number });
     }
@@ -234,45 +236,47 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
           />
         ) : (
           <>
-            <table className="records">
-              <thead>
-                <tr>
-                  {columns.map((c) => (
-                    <th key={c.key} onClick={() => clickSort(c.key)} aria-sort={filter.sort.key === c.key ? (filter.sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                      {c.label}
-                      {filter.sort.key === c.key ? (filter.sort.dir === 1 ? " ▲" : " ▼") : ""}
-                    </th>
-                  ))}
-                  {filter.involving && <th>Involves</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(0, shown).map(({ v, matches }) => (
-                  <tr key={v.id} className={v.id === selected ? "selected" : undefined} onClick={() => setSelected(v.id === selected ? null : v.id)}>
+            <div className="records-scroll">
+              <table className="records">
+                <thead>
+                  <tr>
                     {columns.map((c) => (
-                      <td key={c.key} className={c.format === "plate" || c.format === "phone" ? "plate" : c.key === "@summary" ? "summary" : undefined}>
-                        {(c.format === "plate" || c.format === "phone") && typeof v.data[c.key] === "string" ? (
-                          <button
-                            type="button"
-                            className="link"
-                            title={c.format === "plate" ? "Records whose plate could be this" : "Records with this number"}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              pivotCell(v, c);
-                            }}
-                          >
-                            {cell(v, c)}
-                          </button>
-                        ) : (
-                          cell(v, c)
-                        )}
-                      </td>
+                      <th key={c.key} onClick={() => clickSort(c.key)} aria-sort={filter.sort.key === c.key ? (filter.sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                        {c.label}
+                        {filter.sort.key === c.key ? (filter.sort.dir === 1 ? " ▲" : " ▼") : ""}
+                      </th>
                     ))}
-                    {filter.involving && <td className="muted">{matches.map((m) => (m.partial ? `${VIA[m.via]} (partly read)` : VIA[m.via])).join(", ")}</td>}
+                    {filter.involving && <th>Involves</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.slice(0, shown).map(({ v, matches }) => (
+                    <tr key={v.id} className={v.id === selected ? "selected" : undefined} onClick={() => setSelected(v.id === selected ? null : v.id)}>
+                      {columns.map((c) => (
+                        <td key={c.key} className={isNumber(c) ? "plate" : c.format === "money" ? "money" : c.key === "@summary" ? "summary" : undefined}>
+                          {isNumber(c) && typeof v.data[c.key] === "string" ? (
+                            <button
+                              type="button"
+                              className="link"
+                              title={c.format === "plate" ? "Records whose plate could be this" : c.format === "account" ? "Records with these digits" : "Records with this number"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                pivotCell(v, c);
+                              }}
+                            >
+                              {cell(v, c)}
+                            </button>
+                          ) : (
+                            cell(v, c)
+                          )}
+                        </td>
+                      ))}
+                      {filter.involving && <td className="muted">{matches.map((m) => (m.partial ? `${VIA[m.via]} (partly read)` : VIA[m.via])).join(", ")}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {rows.length > shown && (
               <button type="button" className="more" onClick={() => setShown(shown + PAGE)}>
                 Show {Math.min(PAGE, rows.length - shown)} more

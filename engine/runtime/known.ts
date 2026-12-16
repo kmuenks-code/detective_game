@@ -6,9 +6,11 @@ import type { PlayerState } from "../model/state";
 import { formatGameTime } from "../model/time";
 import type { KnownEntity, QueryContext } from "../query/context";
 import { PART_OF } from "../subsystems/core.vocab";
+import { accountText } from "../query/render";
+import { ACCOUNT_TYPE, ENDING, HELD_BY } from "../subsystems/financial.vocab";
 import { OWNED_BY, PHONE_NUMBER, USED_BY } from "../subsystems/phone.vocab";
 import { evidenceSpec } from "../subsystems/registry";
-import { attrsFor } from "../subsystems/vocabulary";
+import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 
 /**
  * What the player's own tools (evidence queries, the timeline) may know besides their records:
@@ -31,7 +33,7 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
   for (const id of known) {
     const e = baked.entities.get(id);
     if (!e) continue;
-    entities.set(id, { id, kind: e.kind, label: playerLabel(baked, known, e), identifiers: identifiersOf(e) });
+    entities.set(id, { id, kind: e.kind, label: playerLabel(baked, known, e), identifiers: identifiersOf(baked.vocabulary, e) });
     const owner = e.kind === "phone" ? ownerOf(e, knownIn(baked, known)) : undefined;
     if (owner) owners.set(String(e.attrs[PHONE_NUMBER]), entityLabel(owner));
     if (e.kind !== "location") continue;
@@ -53,7 +55,7 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
   };
   return {
     spec: (category, subtype) => {
-      const s = evidenceSpec(category, subtype);
+      const s = evidenceSpec(baked.vocabulary, category, subtype);
       return s ? { label: s.label, columns: s.columns, ...(s.about ? { about: s.about } : {}) } : undefined;
     },
     entity: (id) => entities.get(id),
@@ -65,10 +67,9 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
 }
 
 /** An entity's public identifiers (a vehicle's plate, a person's name), for cross-referencing records. */
-function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
-  const st = e.attrs["sourceType"];
+function identifiersOf(vocabulary: CaseVocabulary, e: Entity | Character): KnownEntity["identifiers"] {
   const out: KnownEntity["identifiers"][number][] = e.kind === "character" ? [{ format: "name", value: (e as Character).name }] : [];
-  for (const a of attrsFor(e.kind, typeof st === "string" ? st : undefined)) {
+  for (const a of vocabulary.attrsFor(e.kind, e.attrs["sourceType"])) {
     const v = e.attrs[a.def.name];
     if (!a.def.identifier || !a.def.public || typeof v !== "string") continue;
     const q = a.def.qualifiedBy === undefined ? undefined : e.attrs[a.def.qualifiedBy];
@@ -77,7 +78,7 @@ function identifiersOf(e: Entity | Character): KnownEntity["identifiers"] {
   return out;
 }
 
-/** An entity's label as this player may read it: a phone says whose it is once they know that person. */
+/** An entity's label as this player may read it: a phone or account says whose it is once they know that person. */
 export function playerLabel(baked: BakedCase, known: ReadonlySet<string>, e: Entity | Character): string {
   return entityLabel(e, knownIn(baked, known));
 }
@@ -91,7 +92,7 @@ const ownerOf = (phone: Entity | Character, knownOwner: Lookup) =>
 
 /**
  * What the UI calls an entity: a character's name, a `name` attribute, a vehicle's look and plate,
- * a phone's number with whose it is, else its id's slug. `knownOwner` gives an entity the player knows.
+ * a phone's number or an account's last digits with whose it is, else its id's slug. `knownOwner` gives an entity the player knows.
  */
 export function entityLabel(e: Entity | Character, knownOwner: Lookup = () => undefined): string {
   if (e.kind === "character") return (e as Character).name;
@@ -106,6 +107,11 @@ export function entityLabel(e: Entity | Character, knownOwner: Lookup = () => un
   if (e.kind === "phone" && typeof number === "string") {
     const owner = ownerOf(e, knownOwner);
     return owner ? `${number} (${entityLabel(owner)})` : number;
+  }
+  const ending = e.attrs[ENDING];
+  if (e.kind === "account" && typeof ending === "string") {
+    const holder = e.links.filter((l) => l.rel === HELD_BY).map((l) => knownOwner(l.to)).find((x) => x !== undefined);
+    return `${String(e.attrs[ACCOUNT_TYPE] ?? "account").replace(/_/g, " ")} ${accountText(ending)}${holder ? ` (${entityLabel(holder)})` : ""}`;
   }
   const slug = e.id.slice(e.id.indexOf(".") + 1);
   return slug.replace(/[._]/g, " ");

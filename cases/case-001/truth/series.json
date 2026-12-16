@@ -28,9 +28,9 @@
         "script": {
           "order": "random",
           "values": [
-            { "drug": "oxycodone 30 mg", "quantity": 60 },
-            { "drug": "oxycodone 30 mg", "quantity": 90 },
-            { "drug": "oxycodone 30 mg", "quantity": 120 }
+            { "drug": "oxycodone 30 mg", "quantity": 60, "cash": 1200 },
+            { "drug": "oxycodone 30 mg", "quantity": 90, "cash": 1800 },
+            { "drug": "oxycodone 30 mg", "quantity": 120, "cash": 2400 }
           ]
         }
       },
@@ -69,6 +69,7 @@
           "offset": "18h",
           "type": "cash_deposit",
           "actors": ["case-001:char.wade", "case-001:acct.pruitt_business"],
+          "payload": { "amount": "$script.cash", "method": "atm" },
           "tags": ["conspiracy"],
           "facts": ["case-001:fact.wade_ring"]
         }

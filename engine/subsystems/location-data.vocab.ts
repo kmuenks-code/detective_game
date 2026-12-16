@@ -28,6 +28,7 @@ export const LOCATION_VOCABULARY: Vocabulary = {
     [SERVED_BY]: {
       from: ["location"],
       to: ["source"],
+      single: true,
       doc: "The cell tower whose area this place lies in. A place without one takes it from the place it is `part_of`.",
     },
   },

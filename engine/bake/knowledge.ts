@@ -1,4 +1,5 @@
 import type { Character } from "../model/character";
+import { deathsIn } from "../model/death";
 import type { WorldEvent } from "../model/event";
 import { parseId } from "../model/ids";
 import type { GameTime } from "../model/time";
@@ -7,7 +8,8 @@ import { knowledgeKey } from "../load/case-package";
 /**
  * Knowledge consistency (DESIGN §10): a character can only know a fact from an event they took
  * part in or witnessed (an actor of an event that establishes it), or from a logged communication
- * (an event that `conveys` it, where another actor already knew it or is lying with it).
+ * (an event that `conveys` it, where another actor already knew it or is lying with it). Nobody
+ * learns anything after their death.
  *
  * Walks the event log in time order and works out when each character first had each fact.
  */
@@ -49,10 +51,12 @@ export function traceKnowledge(events: readonly WorldEvent[], characters: Readon
     }
   }
 
+  const died = deathsIn(events);
   const problems: KnowledgeProblem[] = [];
   for (const e of events) {
     if (e.facts.length === 0 && e.conveys.length === 0) continue;
-    const people = e.actors.filter(isCharacter);
+    // The dead take nothing in, and tell nobody anything.
+    const people = e.actors.filter((a) => isCharacter(a) && e.t <= (died.get(a) ?? e.t));
     for (const f of e.facts) for (const ch of people) learn(ch, f, e.t, e.id);
     for (const f of e.conveys) {
       const speakers = people.filter((ch) => knows(ch, f, e.t) || lies.has(knowledgeKey(ch, f)));

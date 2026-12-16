@@ -1,0 +1,32 @@
+{
+  "entities": [
+    { "id": "case-000:src.bank", "kind": "source", "attrs": { "sourceType": "bank_records", "name": "Bank records" } },
+    { "id": "case-000:acct.bakery", "kind": "account", "attrs": { "type": "business", "ending": "0001", "balance": 412.5 }, "links": [{ "rel": "held_by", "to": "case-000:org.bakery" }] },
+    { "id": "case-000:acct.employee", "kind": "account", "attrs": { "type": "checking", "ending": "0002", "balance": 88 }, "links": [{ "rel": "held_by", "to": "case-000:char.employee" }] },
+    { "id": "case-000:acct.employee_savings", "kind": "account", "attrs": { "type": "savings", "balance": 640 }, "links": [{ "rel": "held_by", "to": "case-000:char.employee" }] },
+
+    { "id": "case-000:loc.corner_shop", "kind": "location", "attrs": { "name": "Corner shop" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
+    { "id": "case-000:loc.river_fuel", "kind": "location", "attrs": { "name": "River fuel station" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:loc.hill_diner", "kind": "location", "attrs": { "name": "Hill diner" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_hill" }] },
+    { "id": "case-000:org.corner_shop", "kind": "organization", "attrs": { "name": "Corner Shop", "sells": "groceries" }, "links": [{ "rel": "located_at", "to": "case-000:loc.corner_shop" }] },
+    { "id": "case-000:org.river_fuel", "kind": "organization", "attrs": { "name": "River Fuel", "sells": "fuel" }, "links": [{ "rel": "located_at", "to": "case-000:loc.river_fuel" }] },
+    { "id": "case-000:org.hill_diner", "kind": "organization", "attrs": { "name": "Hill Diner", "sells": "restaurant" }, "links": [{ "rel": "located_at", "to": "case-000:loc.hill_diner" }] },
+    { "id": "case-000:loc.watched_shop", "kind": "location", "attrs": { "name": "Shop with a camera" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
+    { "id": "case-000:org.watched_shop", "kind": "organization", "attrs": { "name": "Shop with a Camera", "sells": "groceries" }, "links": [{ "rel": "located_at", "to": "case-000:loc.watched_shop" }] },
+    { "id": "case-000:src.watched_shop_camera", "kind": "source", "attrs": { "sourceType": "cctv" }, "links": [{ "rel": "covers", "to": "case-000:loc.watched_shop" }] },
+
+    { "id": "case-000:loc.bus_station", "kind": "location", "attrs": { "name": "Bus station" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:loc.capital", "kind": "location", "attrs": { "name": "The capital", "outOfArea": true } },
+    { "id": "case-000:org.bus_company", "kind": "organization", "attrs": { "name": "Bus company" } },
+    { "id": "case-000:src.bus_tickets", "kind": "source", "attrs": { "sourceType": "ticketing", "name": "Bus company ticketing" }, "links": [{ "rel": "covers", "to": "case-000:loc.bus_station" }, { "rel": "owned_by", "to": "case-000:org.bus_company" }] },
+
+    { "id": "case-000:src.hospital", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "hospital", "name": "Hospital" } },
+    { "id": "case-000:src.jail", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "jail", "name": "Jail" } }
+  ],
+  "travel": [
+    { "between": ["case-000:loc.bus_station", "case-000:loc.river_lot"], "minutes": 5 },
+    { "between": ["case-000:loc.bus_station", "case-000:loc.main_street"], "minutes": 8 },
+    { "between": ["case-000:loc.bus_station", "case-000:loc.capital"], "minutes": 90 },
+    { "between": ["case-000:loc.capital", "case-000:loc.main_street"], "minutes": 95 }
+  ]
+}

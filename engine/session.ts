@@ -1,5 +1,5 @@
 import { bakeCase } from "./bake/bake";
-import { buildCase, parseStandardActions, parseWorldRules, type RawCaseFiles, type RawFile } from "./load/case-package";
+import { buildCase, parseSharedVocabulary, parseStandardActions, parseWorldRules, type RawCaseFiles, type RawFile } from "./load/case-package";
 import type { LoadError } from "./load/errors";
 import { anchorFrom, parseGameTime, type TimeAnchor } from "./load/time-notation";
 import type { Character } from "./model/character";
@@ -18,9 +18,9 @@ import { personPage, type PersonCheck, type PersonPage } from "./player/person";
 import type { PersonFieldId } from "./model/person";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
 import { playerTimeFormatter, entityLabel, knownContext, playerLabel } from "./runtime/known";
-import { attrsFor } from "./subsystems/vocabulary";
+import type { CaseVocabulary } from "./subsystems/case-vocabulary";
 import { DESKS } from "./subsystems/desks";
-import { evidenceSpec, subsystemDef } from "./subsystems/registry";
+import { evidenceOf, evidenceSpec, subsystemDef } from "./subsystems/registry";
 import type { ColumnSpec } from "./subsystems/types";
 import { jsonClone } from "./util/clone";
 
@@ -42,6 +42,8 @@ export interface CaseFiles {
   case: RawCaseFiles;
   worldRules: RawFile;
   actions: RawFile;
+  /** The shared vocabulary, `rules/vocabulary.json`. */
+  vocabulary?: RawFile | undefined;
   campaign?: unknown;
 }
 
@@ -121,7 +123,9 @@ export function openCase(files: CaseFiles, opts: { seed?: string; save?: SaveBlo
   if (!rules.rules) return { ok: false, errors: rules.errors };
   const actions = parseStandardActions(files.actions);
   if (!actions.actions) return { ok: false, errors: actions.errors };
-  const loaded = buildCase(files.case, rules.rules, files.campaign, actions.actions);
+  const shared = files.vocabulary ? parseSharedVocabulary(files.vocabulary) : undefined;
+  if (shared && !shared.vocabulary) return { ok: false, errors: shared.errors };
+  const loaded = buildCase(files.case, rules.rules, files.campaign, actions.actions, shared?.vocabulary);
   if (!loaded.ok) return { ok: false, errors: loaded.errors };
   const baked = bakeCase(loaded.case, seed === undefined ? {} : { seed });
   if (!baked.ok) return { ok: false, errors: baked.errors };
@@ -224,7 +228,7 @@ export class Session {
     if (!(this.#state.player.knownEntities as readonly string[]).includes(id)) return undefined;
     const e = this.#rt.baked.entities.get(id);
     if (!e) return undefined;
-    return { id: e.id, kind: e.kind, label: playerLabel(this.#rt.baked, new Set<string>(this.#state.player.knownEntities), e), attrs: publicAttrs(e) };
+    return { id: e.id, kind: e.kind, label: playerLabel(this.#rt.baked, new Set<string>(this.#state.player.knownEntities), e), attrs: publicAttrs(this.#rt.baked.vocabulary, e) };
   }
 
   /** An action's label (for log and inbox entries). */
@@ -234,14 +238,19 @@ export class Session {
 
   /** How the evidence browser shows one kind of item. */
   evidenceColumns(category: string, subtype: string): EvidenceColumns | undefined {
-    const spec = evidenceSpec(category, subtype);
+    const spec = evidenceSpec(this.#rt.baked.vocabulary, category, subtype);
     return spec ? { label: spec.label, columns: spec.columns } : undefined;
   }
 
-  /** Every kind of record the case's subsystems produce, in subsystem order. */
+  /**
+   * Every kind of record the case's subsystems produce, in subsystem order. A kind declared as data
+   * is listed once the player holds one: before that, its name would say what there is to find.
+   */
   evidenceKinds(): EvidenceKind[] {
-    return this.#rt.baked.manifest.subsystems.flatMap((id) =>
-      Object.entries(subsystemDef(id)?.evidence ?? {}).map(([subtype, spec]) => ({ category: id, subtype, label: spec.label, columns: spec.columns }) as EvidenceKind),
+    const { manifest, vocabulary } = this.#rt.baked;
+    const held = new Set(this.#records().map((v) => `${v.category}/${v.subtype}`));
+    return manifest.subsystems.flatMap((id) =>
+      Object.entries(evidenceOf(vocabulary, id)).filter(([subtype]) => subsystemDef(id)!.evidence[subtype] !== undefined || held.has(`${id}/${subtype}`)).map(([subtype, spec]) => ({ category: id, subtype, label: spec.label, columns: spec.columns }) as EvidenceKind),
     );
   }
 
@@ -450,9 +459,8 @@ function deskList(used: ReadonlySet<string>): { id: string; label: string }[] {
   return DESKS.filter((d) => used.has(d.id)).map((d) => ({ id: d.id, label: d.label }));
 }
 
-function publicAttrs(e: Entity | Character): Record<string, string | number | boolean> {
-  const st = e.attrs["sourceType"];
-  const allowed = new Set(attrsFor(e.kind, typeof st === "string" ? st : undefined).filter((a) => a.def.public).map((a) => a.def.name));
+function publicAttrs(vocabulary: CaseVocabulary, e: Entity | Character): Record<string, string | number | boolean> {
+  const allowed = new Set(vocabulary.attrsFor(e.kind, e.attrs["sourceType"]).filter((a) => a.def.public).map((a) => a.def.name));
   const out: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(e.attrs)) {
     if (allowed.has(k) && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) out[k] = v;

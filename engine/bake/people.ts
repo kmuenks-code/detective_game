@@ -2,8 +2,8 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import { BUILDS, BUILD_LIMITS, buildFor, type Build } from "../model/person";
 import type { BackgroundPeople } from "../model/world-rules";
-import type { Rng } from "../rng/rng";
 import { PERSON_ATTR } from "../subsystems/core.vocab";
+import type { Town } from "./town";
 
 /**
  * Fills in what a character's description leaves out (height, weight, build, home address) from
@@ -11,7 +11,7 @@ import { PERSON_ATTR } from "../subsystems/core.vocab";
  * if only the people a case cares about had a description, a blank on a record would say who they
  * are. Authored values are kept, and the rest is drawn to fit them.
  *
- * Each character has their own RNG fork (`person:<id>`), and every draw is always made, so adding
+ * Each character has their own RNG fork (`person:<id>`; the town's for the town's people), and every draw is always made, so adding
  * a character or authoring one value changes nobody else.
  */
 
@@ -24,8 +24,8 @@ const BMI_RANGE: Readonly<Record<Build, readonly [number, number]>> = {
 
 const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
 
-function described(ch: Character, people: BackgroundPeople, root: Rng): Character {
-  const rng = root.fork(`person:${ch.id}`);
+function described(ch: Character, people: BackgroundPeople, town: Town): Character {
+  const rng = town.rngFor(ch.id).fork(`person:${ch.id}`);
   const band = rng.weighted(people.heightCm.map((b) => [b, b.weight] as const));
   const drawnHeight = rng.int(band.from, band.to);
   const drawnBuild = rng.weighted(BUILDS.map((b) => [b, people.builds[b]] as const));
@@ -50,12 +50,12 @@ function described(ch: Character, people: BackgroundPeople, root: Rng): Characte
 }
 
 /** Describes every character in `entities`, in place. Returns the new version of each, by id. */
-export function describePeople(entities: Map<string, Entity | Character>, people: BackgroundPeople | undefined, rng: Rng): Map<string, Character> {
+export function describePeople(entities: Map<string, Entity | Character>, people: BackgroundPeople | undefined, town: Town): Map<string, Character> {
   const out = new Map<string, Character>();
   if (!people) return out;
   for (const [id, e] of entities) {
     if (e.kind !== "character") continue;
-    const d = described(e as Character, people, rng);
+    const d = described(e as Character, people, town);
     entities.set(id, d);
     out.set(id, d);
   }

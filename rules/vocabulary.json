@@ -1,0 +1,21 @@
+{
+  "eventTypes": [
+    { "name": "break_in", "requiresLocation": true, "doc": "Someone breaks into a place." },
+    { "name": "theft", "payload": { "item": { "type": "text", "optional": true }, "value": { "type": "number", "optional": true } }, "doc": "Someone steals something." },
+    { "name": "arson", "requiresLocation": true, "doc": "Someone sets fire to a place." },
+    { "name": "vandalism", "requiresLocation": true, "payload": { "damage": { "type": "text", "optional": true } }, "doc": "Someone damages property on purpose." },
+    { "name": "threat", "living": true, "payload": { "words": { "type": "text", "optional": true } }, "doc": "Someone threatens someone to their face. A threat by phone is a call or a text." }
+  ],
+  "linkTypes": [
+    { "name": "spouse_of", "from": ["character"], "to": ["character"], "relation": { "forward": "spouse", "back": "spouse" }, "doc": "Married to." },
+    { "name": "partner_of", "from": ["character"], "to": ["character"], "relation": { "forward": "partner", "back": "partner" }, "doc": "In a relationship with, not married." },
+    { "name": "relative_of", "from": ["character"], "to": ["character"], "relation": { "forward": "relative", "back": "relative" }, "doc": "Family other than a parent, child, sibling or spouse." },
+    { "name": "neighbor_of", "from": ["character"], "to": ["character"], "relation": { "forward": "neighbor", "back": "neighbor" }, "doc": "Lives next to." },
+    { "name": "coworker_of", "from": ["character"], "to": ["character"], "relation": { "forward": "coworker", "back": "coworker" }, "doc": "Works with. Where they work is `employed_by`." },
+    { "name": "business_partner_of", "from": ["character"], "to": ["character"], "relation": { "forward": "business_partner", "back": "business_partner" }, "doc": "Runs a business together with." }
+  ],
+  "attributes": [
+    { "name": "serialNumber", "kinds": ["object"], "type": "text", "doc": "The maker's serial number." },
+    { "name": "value", "kinds": ["object"], "type": "number", "doc": "What it is worth, in dollars." }
+  ]
+}

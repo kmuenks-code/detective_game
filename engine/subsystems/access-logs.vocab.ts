@@ -22,6 +22,7 @@ export const ACCESS_LOGS_VOCABULARY: Vocabulary = {
   eventTypes: {
     [ACCESS]: {
       presence: "colocated",
+      living: true,
       requiresLocation: true,
       payload: z.strictObject({ system: Slug, action: Slug, user: Party.optional() }),
       refs: (p) => partyRef("user", p["user"]),

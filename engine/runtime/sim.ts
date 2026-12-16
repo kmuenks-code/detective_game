@@ -8,7 +8,7 @@ import type { Condition, EvidenceMatch } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
-import type { ActId, CharId, EntityId, EvId, EvtId, LocId, OutcomeId, RuleId, SchedId } from "../model/ids";
+import { parseId, type ActId, type CharId, type EntityId, type EvId, type EvtId, type LocId, type OutcomeId, type RuleId, type SchedId } from "../model/ids";
 import type { AuthorizationKind, ImproperReason } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
 import type { ActionResultCode, CampaignContext, InboxItem, PendingRequest, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
@@ -26,7 +26,7 @@ import { startingStance } from "./interview";
 import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
 import { SUBSYSTEMS, evidenceSpec, querySpec } from "../subsystems/registry";
 import { sourceRetention } from "../subsystems/common";
-import type { EvidenceSpec } from "../subsystems/types";
+import type { EvidenceSpec, QueryFieldContext } from "../subsystems/types";
 
 /**
  * The world simulation (DESIGN §6.1). A Sim wraps a private copy of the game state and moves it
@@ -488,11 +488,23 @@ export class Sim {
       const spec = querySpec(action.subsystem, action.params.query);
       const r = spec?.schema.safeParse(cmd.query ?? {});
       if (!r || !r.success) errors.push(...(r?.error.issues.map((i) => `${["query", ...i.path].join(".")}: ${i.message}`) ?? [`No query "${action.params.query}"`]));
+      else {
+        for (const f of spec!.fields(this.queryContext())) {
+          const v = (cmd.query ?? {})[f.name];
+          if (f.kind === "select" && v !== undefined && !f.options!.includes(String(v))) errors.push(`query.${f.name}: "${String(v)}" is not one of the choices (${f.options!.join(", ")})`);
+        }
+      }
     } else if (cmd.query) errors.push(`"${action.label}" takes no query`);
 
     errors.push(...legal.checkBasis(this, action, cmd.target ? this.b.entities.get(cmd.target) : undefined, cmd));
     for (const c of cmd.citations) if (!Object.hasOwn(this.s.player.evidence, c)) errors.push(`You don't hold evidence "${c}"`);
     return errors;
+  }
+
+  /** What the fields of a query may depend on: rules, names and what the player knows. */
+  queryContext(): QueryFieldContext {
+    const known = this.s.player.knownEntities.map((id) => this.b.entities.get(id)).filter((e) => e !== undefined);
+    return { rules: this.b.worldRules, vocabulary: this.b.vocabulary, known };
   }
 
   /** Starts and runs an action to completion (or until the case ends). Call `check` first. */
@@ -714,7 +726,7 @@ export class Sim {
     const placesShown = out.evidence.flatMap((d) => d.view.locations);
     const knownAfter = new Set<string>([...p.knownEntities, ...out.reveals, ...placesShown]);
     out.evidence.forEach((d, i) => {
-      const spec = evidenceSpec(d.view.category, d.view.subtype);
+      const spec = evidenceSpec(this.b.vocabulary, d.view.category, d.view.subtype);
       if (!spec) throw new RuntimeError(`${from} made "${d.view.category}/${d.view.subtype}" evidence, which no subsystem registers`);
       const checked = spec.data.safeParse(d.view.data);
       if (!checked.success) {
@@ -767,14 +779,16 @@ export class Sim {
   }
 }
 
-/** Entity ids a record shows: its source, people, places and `entity` columns. */
+/**
+ * Entity ids a record shows: its source, people, places and `entity` columns. Such a column may hold a
+ * plain name instead (a payee who isn't in the case), which names nothing the player could look up.
+ */
 function namedEntities(view: EvidenceDraft["view"], spec: EvidenceSpec): string[] {
   const out = [view.source, ...view.characters, ...view.locations];
   for (const c of spec.columns) {
     if (c.format !== "entity") continue;
     const v = view.data[c.key];
-    if (typeof v === "string") out.push(v);
-    else if (Array.isArray(v)) for (const x of v) if (typeof x === "string") out.push(x);
+    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string" && parseId(x)) out.push(x);
   }
   return out;
 }

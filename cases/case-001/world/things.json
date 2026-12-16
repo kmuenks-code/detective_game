@@ -25,10 +25,11 @@
     { "id": "case-001:phone.depot_traveler", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.depot_traveler" }] },
     { "id": "case-001:phone.bus_passenger", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-001:char.bus_passenger" }] },
 
-    { "id": "case-001:acct.daniel_card", "kind": "account", "attrs": { "type": "debit card" }, "links": [{ "rel": "held_by", "to": "case-001:char.daniel" }] },
+    { "id": "case-001:acct.daniel_card", "kind": "account", "attrs": { "type": "checking" }, "links": [{ "rel": "held_by", "to": "case-001:char.daniel" }] },
     { "id": "case-001:acct.daniel_savings", "kind": "account", "attrs": { "type": "savings", "balance": 3100 }, "links": [{ "rel": "held_by", "to": "case-001:char.daniel" }] },
-    { "id": "case-001:acct.ruth_card", "kind": "account", "attrs": { "type": "credit card" }, "links": [{ "rel": "held_by", "to": "case-001:char.ruth" }] },
-    { "id": "case-001:acct.pruitt_business", "kind": "account", "attrs": { "type": "business checking" }, "links": [{ "rel": "held_by", "to": "campaign:org.pruitt_towing" }] },
+    { "id": "case-001:acct.ruth_card", "kind": "account", "attrs": { "type": "credit_card" }, "links": [{ "rel": "held_by", "to": "case-001:char.ruth" }] },
+    { "id": "case-001:acct.pruitt_business", "kind": "account", "attrs": { "type": "business" }, "links": [{ "rel": "held_by", "to": "campaign:org.pruitt_towing" }] },
+    { "id": "case-001:acct.bus_passenger", "kind": "account", "attrs": { "type": "checking" }, "links": [{ "rel": "held_by", "to": "case-001:char.bus_passenger" }] },
 
     { "id": "case-001:social.daniel", "kind": "social_account", "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }] },
     { "id": "case-001:social.kendra", "kind": "social_account", "links": [{ "rel": "owned_by", "to": "case-001:char.kendra" }] },

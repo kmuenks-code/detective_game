@@ -39,18 +39,21 @@ export const PHONE_VOCABULARY: Vocabulary = {
   eventTypes: {
     [CALL]: {
       presence: "remote",
+      living: true,
       phones: 2,
       payload: z.strictObject({ answered: z.boolean().optional(), instruction: text.optional() }),
       doc: "A phone call. Actors: exactly two phones, the caller's first, and whoever spoke. `answered: false` is a missed call. `instruction` is the author's note on what was said; no record shows it.",
     },
     [TEXT]: {
       presence: "remote",
+      living: true,
       phones: 2,
       payload: z.strictObject({ content: text }),
       doc: "A text message. Actors: exactly two phones, the sender's first, and whoever wrote or read it. `content` is its wording, which takes a warrant.",
     },
     [MESSAGES_DELETED]: {
       presence: "remote",
+      living: true,
       phones: 1,
       payload: z.strictObject({ thread_with: EntityId }),
       refs: (p) => refIf("thread_with", p["thread_with"]),

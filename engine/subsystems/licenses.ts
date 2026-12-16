@@ -91,7 +91,7 @@ function bakeLicenses(ctx: BakeEventsContext): { events: WorldEvent[]; origin: M
     if (authored.has(ch.id) || ch.profile.age < ctx.rules.licenses.minAge) continue;
     const p = parseId(ch.id)!;
     const id = `${ctx.namespace}:evt.gen.license.${p.namespace.replace(/-/g, "_")}.${p.slug}` as EvtId;
-    events.push({ id, t: ctx.rules.licenses.issuedAt, type: LICENSE_ISSUED, actors: [ch.id as EntityId], payload: {}, tags: ["background"], facts: [], conveys: [] });
+    events.push({ id, t: ctx.town.timeFor(ch.id, ctx.rules.licenses.issuedAt), type: LICENSE_ISSUED, actors: [ch.id as EntityId], payload: {}, tags: ["background"], facts: [], conveys: [] });
     origin.set(id, ch.id);
   }
   return { events, origin };

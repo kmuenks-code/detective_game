@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { BakedCase } from "../bake/bake";
+import type { Town } from "../bake/town";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
@@ -9,8 +10,8 @@ import type { ActionLogEntry } from "../model/state";
 import type { WorldRules } from "../model/world-rules";
 import type { EntityId } from "../model/ids";
 import type { PersonFieldId } from "../model/person";
-import type { Rng } from "../rng/rng";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
+import type { CaseVocabulary } from "./case-vocabulary";
 import type { DeskId } from "./desks";
 import type { IdentifierFormat, Vocabulary } from "./vocab-types";
 
@@ -23,7 +24,7 @@ import type { IdentifierFormat, Vocabulary } from "./vocab-types";
  */
 
 /** How a viewer shows a value. The UI formats by kind; it never needs to know the subsystem. */
-export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | "height" | "weight" | IdentifierFormat;
+export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | "height" | "weight" | "money" | IdentifierFormat;
 
 /**
  * Formats:
@@ -37,6 +38,8 @@ export type FieldFormat = "time" | "text" | "number" | "enum" | "entity" | "heig
  *           against known characters' names, and never proof of who it is (people share names)
  *   height  centimeters; shown in feet and inches too, with the word a camera would use
  *   weight  kilograms; shown in pounds too
+ *   money   dollars; below zero is money out, or owed
+ *   account the last four digits of a card or account, as records show them
  */
 export interface ColumnSpec {
   /** Key in `EvidenceView.data`. */
@@ -56,7 +59,8 @@ export interface ColumnSpec {
 
 /**
  * What a record says about a person, for their page (engine/player/person.ts). `subject` is the
- * `entity` column naming them (each person in it, if it holds a list). Each field lists the columns
+ * `entity` column naming them (each person in it, if it holds a list), or a `name` column: the page
+ * then shows every record in that name, and says that this is all it goes by. Each field lists the columns
  * that make up its value, joined with `join` (default ", "); `@time` is the record's event time.
  */
 export interface AboutPerson {
@@ -94,10 +98,21 @@ export interface QueryField {
   hint?: string;
 }
 
+/** What a query's fields may depend on. The player sees them, so only what they know counts. */
+export interface QueryFieldContext {
+  rules: WorldRules;
+  vocabulary: CaseVocabulary;
+  /** The entities the player knows. */
+  known: readonly (Entity | Character)[];
+}
+
 export interface QuerySpec {
   schema: z.ZodType;
-  /** Fields for the UI. Options can come from world rules (the vehicle color catalog...). */
-  fields(rules: WorldRules): QueryField[];
+  /**
+   * Fields for the UI. Options can come from world rules (the vehicle color catalog...). A value
+   * for a `select` field must be one of its options.
+   */
+  fields(ctx: QueryFieldContext): QueryField[];
 }
 
 /** What a run-time provenance check sees for one evidence item. */
@@ -119,8 +134,8 @@ export interface BakeEventsContext {
   entities: ReadonlyMap<string, Entity | Character>;
   /** The log so far: authored, series and generated events. */
   events: readonly WorldEvent[];
-  /** Root bake stream. Fork it; never draw from it directly. */
-  rng: Rng;
+  /** The town: the streams for what people and things are, and when its old records date from. */
+  town: Town;
 }
 
 export interface SubsystemDef {
@@ -135,8 +150,10 @@ export interface SubsystemDef {
   queries?: Readonly<Record<string, QuerySpec>>;
   /** Evidence subtypes this subsystem produces. */
   evidence: Readonly<Record<string, EvidenceSpec>>;
+  /** More subtypes, from what the case declares as data. */
+  declaredEvidence?(vocabulary: CaseVocabulary): Readonly<Record<string, EvidenceSpec>>;
   /** Load-time checks on one entity of a kind this subsystem reads (after overrides). */
-  checkEntity?(e: Entity | Character, rules: WorldRules, err: (path: DataPath, message: string) => void): void;
+  checkEntity?(e: Entity | Character, rules: WorldRules, err: (path: DataPath, message: string) => void, vocabulary: CaseVocabulary): void;
   /**
    * Load-time checks across all of a case's entities (setting included), e.g. "exactly one registry".
    * `err` names the entity the problem is reported at.

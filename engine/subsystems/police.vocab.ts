@@ -23,11 +23,13 @@ export const POLICE_VOCABULARY: Vocabulary = {
     },
     [FIELD_CONTACT]: {
       presence: "remote",
+      living: true,
       payload: z.strictObject({ reason: text.optional(), outcome: text.optional() }),
       doc: "A police field contact: officers stop and identify people without charging them. Actors: everyone identified; the record names them all.",
     },
     [MISSING_PERSON]: {
       presence: "remote",
+      living: true,
       payload: z.strictObject({ subject: CharId }),
       refs: (p) => refIf("subject", p["subject"]),
       doc: "Someone (the actor) reports `payload.subject` missing and describes them. List it in the manifest's recordsAtStart if the player opens the case holding it.",

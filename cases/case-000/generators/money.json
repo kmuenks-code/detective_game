@@ -1,0 +1,21 @@
+{
+  "generators": [
+    {
+      "id": "case-000:gen.spending",
+      "type": "spending",
+      "window": { "from": "D-200 00:00", "to": "D2 07:00" },
+      "without": [{ "who": "case-000:org.bakery", "payee": "Rent or mortgage" }]
+    },
+    {
+      "id": "case-000:gen.buses",
+      "type": "ticket_sales",
+      "location": "case-000:loc.bus_station",
+      "window": { "from": "D-20 00:00", "to": "D2 07:00" },
+      "travelers": 12,
+      "services": [
+        { "route": "Capital", "departs": "06:30", "days": [1, 2, 3, 4, 5], "to": "case-000:loc.capital", "price": 18.5, "passengers": 0.6 },
+        { "route": "Capital", "departs": "09:40", "days": [0, 1, 2, 3, 4, 5, 6], "to": "case-000:loc.capital", "price": 18.5, "passengers": 1.5 }
+      ]
+    }
+  ]
+}

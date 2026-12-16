@@ -32,6 +32,8 @@ export interface EventTypeDef {
   payload?: z.ZodType;
   /** How many phones are among the actors (phone records and location data). */
   phones?: number;
+  /** How many accounts are among the actors (bank records). */
+  accounts?: number;
   /** Ids inside the payload, so the loader can check they resolve. */
   refs?: (payload: Record<string, unknown>) => PayloadRef[];
   /**
@@ -41,15 +43,18 @@ export interface EventTypeDef {
   observable?: boolean;
   /** People in a vehicle that is also an actor ride inside it: cameras see the vehicle, not them. */
   occupantsHidden?: boolean;
+  /** Only the living can take part: after someone's `death` event, one of these with them as an actor is an error. */
+  living?: boolean;
   doc: string;
 }
 
 /**
  * Value formats that identify an entity across records (a plate, a person's name, a phone
- * number; later an account). An attribute marked with one is matched against evidence columns of the same
+ * number, the last digits of an account). An attribute marked with one is matched against evidence columns of the same
  * format. `name` is a character's own name: two people can share one, so it never proves identity.
+ * Neither does `account`: thousands of cards end in the same four digits.
  */
-export type IdentifierFormat = "plate" | "name" | "phone";
+export type IdentifierFormat = "plate" | "name" | "phone" | "account";
 
 export interface AttrDef {
   name: string;
@@ -81,6 +86,13 @@ export interface LinkDef {
    * place covered): a record about them is grounds for a court order on it (engine/runtime/legal.ts).
    */
   connects?: boolean;
+  /** A thing has at most one of these (it is in one place, registered to one owner). */
+  single?: boolean;
+  /**
+   * For links between people: what the first is to the second, and the second to the first, as an
+   * official report words it ("parent", "child").
+   */
+  relation?: { forward: string; back: string };
   doc: string;
 }
 

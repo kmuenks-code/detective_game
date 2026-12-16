@@ -1,17 +1,13 @@
 import { z } from "zod";
 import { clockAt } from "../model/calendar";
+import { deathsIn } from "../model/death";
 import type { WorldEvent } from "../model/event";
 import { placementsOf } from "../model/event-types";
 import type { CharId } from "../model/ids";
-import { GameTime } from "../model/time";
-import type { BackgroundNames } from "../model/world-rules";
-import type { Rng } from "../rng/rng";
+import { ClockTime, GameTime } from "../model/time";
 import type { GeneratorContext } from "./types";
 
 /** What the generators of workplace records share: clock hours, the calendar, names, and who is free. */
-
-/** Clock time, `"HH:MM"`. */
-export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected a clock time like "08:30"');
 
 export const minuteOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
@@ -54,24 +50,26 @@ export function hoursOn(h: Hours, day: { midnight: GameTime; weekday: number }):
   return { from, to: day.midnight + minuteOf(h.to) };
 }
 
-export function drawName(names: BackgroundNames, rng: Rng): string {
-  const first = rng.weighted(names.first.map((n) => [n.value, n.weight] as const));
-  return `${first} ${rng.weighted(names.last.map((n) => [n.value, n.weight] as const))}`;
-}
-
 /**
  * Where the log puts people so far. Background records may name an authored character only when they
  * could have been there: volume must never contradict the story.
  */
 export class Whereabouts {
   private readonly of = new Map<string, { location: string; from: GameTime; to: GameTime }[]>();
+  private readonly died: ReadonlyMap<string, GameTime>;
 
   constructor(private readonly ctx: GeneratorContext) {
     for (const e of ctx.events) this.add(e);
+    this.died = deathsIn(ctx.events);
+  }
+
+  /** Whether someone is dead by then: they are on the schedule, but don't come. */
+  dead(who: string, t: GameTime): boolean {
+    return t > (this.died.get(who) ?? t);
   }
 
   add(e: WorldEvent): void {
-    for (const p of placementsOf(e)) {
+    for (const p of placementsOf(this.ctx.vocabulary, e)) {
       const list = this.of.get(p.entity) ?? [];
       list.push({ location: p.location, from: p.t, to: p.tEnd });
       this.of.set(p.entity, list);
@@ -91,8 +89,19 @@ export class Whereabouts {
     return last;
   }
 
+  /**
+   * Whether someone can set out from one place and be back from another later: the log has them
+   * nowhere else meanwhile, and they have time to get to the first and away from the last.
+   */
+  freeFor(who: string, from: { location: string; t: GameTime }, to: { location: string; t: GameTime }): boolean {
+    return (
+      !this.dead(who, to.t) &&
+      (this.of.get(who) ?? []).every((p) => from.t - p.to >= this.ctx.travel(p.location, from.location) || p.from - to.t >= this.ctx.travel(to.location, p.location))
+    );
+  }
+
   canBeAt(who: CharId, location: string, t: GameTime): boolean {
-    return (this.of.get(who) ?? []).every((p) => {
+    return !this.dead(who, t) && (this.of.get(who) ?? []).every((p) => {
       if (p.location === location) return true;
       const gap = t < p.from ? p.from - t : t - p.to;
       return gap >= this.ctx.travel(p.location, location);

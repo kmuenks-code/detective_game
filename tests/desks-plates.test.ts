@@ -1,3 +1,4 @@
+import { CaseVocabulary } from "../engine/subsystems/case-vocabulary";
 import { describe, expect, it } from "vitest";
 import { readCaseDir, readJsonFile } from "../compiler/read-case";
 import type { RawCaseFiles } from "../engine/load/case-package";
@@ -84,7 +85,7 @@ describe("plate states: loading", () => {
   it("plates are set by the setting or the case, never both", () => {
     const raw = rawOf("cases/case-001");
     (raw.manifest.data as Record<string, unknown>)["plates"] = { home: "OH" };
-    expect(loadErrors(raw)).toContainEqual(expect.objectContaining({ path: "plates", message: expect.stringMatching(/already sets plates/) }));
+    expect(loadErrors(raw)).toContainEqual(expect.objectContaining({ path: "plates", message: expect.stringMatching(/plates: they are the town's/) }));
   });
 });
 
@@ -101,7 +102,7 @@ describe("plate states: background traffic", () => {
     for (const v of away) expect(["IN", "KY", "MI", "PA", "WV"]).toContain(v.attrs["plateState"]);
   });
 
-  it("draws states from their own RNG fork: plates, body types and colors don't move", () => {
+  it("changing where plates are from moves no resident's plate, body type or color", () => {
     const raw = rawOf("cases/case-001");
     delete (raw.setting!.manifest.data as { plates: { outOfState?: unknown } }).plates.outOfState;
     const homeOnly = bakeRaw(raw).generatedEntities.filter((e) => e.kind === "vehicle");
@@ -154,7 +155,7 @@ describe("plate states: records and queries", () => {
 describe("plate states: pivots", () => {
   const car: KnownEntity = { id: "case-900:veh.car", kind: "vehicle", label: "blue sedan ABC-1234 (OH)", identifiers: [{ format: "plate", value: "ABC-1234", qualifier: "OH" }] };
   const ctx: QueryContext = {
-    spec: (c, s) => evidenceSpec(c, s),
+    spec: (c, s) => evidenceSpec(new CaseVocabulary(), c, s),
     entity: (id) => (id === car.id ? car : undefined),
     placeWithParts: (id) => new Set([id]),
     formatTime: formatGameTime,

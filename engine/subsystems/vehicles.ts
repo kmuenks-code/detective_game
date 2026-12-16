@@ -245,7 +245,7 @@ function bakeRegistrations(ctx: BakeEventsContext): { events: WorldEvent[]; orig
     const since = v.attrs[VEHICLE_ATTR.registeredSince];
     events.push({
       id,
-      t: typeof since === "number" ? since : ctx.rules.registration.defaultSince,
+      t: ctx.town.timeFor(v.id, typeof since === "number" ? since : ctx.rules.registration.defaultSince),
       type: "vehicle_registration",
       actors: [v.id as EntityId, link.to, ...v.links.filter((l) => l.rel === LISTED_DRIVER).map((l) => l.to).sort(cmpStr)],
       payload: {},
@@ -276,7 +276,7 @@ export const VEHICLES_SUBSYSTEM: SubsystemDef = {
     plate: { schema: PlateQuery, fields: () => [{ ...plateField, optional: false }, stateField] },
     registration: {
       schema: RegistrationQuery,
-      fields: (rules) => [
+      fields: ({ rules }) => [
         { ...plateField, optional: true },
         stateField,
         { name: "bodyType", label: "Body type", kind: "select", optional: true, options: (rules.background.vehicles?.bodyTypes ?? []).map((b) => b.value) },

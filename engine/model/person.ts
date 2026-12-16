@@ -61,6 +61,15 @@ export const PERSON_SECTIONS = [
     ],
   },
   {
+    id: "checks",
+    label: "Accounts, tickets and institutions",
+    fields: [
+      { id: "accounts", label: "Bank accounts" },
+      { id: "tickets", label: "Tickets in this name" },
+      { id: "institutions", label: "Hospitals, jails, shelters and morgues" },
+    ],
+  },
+  {
     id: "said",
     label: "What they told you",
     fields: [{ id: "statements", label: "Statements" }],

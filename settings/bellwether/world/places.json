@@ -17,6 +17,21 @@
     { "id": "campaign:loc.tire_shop", "kind": "location", "attrs": { "name": "Tire shop" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
     { "id": "campaign:loc.cr14_junction", "kind": "location", "attrs": { "name": "County Road 14 junction", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
     { "id": "campaign:loc.harlan_feed", "kind": "location", "attrs": { "name": "Harlan Farm and Feed", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
-    { "id": "campaign:loc.harlan_er", "kind": "location", "attrs": { "name": "Harlan County ER", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] }
+    { "id": "campaign:loc.harlan_er", "kind": "location", "attrs": { "name": "Harlan County ER", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+
+    { "id": "campaign:loc.main_st_grocery", "kind": "location", "attrs": { "name": "Main Street Grocery", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.main_st_diner", "kind": "location", "attrs": { "name": "Main Street Diner", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.main_st_hardware", "kind": "location", "attrs": { "name": "Main Street Hardware", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.dollar_store", "kind": "location", "attrs": { "name": "Bellwether Dollar Store", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
+    { "id": "campaign:loc.linden_market", "kind": "location", "attrs": { "name": "Linden Street Market", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_linden" }] },
+    { "id": "campaign:loc.linden_pizza", "kind": "location", "attrs": { "name": "Linden Street Pizza", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_linden" }] },
+    { "id": "campaign:loc.orchard_market", "kind": "location", "attrs": { "name": "Orchard Road Market", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
+    { "id": "campaign:loc.orchard_gas", "kind": "location", "attrs": { "name": "Orchard Road Gas", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
+    { "id": "campaign:loc.route9_gas", "kind": "location", "attrs": { "name": "Route 9 Gas", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_route9" }] },
+    { "id": "campaign:loc.route9_grill", "kind": "location", "attrs": { "name": "Route 9 Grill", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_route9" }] },
+    { "id": "campaign:loc.depot_cafe", "kind": "location", "attrs": { "name": "Depot Cafe", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_depot" }] },
+    { "id": "campaign:loc.harlan_gas", "kind": "location", "attrs": { "name": "Harlan County Gas and Grocery", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+    { "id": "campaign:loc.harlan_propane", "kind": "location", "attrs": { "name": "Harlan County propane office", "county": "Harlan", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+    { "id": "campaign:loc.columbus_station", "kind": "location", "attrs": { "name": "Columbus bus station", "outOfArea": true, "note": "DRAFT (milestone 8c report)" } }
   ]
 }

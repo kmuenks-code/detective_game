@@ -2,13 +2,16 @@ import { z } from "zod";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
-import type { EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
+import { Slug, type EntityId, type EvtId, type LocId, type SubsystemId } from "../model/ids";
 import { PAYMENTS, PICKUPS } from "../model/pharmacy";
 import { GameTime } from "../model/time";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import { BUSINESS_RECORDS, BUSINESS_RECORDS_VOCABULARY, KEEPS, RECORD_KINDS, type RecordKind } from "./business-records.vocab";
+import { suggest } from "./vocabulary";
 import { cmpStr, coveredLocations, partiesIn, relevanceOf, requestProblems, retainedWindow } from "./common";
-import type { ColumnSpec, EvidenceSpec, ProvenanceInput, SubsystemDef } from "./types";
+import type { CaseVocabulary } from "./case-vocabulary";
+import { declaredRecord, doerOf as doer, WrittenName as Name, type RecordSpec } from "./record-kinds";
+import type { ColumnSpec, ProvenanceInput, SubsystemDef } from "./types";
 
 /**
  * Business records (DESIGN §6.2): what a business writes down about its own work. A source lists
@@ -18,19 +21,10 @@ import type { ColumnSpec, EvidenceSpec, ProvenanceInput, SubsystemDef } from "./
  * People are names here, as written in the record. A dispensing log would otherwise introduce the
  * player to thousands of strangers; a name is matched against people they already know, and
  * anyone else can be looked up (driver_licenses, `license_by_name`).
+ *
+ * The kinds below are the engine's own. A case, its setting or the shared rules can declare more as
+ * data (a guest register, a sign-out sheet), and everything here treats them alike.
  */
-
-const Name = z.string().nullable();
-
-interface RecordSpec {
-  event: string;
-  spec: EvidenceSpec;
-  /** The record's data, given how to write a name. */
-  read(e: WorldEvent, name: (party: unknown) => string | null): EvidenceDraft["view"]["data"];
-}
-
-/** The first person an event has as an actor: who did it. */
-const doer = (e: WorldEvent) => e.actors.find((a) => /:char\./.test(a));
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -107,14 +101,15 @@ const RECORDS: Readonly<Record<RecordKind, RecordSpec>> = {
     event: "order",
     spec: {
       label: "Customer order",
-      data: z.strictObject({ customer: Name, item: z.string(), deliverTo: z.string().nullable() }),
+      data: z.strictObject({ customer: Name, item: z.string(), deliverTo: z.string().nullable(), takenBy: Name }),
       columns: [
         { key: "customer", label: "Customer", format: "name" },
         { key: "item", label: "Item", format: "text" },
-        { key: "deliverTo", label: "Deliver to", format: "text" },
+        { key: "deliverTo", label: "Deliver to", format: "entity" },
+        { key: "takenBy", label: "Taken by", format: "name" },
       ],
     },
-    read: (e, name) => ({ customer: name(e.payload["customer"]), item: e.payload["item"]!, deliverTo: e.payload["deliverTo"] ?? null }),
+    read: (e, name) => ({ customer: name(e.payload["customer"]), item: e.payload["item"]!, deliverTo: e.payload["deliverTo"] ?? null, takenBy: name(e.payload["takenBy"]) }),
   },
   email: {
     event: "email",
@@ -132,22 +127,52 @@ const RECORDS: Readonly<Record<RecordKind, RecordSpec>> = {
   },
 };
 
-const KIND_OF_EVENT = new Map(RECORD_KINDS.map((k) => [RECORDS[k].event, k]));
+interface Records {
+  byKind: ReadonlyMap<string, RecordSpec>;
+  kindOfEvent: ReadonlyMap<string, string>;
+}
+
+const cache = new WeakMap<CaseVocabulary, Records>();
+
+/** Every kind of business record there is in a case: the engine's, then the declared ones. */
+function recordsIn(vocabulary: CaseVocabulary): Records {
+  let r = cache.get(vocabulary);
+  if (!r) {
+    const events = new Map(vocabulary.declared.eventTypes.map((e) => [e.name, e]));
+    const byKind = new Map<string, RecordSpec>(RECORD_KINDS.map((k) => [k, RECORDS[k]]));
+    for (const d of vocabulary.recordKinds.values()) byKind.set(d.name, declaredRecord(d, events.get(d.event)!));
+    cache.set(vocabulary, (r = { byKind, kindOfEvent: new Map([...byKind].map(([k, x]) => [x.event, k])) }));
+  }
+  return r;
+}
+
+/** The names of every kind of business record in a case. */
+export const recordKindsIn = (vocabulary: CaseVocabulary): string[] => [...recordsIn(vocabulary).byKind.keys()];
+
+/** Whether any source of a case has a record of an event. */
+export const isRecorded = (vocabulary: CaseVocabulary, sources: Iterable<Entity | Character>, e: WorldEvent): boolean =>
+  [...sources].some((s) => s.kind === "source" && s.attrs["sourceType"] === BUSINESS_RECORDS && keeps(vocabulary, s, e) !== undefined);
+
+/** The event type a kind of record is made from. */
+export function eventOfRecord(vocabulary: CaseVocabulary, kind: string): string | undefined {
+  return recordsIn(vocabulary).byKind.get(kind)?.event;
+}
 
 const keptBy = (source: Entity | Character) => new Set(strings(source.attrs[KEEPS]));
 
 /** Whether a source has a record of an event. */
-function keeps(source: Entity | Character, e: WorldEvent): RecordKind | undefined {
-  const kind = KIND_OF_EVENT.get(e.type);
+function keeps(vocabulary: CaseVocabulary, source: Entity | Character, e: WorldEvent): string | undefined {
+  const kind = recordsIn(vocabulary).kindOfEvent.get(e.type);
   if (kind === undefined || !keptBy(source).has(kind)) return undefined;
   const owner = source.links.find((l) => l.rel === "owned_by")?.to;
   const here = e.location !== undefined && coveredLocations(source).has(e.location);
   return here || (owner !== undefined && e.actors.includes(owner)) ? kind : undefined;
 }
 
-function draftOf(world: ResolverWorld, source: Entity | Character, kind: RecordKind, e: WorldEvent): EvidenceDraft {
+function draftOf(world: ResolverWorld, source: Entity | Character, kind: string, e: WorldEvent): EvidenceDraft {
   const { name, people } = partiesIn(world);
-  const data = RECORDS[kind].read(e, name);
+  const data = recordsIn(world.baked.vocabulary).byKind.get(kind)!.read(e, name);
+  const named = placesNamed(world, data);
   return {
     view: {
       category: BUSINESS_RECORDS as SubsystemId,
@@ -161,11 +186,14 @@ function draftOf(world: ResolverWorld, source: Entity | Character, kind: RecordK
     },
     derivedFrom: [e.id as EvtId],
     relevance: relevanceOf([e]),
-    identifies: people() as EntityId[],
+    identifies: [...people(), ...named] as EntityId[],
   };
 }
 
-const RecordQuery = z.strictObject({ type: z.enum(RECORD_KINDS).optional() });
+/** Places a record writes down by id (where an order goes). */
+const placesNamed = (world: ResolverWorld, data: Readonly<Record<string, unknown>>): string[] => Object.values(data).filter((v): v is string => typeof v === "string" && world.entity(v)?.kind === "location");
+
+const RecordQuery = z.strictObject({ type: Slug.optional() });
 
 const businessRecords: Resolver = (input, world) => {
   const source = input.target;
@@ -176,18 +204,19 @@ const businessRecords: Resolver = (input, world) => {
   const evidence: EvidenceDraft[] = [];
   for (const e of world.events()) {
     if (e.t < kept.from || e.t > Math.min(kept.to, input.requestedAt)) continue;
-    const kind = keeps(source, e);
+    const kind = keeps(world.baked.vocabulary, source, e);
     if (kind !== undefined && (type === undefined || kind === type)) evidence.push(draftOf(world, source, kind, e));
   }
   evidence.sort((a, b) => a.view.eventTime! - b.view.eventTime! || cmpStr(a.derivedFrom[0]!, b.derivedFrom[0]!));
   if (evidence.length === 0 && notes.length === 0) notes.push({ code: "no_records" });
-  return { evidence, reveals: [], notes };
+  const reveals = [...new Set(evidence.flatMap((d) => placesNamed(world, d.view.data)))].sort() as EntityId[];
+  return { evidence, reveals, notes };
 };
 
 function checkRecord(i: ProvenanceInput): string[] {
   const source = i.baked.entities.get(i.view.source);
   if (!source) return [`source ${i.view.source} doesn't exist`];
-  const wrong = i.events.filter((e) => keeps(source, e) !== i.view.subtype).map((e) => `${e.id} (${e.type}) is not a ${i.view.subtype} record ${source.id} keeps`);
+  const wrong = i.events.filter((e) => keeps(i.baked.vocabulary, source, e) !== i.view.subtype).map((e) => `${e.id} (${e.type}) is not a ${i.view.subtype} record ${source.id} keeps`);
   return [...wrong, ...requestProblems(i, source)];
 }
 
@@ -200,13 +229,22 @@ export const BUSINESS_RECORDS_SUBSYSTEM: SubsystemDef = {
   queries: {
     record_type: {
       schema: RecordQuery,
-      fields: () => [{ name: "type", label: "Kind of record", kind: "select", optional: true, options: [...RECORD_KINDS] }],
+      // Only what the sources the player knows of keep: the rest would say what else there is to find.
+      fields: ({ vocabulary, known }) => {
+        const kept = new Set(known.filter((e) => e.attrs["sourceType"] === BUSINESS_RECORDS).flatMap((e) => [...keptBy(e)]));
+        return [{ name: "type", label: "Kind of record", kind: "select", optional: true, options: recordKindsIn(vocabulary).filter((k) => kept.has(k)) }];
+      },
     },
   },
   evidence: Object.fromEntries(RECORD_KINDS.map((k) => [k, RECORDS[k].spec])),
-  checkEntity(e, _rules, err) {
+  declaredEvidence: (vocabulary) => Object.fromEntries([...vocabulary.recordKinds.keys()].map((k) => [k, recordsIn(vocabulary).byKind.get(k)!.spec])),
+  checkEntity(e, _rules, err, vocabulary) {
     if (e.kind !== "source" || e.attrs["sourceType"] !== BUSINESS_RECORDS) return;
-    if (keptBy(e).size === 0) err(["attrs"], `A business_records source needs attrs.${KEEPS}: the kinds of record it keeps (${RECORD_KINDS.join(", ")})`);
+    const kinds = recordKindsIn(vocabulary);
+    if (keptBy(e).size === 0) err(["attrs"], `A business_records source needs attrs.${KEEPS}: the kinds of record it keeps (${kinds.join(", ")})`);
+    strings(e.attrs[KEEPS]).forEach((k, i) => {
+      if (!kinds.includes(k)) err(["attrs", KEEPS, i], `Unknown kind of record "${k}"${suggest(k, kinds)}`);
+    });
     if (coveredLocations(e).size === 0 && !e.links.some((l) => l.rel === "owned_by")) err(["links"], `A business_records source needs a "covers" link to a place, or an "owned_by" link to the business`);
   },
   checkProvenance: checkRecord,

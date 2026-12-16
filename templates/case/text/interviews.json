@@ -1,0 +1,8 @@
+{
+  "interviews": [
+    {
+      "character": "case-NNN:char.witness",
+      "statements": [{ "factId": "case-NNN:fact.what_happened", "text": "PLACEHOLDER: what the witness says, in their own words. It was around {time}." }]
+    }
+  ]
+}

@@ -10,7 +10,6 @@ import type { QueryContext } from "../query/context";
 import { involvement } from "../query/run";
 import { PART_OF } from "../subsystems/core.vocab";
 import { evidenceSpec } from "../subsystems/registry";
-import { LINK_REGISTRY } from "../subsystems/vocabulary";
 import type { ActCommand } from "./commands";
 import { knownContext } from "./known";
 import type { Sim } from "./sim";
@@ -125,7 +124,7 @@ export function decide(sim: Sim, action: ActionDef, entry: ActionLogEntry): Extr
   }
   const no = (reason: "insufficient" | "unconnected") => ({ code: "denied", by: "court", reason }) as const;
   const need = minCitations(sim, entry.authorization);
-  const cited = [...new Set(entry.citations)].map((id) => sim.s.player.evidence[id]!.item).filter((v) => !evidenceSpec(v.category, v.subtype)?.reference);
+  const cited = [...new Set(entry.citations)].map((id) => sim.s.player.evidence[id]!.item).filter((v) => !evidenceSpec(sim.b.vocabulary, v.category, v.subtype)?.reference);
   if (cited.length < need) return no("insufficient");
   const shown = new Set<string>(cited.map((v) => v.id));
   if (!action.authorization!.justification.every((c) => sim.holds(c, shown))) return no("insufficient");
@@ -172,7 +171,7 @@ function follow(sim: Sim, from: string, known: ReadonlySet<string> | undefined):
   // A Set's iterator also visits what is added while it runs.
   for (const id of out) {
     for (const l of sim.b.entities.get(id)?.links ?? []) {
-      if (LINK_REGISTRY.get(l.rel)?.def.connects && (!known || known.has(l.to))) out.add(l.to);
+      if (sim.b.vocabulary.link(l.rel)?.connects && (!known || known.has(l.to))) out.add(l.to);
     }
   }
   return out;
@@ -200,7 +199,7 @@ export function tiedTo(sim: Sim, target: Thing, known: ReadonlySet<string> | und
 function withBelongings(sim: Sim, around: ReadonlySet<string>, known: ReadonlySet<string>): Set<string> {
   const out = new Set(around);
   for (const id of known) {
-    if (sim.b.entities.get(id)?.links.some((l) => LINK_REGISTRY.get(l.rel)?.def.connects && around.has(l.to))) out.add(id);
+    if (sim.b.entities.get(id)?.links.some((l) => sim.b.vocabulary.link(l.rel)?.connects && around.has(l.to))) out.add(id);
   }
   return out;
 }
@@ -212,7 +211,7 @@ function withBelongings(sim: Sim, around: ReadonlySet<string>, known: ReadonlySe
  */
 function isAbout(sim: Sim, v: EvidenceView, around: ReadonlySet<string>, ctx: QueryContext, known: ReadonlySet<string>): boolean {
   if (sim.b.entities.get(v.source)?.kind === "source" && [...follow(sim, v.source, known)].some((id) => around.has(id))) return true;
-  const aside = new Set(evidenceSpec(v.category, v.subtype)?.columns.filter((c) => c.aside).map((c) => c.key));
+  const aside = new Set(evidenceSpec(sim.b.vocabulary, v.category, v.subtype)?.columns.filter((c) => c.aside).map((c) => c.key));
   return [...around].some((id) => involvement(v, id, ctx).some((m) => m.via !== "source" && !(m.column !== undefined && aside.has(m.column))));
 }
 

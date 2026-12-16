@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "case-NNN",
+  "title": "PLACEHOLDER title",
+  "briefing": "PLACEHOLDER briefing: what the player is told when the case opens.",
+  "timeLimit": "3d",
+  "t0Calendar": "2027-01-04T08:00",
+  "t0DayNumber": 0,
+  "plates": { "home": "OH" },
+  "subsystems": ["field", "interviews"],
+  "startLocation": "case-NNN:loc.station",
+  "knownAtStart": ["case-NNN:loc.station", "case-NNN:loc.scene", "case-NNN:char.witness"],
+  "noise": { "witnessInaccuracies": 0, "deliberateLies": 0, "redHerrings": 0, "maliciousTips": 0 },
+  "outcomes": [
+    {
+      "id": "case-NNN:outcome.solved",
+      "label": "PLACEHOLDER: the player has shown what happened",
+      "priority": 20,
+      "terminal": true,
+      "trigger": { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-NNN:fact.what_happened" } }
+    },
+    { "id": "case-NNN:outcome.time_up", "label": "Ran out of time", "priority": 10, "terminal": true, "trigger": { "timeAfter": "T+3d 00:00" } }
+  ]
+}

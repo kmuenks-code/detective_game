@@ -6,6 +6,8 @@
     { "id": "case-002:loc.farm_lane", "kind": "location", "attrs": { "name": "Farm lane", "description": "Gravel lane running east from the crossing past a few farms." }, "links": [{ "rel": "served_by", "to": "case-002:src.tower_crossing" }] },
     { "id": "case-002:loc.driver_home", "kind": "location", "attrs": { "private": true, "name": "Farmhouse on the lane" }, "links": [{ "rel": "served_by", "to": "case-002:src.tower_farms" }] },
     { "id": "case-002:loc.sheriff_office", "kind": "location", "attrs": { "name": "Sheriff's office" }, "links": [{ "rel": "served_by", "to": "case-002:src.tower_town" }] },
+    { "id": "case-002:src.county_hospital", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "hospital", "name": "County hospital" } },
+    { "id": "case-002:src.county_jail", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "jail", "name": "County jail" } },
     {
       "id": "case-002:org.gas_station",
       "kind": "organization",

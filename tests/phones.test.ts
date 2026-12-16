@@ -26,7 +26,14 @@ const held = (s: GameState, category: string, subtype?: string) =>
 
 const rt = toyRuntime();
 const b = rt.baked;
-const logOf = (c: BakedCase, now = 0) => new StoryLog(c.events.filter((e) => e.t <= now), { has: (i) => c.generatedBy.has(i) || c.derivedBy.has(i) });
+const logOf = (c: BakedCase, now = 0) => new StoryLog(c, c.events.filter((e) => e.t <= now));
+
+it("a case has one phone_life: a second would go unread", () => {
+  const raw = toyRaw();
+  const { generators } = fileData(raw, "generators/phones.json");
+  generators.push({ ...generators[0], id: "case-000:gen.more_phones" });
+  expect(loadErrors(raw).map((e) => `${e.path}: ${e.message}`)).toEqual([expect.stringMatching(/^generators\[1\]\.type: The case already has a phone_life/)]);
+});
 
 describe("ordinary phone life", () => {
   const seeds = ["case-000", "s1", "s2", "s3"].map((seed) => bakeRaw(toyRaw(), { seed }));
@@ -81,7 +88,7 @@ describe("ordinary phone life", () => {
       const story = c.events.filter((e) => !c.generatedBy.has(e.id) && !c.derivedBy.has(e.id) && e.t >= -2 * DAY && e.t <= 0);
       let checked = 0;
       for (const e of story) {
-        for (const p of placementsOf(e).filter((x) => x.entity.includes(":phone."))) {
+        for (const p of placementsOf(c.vocabulary, e).filter((x) => x.entity.includes(":phone."))) {
           const there = life.stays(p.entity, p.t, p.t, logOf(c)).map((s) => s.area);
           expect(there, `${p.entity} in ${e.id}`).toContain(life.towerOf.get(p.location));
           checked++;

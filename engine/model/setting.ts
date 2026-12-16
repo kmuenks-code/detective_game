@@ -15,5 +15,15 @@ export const SettingManifest = z.strictObject({
   description: z.string().optional(),
   /** The town's plate states: the home state and out-of-state traffic. */
   plates: PlatesConfig.optional(),
+  /**
+   * Decides everyone who lives there and what they own (engine/bake/town.ts). Default: the id.
+   * Changing it, or the world rules' fleet and names, gives every case in the setting new residents.
+   */
+  seed: z.string().min(1).optional(),
+  /**
+   * The date people's ages and old records (licenses, registrations, offenses, phone service) count
+   * from. Every case set here starts on or after it. Default: each case's own T0.
+   */
+  asOf: z.iso.date().optional(),
 });
 export type SettingManifest = z.infer<typeof SettingManifest>;

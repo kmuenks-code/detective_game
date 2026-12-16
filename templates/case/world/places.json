@@ -1,0 +1,7 @@
+{
+  "entities": [
+    { "id": "case-NNN:loc.station", "kind": "location", "attrs": { "name": "PLACEHOLDER police station" } },
+    { "id": "case-NNN:loc.scene", "kind": "location", "attrs": { "name": "PLACEHOLDER scene", "description": "PLACEHOLDER: what a visitor sees." } }
+  ],
+  "travel": [{ "between": ["case-NNN:loc.station", "case-NNN:loc.scene"], "minutes": "10m" }]
+}

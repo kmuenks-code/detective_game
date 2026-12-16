@@ -1,9 +1,9 @@
 import { traceKnowledge } from "../bake/knowledge";
 import { anchorFrom } from "../load/time-notation";
 import { parseT0Calendar } from "../model/calendar";
+import { DEATH } from "../model/death";
 import type { Character } from "../model/character";
 import type { WorldEvent } from "../model/event";
-import { presenceOf } from "../model/event-types";
 import type { ActId, CharId, EntityId, EvId, EvtId, FactId, LocId, SubsystemId } from "../model/ids";
 import type { AlwaysOrWhen, InterviewExchange, InterviewMemory, InterviewRecord, InterviewRules, TopicDef } from "../model/interview";
 import { changeStance, type StanceChange } from "../model/stance";
@@ -73,11 +73,12 @@ const applies = (sim: Sim, when: AlwaysOrWhen | undefined) => when === true || (
 /**
  * Whether the world has the person somewhere, doing something, at any point strictly between two
  * moments: in the log, or about to be through a scheduled change or a reaction already under way.
+ * The dead are never free again.
  * The player is only ever told that they couldn't be reached.
  */
 export function busyBetween(sim: Sim, who: string, from: GameTime, to: GameTime): boolean {
-  const hits = (e: { type: string; location?: string | undefined; actors: readonly string[] }, t: number, tEnd: number) =>
-    t < to && tEnd > from && e.location !== undefined && e.actors.includes(who) && presenceOf(e.type) !== "remote";
+  const hits = (e: { type: string; location?: string | undefined; actors: readonly string[]; payload: Record<string, unknown> }, t: number, tEnd: number) =>
+    t < to && ((tEnd > from && e.location !== undefined && e.actors.includes(who) && sim.b.vocabulary.presence(e.type) !== "remote") || (e.type === DEATH && e.payload["deceased"] === who));
   const { world } = sim.s;
   if ([...sim.b.events, ...world.appendedEvents].some((e) => hits(e, e.t, e.tEnd ?? e.t))) return true;
   const coming = (at: number, effects: (typeof sim.a.schedule)[number]["effects"]) =>
@@ -220,7 +221,7 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
 function show(sim: Sim, rec: InterviewRecord, id: EvId): void {
   const t = new Talk(sim, rec);
   const item = sim.s.player.evidence[id]!.item;
-  const words = `Shown: ${evidenceSpec(item.category, item.subtype)?.label ?? item.subtype}`;
+  const words = `Shown: ${evidenceSpec(sim.b.vocabulary, item.category, item.subtype)?.label ?? item.subtype}`;
   const before = talk.unlockedFacts(t.speaker);
   const { shown } = t.speaker.memory;
   if (!shown.includes(id)) shown.push(id);

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { BakedCase } from "../bake/bake";
+import { Town } from "../bake/town";
 import { clockAt, isWeekend, parseT0Calendar, type CalendarAnchor } from "../model/calendar";
 import type { Character } from "../model/character";
+import { deathsIn } from "../model/death";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
 import { placementsOf } from "../model/event-types";
@@ -28,6 +30,8 @@ import type { GeneratorDef } from "./types";
  * The story wins:
  *   - a phone is where the log puts it, and takes its time getting there and back
  *   - one that is off, or left lying somewhere (`phone_stationary`), sends and answers nothing
+ *   - so does a dead person's phone. It lies where it was when they died until the log moves it,
+ *     and gets what others still send
  *   - nobody answers an ordinary call in the middle of a story event of theirs
  *   - from T0 on the case's people get and send only texts and calls that go unanswered, since what
  *     they are doing then depends on the player
@@ -128,6 +132,9 @@ interface Attempt {
   content?: string;
 }
 
+/** Time in one area, before what the log says about the phone being off is taken out. */
+type Piece = Span & { area: string; events: WorldEvent[] };
+
 const overlap = (a: Span, b: Span) => a.from < b.to && b.from < a.to;
 const key = (t: number) => (t < 0 ? `m${-t}` : `p${t}`);
 
@@ -161,6 +168,7 @@ const cache = new WeakMap<BakedCase, PhoneLife>();
 
 export class PhoneLife {
   private readonly rng: Rng;
+  private readonly town: Town;
   private readonly anchor: CalendarAnchor;
   private readonly rules: BackgroundPhones | undefined;
   private readonly config: PhoneLifeConfig | undefined;
@@ -170,6 +178,7 @@ export class PhoneLife {
   private readonly placeIn = new Map<string, string>();
   private readonly towers: { id: string; homes: number; jobs: number }[];
   private readonly phones = new Map<string, PhoneInfo>();
+  private readonly carriedBy = new Map<string, string>();
   private readonly contacts = new Map<string, Contacted[]>();
   private readonly shiftsOf = new Map<string, { from: GameTime; to: GameTime; area: string }[]>();
   private readonly attempts = new Map<string, Attempt[]>();
@@ -183,6 +192,7 @@ export class PhoneLife {
 
   private constructor(private readonly b: BakedCase) {
     this.rng = new Rng(b.bake.seed).fork("phone_life");
+    this.town = new Town(b, b.bake.seed);
     this.anchor = b.manifest.t0Calendar ? parseT0Calendar(b.manifest.t0Calendar) : { t0MinuteOfDay: 0, t0Weekday: 1 };
     this.rules = b.worldRules.background.phones;
     this.config = b.generators.find((g): g is PhoneLifeConfig => g.type === "phone_life");
@@ -203,6 +213,10 @@ export class PhoneLife {
     }
     const background = new Set(b.generatedEntities.map((e) => e.id));
     for (const e of b.entities.values()) if (e.kind === "phone") this.phones.set(e.id, this.describe(e, background));
+    for (const id of this.allPhones()) {
+      const { person } = this.phones.get(id)!;
+      if (person !== undefined && !this.carriedBy.has(person)) this.carriedBy.set(person, id);
+    }
     this.introduce(background);
   }
 
@@ -218,7 +232,8 @@ export class PhoneLife {
     const business = phone.links.find((l) => l.rel === OWNED_BY && parseId(l.to)?.kind === "org")?.to;
     const owner = business ?? phoneOwner(phone);
     const who = owner === undefined ? undefined : this.b.entities.get(owner);
-    const rng = this.rng.fork(`who:${phone.id}`);
+    // Where they live and work is the same in every case set in the town.
+    const rng = this.town.rngFor(phone.id).fork(`who:${phone.id}`);
     // Every draw is made whoever it is, so a case that says where one person works moves nobody else.
     const drawn = { home: this.drawArea(rng, "homes"), works: rng.chance(this.rules?.employed ?? 0), job: this.drawArea(rng, "jobs"), start: rng.int(84, 114) * 5, hours: rng.int(7, 9) };
     const placeOf = (org: string) => this.b.entities.get(org)?.links.find((l) => l.rel === "located_at")?.to;
@@ -421,9 +436,9 @@ export class PhoneLife {
   }
 
   /** Story fixes close enough together that the phone didn't go back to its ordinary day between them. */
-  private outingsOf(p: PhoneInfo, story: StoryLog): Fix[][] {
+  private outingsOf(p: PhoneInfo, fixes: readonly Fix[]): Fix[][] {
     const out: Fix[][] = [];
-    for (const f of story.fixesOf(p.id)) {
+    for (const f of fixes) {
       const last = out.at(-1)?.at(-1);
       const usual = last && this.usualArea(p, last.to);
       const detour = last && usual !== undefined ? this.toArea(last.location, usual) + this.toArea(f.location, usual) + WORTH_IT : 0;
@@ -441,9 +456,56 @@ export class PhoneLife {
   stays(phone: string, from: GameTime, to: GameTime, story: StoryLog): Stay[] {
     const p = this.phones.get(phone);
     if (!p || from > to) return [];
-    const fixed: (Span & { area: string; events: WorldEvent[] })[] = [];
+    const fixes = story.fixesOf(phone);
+    const died = story.ownerDiedAt(phone);
+    let pieces: Piece[];
+    if (died === undefined || to <= died) pieces = this.carried(p, from, to, fixes);
+    else {
+      const before = fixes.filter((f) => f.from <= died).map((f) => ({ ...f, to: Math.min(f.to, died) }));
+      pieces = [
+        ...(from <= died ? this.carried(p, from, died, before).map((x) => ({ ...x, to: Math.min(x.to, died) })).filter((x) => x.from <= x.to) : []),
+        ...this.left(p, died, before, fixes.filter((f) => f.to > died)),
+      ];
+    }
+    const off = story.offSpans(phone);
+    const out: Stay[] = [];
+    for (const s of pieces.sort((a, b) => a.from - b.from || a.to - b.to)) {
+      // It is off: what is left is the part before, or after.
+      const gap = off.find((o) => o.from < s.to && s.from <= o.to);
+      const start = gap && s.from > gap.from ? gap.to : s.from;
+      const end = gap && s.from <= gap.from ? gap.from : s.to;
+      if (start > end || end < from || start > to) continue;
+      const prev = out.at(-1);
+      if (prev && prev.area === s.area && start - prev.to <= SAME_STAY && !off.some((o) => o.from >= prev.to && o.from < start)) {
+        prev.to = Math.max(prev.to, end);
+        prev.events.push(...s.events);
+      } else out.push({ area: s.area, from: start, to: end, events: [...s.events] });
+    }
+    return out.map((s) => ({ ...s, from: Math.max(s.from, from), to: Math.min(s.to, to) }));
+  }
+
+  /** Where a phone lies once its owner is dead: where it was, then wherever the log puts it, each until the next. */
+  private left(p: PhoneInfo, died: GameTime, before: readonly Fix[], after: readonly Fix[]): Piece[] {
+    const last = this.carried(p, died - DAY, died, before).filter((x) => x.from <= died).sort((a, b) => a.from - b.from || a.to - b.to).at(-1);
+    const out: Piece[] = [];
+    let at: (Piece & { place: string; leaves: boolean }) | undefined = last && { area: last.area, from: died, to: died, events: [this.contact(p.id, last.area, died)], place: before.at(-1)?.to === died ? before.at(-1)!.location : this.placeIn.get(last.area)!, leaves: false };
+    const until = (t: GameTime) => {
+      if (at) out.push({ area: at.area, from: at.from, to: at.leaves ? at.to : Math.max(at.to, t), events: at.events });
+    };
+    for (const f of after) {
+      if (at) until(f.from - this.travel(at.place, f.location));
+      const area = this.towerOf.get(f.location);
+      at = area === undefined ? undefined : { area, from: Math.max(f.from, died), to: f.to, events: [f.event], place: f.location, leaves: f.leaves };
+    }
+    until(Number.POSITIVE_INFINITY);
+    return out;
+  }
+
+  /** The areas a phone was in over the days of [from, to], in someone's pocket. */
+  private carried(p: PhoneInfo, from: GameTime, to: GameTime, fixes: readonly Fix[]): Piece[] {
+    const fixed: Piece[] = [];
     const taken: Span[] = [];
-    for (const trip of this.outingsOf(p, story)) {
+    for (const trip of this.outingsOf(p, fixes)) {
       const [first, last] = [trip[0]!, trip.at(-1)!];
       const before = this.usualArea(p, first.from);
       const after = this.usualArea(p, last.to);
@@ -455,7 +517,7 @@ export class PhoneLife {
         if (area !== undefined) fixed.push({ area, from: f.from, to: leave, events: [f.event] });
       });
     }
-    const usual: typeof fixed = [];
+    const usual: Piece[] = [];
     for (let day = this.dayOf(from); day <= this.dayOf(to); day++) {
       for (const s of this.ordinaryDay(p, day)) {
         let pieces: Span[] = [{ from: s.from, to: s.to }];
@@ -463,20 +525,7 @@ export class PhoneLife {
         for (const x of pieces) usual.push({ area: s.area, ...x, events: [this.contact(p.id, s.area, x.from)] });
       }
     }
-    const out: Stay[] = [];
-    for (const s of [...usual, ...fixed].sort((a, b) => a.from - b.from || a.to - b.to)) {
-      // It is off: what is left is the part before, or after.
-      const off = story.offSpans(p.id).find((o) => o.from < s.to && s.from <= o.to);
-      const start = off && s.from > off.from ? off.to : s.from;
-      const end = off && s.from <= off.from ? off.from : s.to;
-      if (start > end || end < from || start > to) continue;
-      const prev = out.at(-1);
-      if (prev && prev.area === s.area && start - prev.to <= SAME_STAY && !story.offSpans(p.id).some((o) => o.from >= prev.to && o.from < start)) {
-        prev.to = Math.max(prev.to, end);
-        prev.events.push(...s.events);
-      } else out.push({ area: s.area, from: start, to: end, events: [...s.events] });
-    }
-    return out.map((s) => ({ ...s, from: Math.max(s.from, from), to: Math.min(s.to, to) }));
+    return [...usual, ...fixed];
   }
 
   private contact(phone: string, area: string, t: GameTime): WorldEvent {
@@ -492,6 +541,21 @@ export class PhoneLife {
     } as unknown as WorldEvent;
   }
 
+  /** The phone someone carries. */
+  phoneOf(person: string): string | undefined {
+    return this.carriedBy.get(person);
+  }
+
+  /** Whether the one who carries a phone has work to go to. */
+  hasJob(phone: string): boolean {
+    return this.phones.get(phone)?.job !== undefined;
+  }
+
+  /** Whether the schedule has someone at work at `t`. */
+  onShift(person: string, t: GameTime): boolean {
+    return (this.shiftsOf.get(person) ?? []).some((s) => s.from <= t && t < s.to);
+  }
+
   /** Every phone there is, in a fixed order. */
   allPhones(): string[] {
     return [...this.phones.keys()].sort();
@@ -504,21 +568,26 @@ export class StoryLog {
   private readonly off = new Map<string, Span[]>();
   private readonly still = new Map<string, Span[]>();
   private readonly busyWith = new Map<string, Span[]>();
+  private readonly ownerDied = new Map<string, GameTime>();
 
-  /** `events` in time order. Those of the background (tagged by generators) occupy nobody. */
-  constructor(events: readonly WorldEvent[], generated: { has(id: string): boolean }) {
+  /**
+   * `events` in time order. The background occupies nobody, except where it lists people's phones
+   * (a bus trip): then they did go, and their phones went with them.
+   */
+  constructor(b: Pick<BakedCase, "vocabulary" | "entities" | "generatedBy" | "derivedBy">, readonly events: readonly WorldEvent[]) {
     const add = <T>(map: Map<string, T[]>, id: string, x: T) => {
       const list = map.get(id);
       if (list) list.push(x);
       else map.set(id, [x]);
     };
     for (const e of events) {
-      if (generated.has(e.id)) continue;
+      if (b.derivedBy.has(e.id)) continue;
       const phones = e.actors.filter((a) => parseId(a)?.kind === "phone");
+      if (phones.length === 0 && b.generatedBy.has(e.id)) continue;
       const span = { from: e.t, to: e.tEnd ?? e.t };
       if (span.to > span.from) for (const a of e.actors) add(this.busyWith, a, span);
       if (phones.length === 0) continue;
-      const placed = placementsOf(e).filter((p) => phones.includes(p.entity));
+      const placed = placementsOf(b.vocabulary, e).filter((p) => phones.includes(p.entity));
       for (const p of placed) {
         const leaves = placed.some((q) => q.entity === p.entity && q.t > p.t);
         add(this.fixes, p.entity, { location: p.location, from: p.t, to: p.tEnd, event: e, leaves });
@@ -531,6 +600,17 @@ export class StoryLog {
       }
     }
     for (const list of this.fixes.values()) list.sort((a, b) => a.from - b.from || a.to - b.to);
+    const died = deathsIn(events);
+    if (died.size === 0) return;
+    for (const e of b.entities.values()) {
+      const t = e.kind === "phone" ? died.get(phoneOwner(e) ?? "") : undefined;
+      if (t !== undefined) this.ownerDied.set(e.id, t);
+    }
+  }
+
+  /** When the person whose phone it is died. From then on nobody carries it, unless the log says so. */
+  ownerDiedAt(phone: string): GameTime | undefined {
+    return this.ownerDied.get(phone);
   }
 
   fixesOf(phone: string): readonly Fix[] {
@@ -541,9 +621,9 @@ export class StoryLog {
     return this.off.get(phone) ?? [];
   }
 
-  /** Off, or lying somewhere without its owner. */
+  /** Off, lying somewhere without its owner, or its owner is dead. */
   silent(phone: string, t: GameTime): boolean {
-    return [...this.offSpans(phone), ...(this.still.get(phone) ?? [])].some((s) => t >= s.from && t < s.to);
+    return t > (this.ownerDied.get(phone) ?? t) || [...this.offSpans(phone), ...(this.still.get(phone) ?? [])].some((s) => t >= s.from && t < s.to);
   }
 
   busy(phone: string, person: string | undefined, span: Span): boolean {

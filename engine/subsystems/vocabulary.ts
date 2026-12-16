@@ -1,24 +1,27 @@
-import type { EntityKind } from "../model/ids";
 import { ACCESS_LOGS_VOCABULARY } from "./access-logs.vocab";
 import { BUSINESS_RECORDS_VOCABULARY } from "./business-records.vocab";
 import { CCTV_VOCABULARY } from "./cctv.vocab";
 import { CORE_VOCABULARY } from "./core.vocab";
+import { FINANCIAL_VOCABULARY } from "./financial.vocab";
+import { INSTITUTIONAL_VOCABULARY } from "./institutional.vocab";
 import { INTERVIEWS_VOCABULARY } from "./interviews.vocab";
 import { LICENSES_VOCABULARY } from "./licenses.vocab";
 import { LOCATION_VOCABULARY } from "./location-data.vocab";
 import { PHONE_VOCABULARY } from "./phone.vocab";
 import { PLANNED_VOCABULARIES } from "./planned.vocab";
 import { POLICE_VOCABULARY } from "./police.vocab";
+import { TRAVEL_VOCABULARY } from "./travel.vocab";
 import { VEHICLES_VOCABULARY } from "./vehicles.vocab";
 import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
 
 /**
- * Every registered name, merged. A name is registered once, by its owner.
+ * Every name the engine registers, merged. A name is registered once, by its owner. What a case may
+ * use is these and what is declared as data: ask its CaseVocabulary (case-vocabulary.ts).
  * Subsystems with code (resolvers, actions) are `IMPLEMENTED_SUBSYSTEMS`; the rest register only
  * their vocabulary until they are built (milestone 8).
  */
 
-export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "business_records", "access_logs", "phone", "location_data", "field", "interviews", "media"] as const;
+export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "field", "interviews", "media"] as const;
 
 export const VOCABULARIES: readonly Vocabulary[] = [
   CORE_VOCABULARY,
@@ -30,6 +33,9 @@ export const VOCABULARIES: readonly Vocabulary[] = [
   ACCESS_LOGS_VOCABULARY,
   PHONE_VOCABULARY,
   LOCATION_VOCABULARY,
+  FINANCIAL_VOCABULARY,
+  TRAVEL_VOCABULARY,
+  INSTITUTIONAL_VOCABULARY,
   { owner: "field" },
   INTERVIEWS_VOCABULARY,
   { owner: "media" },
@@ -73,13 +79,6 @@ export const KNOWN_SUBSYSTEMS: ReadonlySet<string> = new Set(VOCABULARIES.map((v
 
 export function isImplemented(subsystem: string): boolean {
   return (IMPLEMENTED_SUBSYSTEMS as readonly string[]).includes(subsystem);
-}
-
-/** The attribute definitions that apply to an entity of this kind (and source type). */
-export function attrsFor(kind: EntityKind, sourceType: string | undefined): Owned<AttrDef>[] {
-  return ATTR_REGISTRY.filter(
-    (a) => a.def.kinds.includes(kind) && (a.def.sourceTypes === undefined || (sourceType !== undefined && a.def.sourceTypes.includes(sourceType))),
-  );
 }
 
 /** Edit distance, for "did you mean" hints. */

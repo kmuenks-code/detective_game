@@ -6,6 +6,7 @@ import { formatGameTime } from "../engine/model/time";
 import { groupBy, identifierMatch, nearby, runQuery, type KnownEntity, type QueryContext } from "../engine/query";
 import { step } from "../engine/runtime/game";
 import { gameHash } from "../engine/runtime/game";
+import { CaseVocabulary } from "../engine/subsystems/case-vocabulary";
 import { evidenceSpec } from "../engine/subsystems/registry";
 import { run, toyRuntime } from "./helpers";
 
@@ -39,7 +40,7 @@ const KNOWN = new Map<string, KnownEntity>(
 const PARTS: Record<string, string[]> = { "case-900:loc.store": ["case-900:loc.store", "case-900:loc.store_back"] };
 
 const ctx: QueryContext = {
-  spec: (c, s) => evidenceSpec(c, s),
+  spec: (c, s) => evidenceSpec(new CaseVocabulary(), c, s),
   entity: (id) => KNOWN.get(id),
   placeWithParts: (id) => new Set(PARTS[id] ?? [id]),
   formatTime: formatGameTime,

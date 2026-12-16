@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkCase, loadAndBake } from "../compiler/check-case";
+import { bakeCase } from "../engine/bake/bake";
+import { checkCase, loadAndBake, loadCaseDir } from "../compiler/check-case";
 import { findCopresence } from "../compiler/validate/copresence";
 import { baselineRun, validateRun, withRunEvents } from "../compiler/validate/run";
+import { Spending } from "../engine/generators/spending";
 import { heightBand } from "../engine/model/person";
 import { PhoneLife, StoryLog } from "../engine/generators/phone-life";
 import { makeRuntime } from "../engine/runtime/game";
@@ -30,7 +32,7 @@ describe("case 001 (truth stress test)", () => {
     // Interview text is written person by person: the rest are named until they have theirs.
     expect(report.warnings.filter((w) => !/has no interview text yet/.test(w.message))).toEqual([]);
     expect(baked.setting?.id).toBe("bellwether");
-  });
+  }, 180_000);
 
   it("expands the scheme into about two forged fills a week for 14 months", () => {
     const fills = baked.events.filter((e) => e.id.startsWith(ns("evt.forged_fill.s")));
@@ -149,9 +151,9 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
   it("pharmacy CCTV: Daniel alone on Day -9, with Kendra on Days -8 and -6 (Kendra's mistake)", () => {
     const s = run(rt, [V("campaign:loc.hollis_drug"), ...storeFootage("campaign:src.hollis_pharmacy_cam", at(-9, 22), at(-6, 23))]);
     const people = held(s).filter((v) => v.subtype === "person");
-    // Who is there after close, by description (faces are unclear at this quality): Daniel is
+    // Who is there after the pharmacy closes and its staff leave, by description (faces are unclear at this quality): Daniel is
     // tall and slight; Kendra is average and medium.
-    const evening = (d: number) => [...new Set(people.filter((v) => v.eventTime! >= at(d, 20) && v.eventTime! < at(d + 1, 0)).map((v) => `${v.data["height"]} ${v.data["build"]}`))].sort();
+    const evening = (d: number) => [...new Set(people.filter((v) => v.eventTime! >= at(d, 21, 30) && v.eventTime! < at(d + 1, 0)).map((v) => `${v.data["height"]} ${v.data["build"]}`))].sort();
     expect(evening(-9)).toEqual(["tall slight"]);
     expect(evening(-8)).toEqual(["average medium", "tall slight"]);
     expect(evening(-6)).toEqual(["average medium", "tall slight"]);
@@ -448,7 +450,7 @@ describe("case 001: phones (milestone 8b)", () => {
   const CABIN = ns("loc.kessler_cabin");
   /** The whole idle run's log, with every supply run in it. */
   const log = withRunEvents(rt.baked, baselineRun(rt.baked)).events;
-  const story = new StoryLog(log, { has: (i) => rt.baked.generatedBy.has(i) || rt.baked.derivedBy.has(i) });
+  const story = new StoryLog(rt.baked, log);
   const life = PhoneLife.of(rt.baked);
 
   it("the emergency ping on Daniel's phone: off, last in the depot's area at 00:20, and proper", () => {
@@ -535,5 +537,93 @@ describe("case 001: phones (milestone 8b)", () => {
     const named = rt.baked.events.flatMap((e) => ["patient", "prescriber", "employee"].map((k) => e.payload[k]).filter((x) => typeof x === "string"));
     expect(named.length).toBeGreaterThan(5000);
     expect([...new Set(named)].filter((x) => !people.has(x as string))).toEqual([]);
+  });
+});
+
+describe("case 001: money, buses and institutions (milestone 8c)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const b = rt.baked;
+  const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
+  const rows = (s: GameState, subtype: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype);
+  const suspicion = (s: GameState) => (s.world.counters as Record<string, number>)[ns("ctr.suspicion")];
+  const PRUITT = "campaign:org.pruitt_towing";
+  const INBOX: Command = { type: "wait", until: "inbox" };
+  const seeded = (seed: string) => {
+    const r = loadCaseDir(CASE_DIR);
+    const baked = r.ok ? bakeCase(r.case, { seed }) : undefined;
+    if (!baked?.ok) throw new Error(`can't bake ${seed}`);
+    return baked.baked;
+  };
+  const daniel = run(rt, readScript("case-001-daniel"));
+  const ruth = run(rt, readScript("case-001-propane"));
+  const records = (target: string, window: { from: number; to: number }, citations: readonly string[]) =>
+    ({ type: "act", action: "campaign:act.request_financial_records", target, window, authorization: "subpoena", citations }) as never as Command;
+
+  it("Daniel: no ticket and no institution has him, and his page says so", () => {
+    const page = new Session(rt, daniel).personPage(ns("char.daniel"))!;
+    for (const f of ["tickets", "institutions"]) expect(page.sections.flatMap((x) => x.fields).find((x) => x.id === f), f).toMatchObject({ values: [], nothingOnFileAt: expect.any(Number) });
+    expect(rows(daniel, "stay")).toEqual([]);
+    expect(rows(daniel, "ticket").map((v) => v.data["passenger"])).not.toContain("Daniel Mercer");
+  });
+
+  it("Daniel: $3,100 in savings untouched, nothing on any card after Day -1, on any seed", () => {
+    const savings = rows(daniel, "account").find((v) => v.data["type"] === "savings")!;
+    expect(savings.data).toMatchObject({ balance: 3100, lastUsed: null });
+    for (const v of rows(daniel, "account")) expect((v.data["lastUsed"] as number | null) ?? -Infinity).toBeLessThan(at(0, 0));
+    for (const seed of ["case-001", "s1", "s2"]) {
+      const c = seeded(seed);
+      const log = withRunEvents(c, baselineRun(c)).events;
+      const after = Spending.of(c).of(ns("char.daniel"), at(-1, 22, 14), at(4, 8), new StoryLog(c, log));
+      expect(after.filter((e) => e.payload["automatic"] !== true), seed).toEqual([]);
+    }
+  });
+
+  it("the bar charge is at 21:15 on Day -5, so Jonah's \"around 10\" is off", () => {
+    expect(rows(daniel, "transaction").filter((v) => v.data["party"] === "campaign:org.the_lantern").map((v) => v.eventTime)).toContain(at(-5, 21, 15));
+  });
+
+  it("no bus leaves on Day 0 before 05:40, and the ticket for it is Owen Strand's", () => {
+    expect(Math.min(...rows(daniel, "departure").map((v) => v.eventTime!))).toBe(at(0, 5, 40));
+    expect(rows(daniel, "ticket").filter((v) => v.data["departs"] === at(0, 5, 40)).map((v) => v.data["passenger"])).toEqual(["Owen Strand"]);
+  });
+
+  it("Ruth: the feed store, then the propane company, whose order book leads to the cabin", () => {
+    const paid = (org: string) => rows(ruth, "transaction").filter((v) => v.data["party"] === `campaign:org.${org}`).map((v) => [v.eventTime, v.data["kind"]]);
+    expect(paid("harlan_feed")).toEqual([[at(1, 17, 31), "card"]]);
+    expect(paid("harlan_propane")).toEqual([[at(1, 20, 45), "card_by_phone"]]);
+    const orders = rows(ruth, "order");
+    expect(orders.length).toBeGreaterThan(3);
+    expect(orders.filter((v) => v.data["customer"] === "Ruth Kessler").map((v) => v.data)).toEqual([{ customer: "Ruth Kessler", item: "Emergency propane fill", deliverTo: ns("loc.kessler_cabin"), takenBy: "Lyle Hatcher" }]);
+    expect(ruth.player.ended).toMatchObject({ outcome: ns("outcome.rescued_ring_intact") });
+    expect(suspicion(ruth)).toBe(0);
+  });
+
+  it("Pruitt Towing: cash is paid in the day after every fill, in step with the pills", () => {
+    const fills = b.events.filter((e) => e.type === "dispense" && e.payload["prescriber"] === ns("char.voss"));
+    const deposits = b.events.filter((e) => e.type === "cash_deposit" && e.actors.includes(ns("acct.pruitt_business") as never));
+    expect([fills.length, deposits.length]).toEqual([120, 120]);
+    for (const f of fills) expect(deposits.filter((d) => d.t - f.t === 1080).map((d) => d.payload["amount"]), f.id).toEqual([Number(f.payload["quantity"]) * 20]);
+  });
+
+  it("Pruitt Towing's records alarm Wade once, and only when the court says yes", () => {
+    const s = run(rt, readScript("case-001-phones"));
+    const line = b.entities.get(ns("phone.pruitt_business") as never)!.attrs["number"];
+    const cited = rows(s, "call").filter((v) => v.data["to"] === line).map((v) => v.id);
+    const window = { from: at(-14, 0), to: at(1, 0) };
+    const refused = run(rt, [records(PRUITT, window, []), INBOX], {}, s);
+    expect(rows(refused, "account")).toEqual([]);
+    expect(suspicion(refused)).toBe(suspicion(s));
+    const granted = run(rt, [records(PRUITT, window, cited), INBOX, INBOX], {}, s);
+    expect(rows(granted, "transaction").filter((v) => v.data["kind"] === "atm_deposit").length).toBeGreaterThanOrEqual(3);
+    expect(rows(granted, "transaction").some((v) => v.data["kind"] === "cash_deposit")).toBe(true);
+    expect(suspicion(granted)).toBe(suspicion(s)! + 1);
+    expect(suspicion(run(rt, [records(PRUITT, window, cited), INBOX, INBOX], {}, granted))).toBe(suspicion(s)! + 1);
+  });
+
+  it("the logs are valid, and passengers and customers can be found by name", () => {
+    for (const s of [daniel, ruth]) expect(validateRun(b, s)).toEqual([]);
+    const named = b.events.flatMap((e) => ["passenger", "customer", "takenBy"].map((k) => e.payload[k]).filter((x) => typeof x === "string"));
+    expect(named.length).toBeGreaterThan(500);
+    expect([...new Set(named)].filter((x) => !b.entities.has(x as string))).toEqual([]);
   });
 });

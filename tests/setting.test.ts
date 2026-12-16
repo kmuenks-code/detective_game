@@ -28,6 +28,7 @@ function toyTown() {
 function townRaw(): RawCaseFiles {
   const raw = toyRaw();
   fileData(raw, "manifest.json").setting = "toy_town";
+  delete fileData(raw, "manifest.json").plates;
   fileData(raw, "world/travel.json").travel.push({ between: ["case-000:loc.station", HALL], minutes: 7 });
   raw.setting = toyTown();
   return raw;
@@ -115,12 +116,12 @@ describe("setting load errors", () => {
     expectError(errorsOf(other), `${ROOT}/setting.json`, "id", /This is setting "toy_town", but the case's manifest names "elsewhere"/);
   });
 
-  it("settings hold only world (entities, travel) and overrides", () => {
+  it("settings hold only shared data: places, things, people, roads, overrides and names", () => {
     const raw = townRaw();
-    raw.setting = { ...raw.setting!, files: [...raw.setting!.files, { path: "truth/events.json", data: { events: [] } }, { path: "world/people.json", data: { characters: [] } }] };
+    raw.setting = { ...raw.setting!, files: [...raw.setting!.files, { path: "truth/events.json", data: { events: [] } }, { path: "world/more.json", data: { additions: [] } }] };
     const e = errorsOf(raw);
-    expectError(e, `${ROOT}/truth/events.json`, "", /Not part of the setting package\. Data files go in: world, overrides/);
-    expectError(e, `${ROOT}/world/people.json`, "characters", /"world\/" files in a setting may hold only: entities, travel/);
+    expectError(e, `${ROOT}/truth/events.json`, "", /Not part of the setting package\. Data files go in: world, overrides, vocabulary/);
+    expectError(e, `${ROOT}/world/more.json`, "additions", /"world\/" files in a setting may hold only: entities, characters, travel/);
   });
 
   it("day notation has no meaning in a setting", () => {
@@ -141,6 +142,7 @@ describe("case:check reads the setting from disk", () => {
     const manifestPath = join(caseDir, "manifest.json");
     const m = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
     m["setting"] = "toy_town";
+    delete m["plates"];
     writeFileSync(manifestPath, JSON.stringify(m));
     const r = checkCase(caseDir, WORLD_RULES_PATH, { settingsDir: SETTINGS });
     expect(r.errors).toEqual([]);

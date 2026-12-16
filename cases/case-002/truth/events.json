@@ -60,6 +60,14 @@
       "facts": ["case-002:fact.pickup_struck_cyclist"]
     },
     {
+      "id": "case-002:evt.cyclist_in_hospital",
+      "t": "D-1 22:35",
+      "type": "institution_stay",
+      "actors": ["case-002:char.cyclist"],
+      "payload": { "institution": "case-002:src.county_hospital", "status": "Admitted" },
+      "tags": ["background"]
+    },
+    {
       "id": "case-002:evt.driver_flees_home",
       "t": "D-1 21:40",
       "tEnd": "D-1 21:52",

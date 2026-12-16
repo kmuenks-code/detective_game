@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Town } from "../bake/town";
 import type { CalendarAnchor } from "../model/calendar";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
@@ -7,6 +8,7 @@ import type { IdKind } from "../model/ids";
 import type { PlatesConfig } from "../model/plates";
 import type { NoiseSettings, WorldRules } from "../model/world-rules";
 import type { TravelTime } from "../model/travel";
+import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 import type { Rng } from "../rng/rng";
 
 /**
@@ -31,16 +33,23 @@ export interface GeneratorDef<C extends { id: string; type: string }> {
 export interface GeneratorCheckHelpers {
   ref(id: string, path: readonly PropertyKey[], expect?: IdKind): void;
   subsystem(id: string, path: readonly PropertyKey[]): void;
+  err(path: readonly PropertyKey[], message: string): void;
+  vocabulary: CaseVocabulary;
 }
 
 export interface GeneratorContext {
   namespace: string;
   /** Root bake stream. Generators fork it; they never draw from it directly. */
   rng: Rng;
+  /** Who lives here, whichever case it is. What someone *is* comes from its streams, not `rng`. */
+  town: Town;
+  /** The subsystems the case lists: what nobody can ask about needn't be made. */
+  subsystems: ReadonlySet<string>;
   rules: WorldRules;
   /** World-rule noise defaults with the manifest's noise settings applied. */
   noise: NoiseSettings;
   travel: TravelTime;
+  vocabulary: CaseVocabulary;
   anchor: CalendarAnchor;
   /** Authored entities (and anything generated earlier in the bake). */
   entities: ReadonlyMap<string, Entity | Character>;

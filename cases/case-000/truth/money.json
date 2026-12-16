@@ -1,0 +1,58 @@
+{
+  "events": [
+    {
+      "id": "case-000:evt.bakery_rent_paid",
+      "t": "D-80 11:00",
+      "type": "account_transfer",
+      "actors": ["case-000:acct.bakery"],
+      "payload": { "direction": "out", "other": "Landlord", "amount": 850, "memo": "Rent" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.bakery_late_fee",
+      "t": "D-8 11:00",
+      "type": "account_transfer",
+      "actors": ["case-000:acct.bakery"],
+      "payload": { "direction": "out", "other": "Landlord", "amount": 60, "memo": "Late fee, two months' rent unpaid" },
+      "tags": ["background"],
+      "facts": ["case-000:fact.owner_behind_on_rent"]
+    },
+    {
+      "id": "case-000:evt.employee_buys_fuel",
+      "t": "D-2 18:10",
+      "type": "card_transaction",
+      "actors": ["case-000:acct.employee", "case-000:char.employee", "case-000:phone.employee"],
+      "location": "case-000:loc.river_fuel",
+      "payload": { "merchant": "case-000:org.river_fuel", "amount": 31.4 },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.neighbor_buys_ticket",
+      "t": "D-4 09:25",
+      "type": "ticket_purchase",
+      "actors": ["case-000:char.neighbor", "case-000:phone.neighbor"],
+      "location": "case-000:loc.bus_station",
+      "payload": { "passenger": "case-000:char.neighbor", "route": "Capital", "departs": "D-4 09:40", "price": 18.5, "payment": "cash" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.neighbor_takes_bus",
+      "t": "D-4 09:40",
+      "type": "bus_departure",
+      "actors": ["case-000:char.neighbor", "case-000:phone.neighbor"],
+      "location": "case-000:loc.bus_station",
+      "payload": { "route": "Capital" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.neighbor_in_capital",
+      "t": "D-4 11:10",
+      "tEnd": "D-4 17:30",
+      "type": "bus_arrival",
+      "actors": ["case-000:char.neighbor", "case-000:phone.neighbor"],
+      "location": "case-000:loc.capital",
+      "payload": { "route": "Capital" },
+      "tags": ["background"]
+    }
+  ]
+}

@@ -109,7 +109,7 @@ export default tseslint.config(
               group: ["../model/*", "!../model/timeline", "!../model/evidence", "!../model/ids", "!../model/time", "!../model/person"],
               message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time, model/person.",
             },
-            { group: ["../query/*", "!../query/context", "!../query/render"], message: "engine/player may import only the query context and how values are shown." },
+            { group: ["../query/*", "!../query/context", "!../query/render", "!../query/identifiers"], message: "engine/player may import only the query context, how values are shown and how names match." },
             { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach the player's workspace." },
           ],
         },

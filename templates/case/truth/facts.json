@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "case-NNN:fact.what_happened",
+      "statement": "PLACEHOLDER: the one thing the player has to find out.",
+      "truth": true,
+      "importance": "critical",
+      "about": ["case-NNN:char.culprit", "case-NNN:loc.scene"]
+    }
+  ]
+}

@@ -11,10 +11,13 @@ import { makeTravelTime } from "../model/travel";
 import { effectiveNoise } from "../model/world-rules";
 import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
+import { assignAccounts } from "./accounts";
 import { traceKnowledge } from "./knowledge";
 import { describePeople } from "./people";
 import { assignPhones } from "./phones";
 import { expandSeries } from "./series";
+import { Town, TownError } from "./town";
+import { FINANCIAL } from "../subsystems/financial.vocab";
 import { PHONE } from "../subsystems/phone.vocab";
 import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
@@ -22,7 +25,8 @@ import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
  * Bake the world (DESIGN §4): authored events + background generators → one world event log.
  * Pure and deterministic: the same case and seed always give the same log, on every platform.
  * The seed is fixed per case (`manifest.seed`, default the case id), so every player gets the
- * same world. Other seeds are only for tests that check any seed would be valid.
+ * same world. Other seeds are only for tests that check any seed would be valid. Who lives in a
+ * setting is decided by the setting's seed instead, so cases share them (town.ts).
  *
  * The baked case is hidden world data. Nothing here may reach ui/ (see engine/public.ts).
  */
@@ -45,7 +49,7 @@ export interface BakeInfo {
 export interface BakedCase extends Omit<LoadedCase, "events" | "entities"> {
   /** Authored and generated entities, characters included. */
   entities: ReadonlyMap<string, Entity | Character>;
-  /** Generated entities only (vehicles, background people, and the phones nobody authored), in creation order. */
+  /** Generated entities only (vehicles, background people, and the phones and accounts nobody authored), in creation order. */
   generatedEntities: readonly (Entity | Character)[];
   /** The whole world event log, authored and generated, sorted by time, then id. */
   events: readonly WorldEvent[];
@@ -74,10 +78,17 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   const seed = opts.seed ?? bakeSeed(c);
   const rng = new Rng(seed);
   const anchor: CalendarAnchor = c.manifest.t0Calendar ? parseT0Calendar(c.manifest.t0Calendar) : { t0MinuteOfDay: 0, t0Weekday: 1 };
+  const town = new Town(c, seed);
   const travel = makeTravelTime(c.travel, c.worldRules.travel.defaultMinutes);
   const noise = effectiveNoise(c.worldRules.noise, c.manifest.noise);
 
-  const entities = new Map<string, Entity | Character>(c.entities);
+  // A setting gives its people's ages as of its own date: by the time of the case they are older.
+  const aged = new Map<string, Character>();
+  for (const ch of c.characters.values()) {
+    const years = town.birthdays(ch.id);
+    if (years > 0) aged.set(ch.id, { ...ch, profile: { ...ch.profile, age: ch.profile.age + years } });
+  }
+  const entities = new Map<string, Entity | Character>([...c.entities, ...aged]);
   const origins = new Map<string, Origin>(c.origins);
   const generated: { entities: (Entity | Character)[]; events: WorldEvent[] } = { entities: [], events: [] };
   const stats: Record<string, GeneratorStats> = {};
@@ -95,10 +106,10 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     if (configs.length === 0) continue;
     let out;
     try {
-      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, rules: c.worldRules, noise, travel, anchor, entities, background: new Set(generated.entities.map((e) => e.id)), events: [...c.events, ...series.events, ...generated.events], plates: c.plates });
+      out = generatorDef(type).generate(configs, { namespace: c.manifest.id, rng, town, subsystems: new Set<string>(c.manifest.subsystems), rules: c.worldRules, noise, travel, vocabulary: c.vocabulary, anchor, entities, background: new Set(generated.entities.map((e) => e.id)), events: [...c.events, ...series.events, ...generated.events], plates: c.plates });
     } catch (e) {
-      if (e instanceof GenerationError) {
-        const o = c.origins.get(e.generatorId);
+      if (e instanceof GenerationError || e instanceof TownError) {
+        const o = c.origins.get(e instanceof GenerationError ? e.generatorId : configs[0]!.id);
         return { ok: false, errors: [{ file: o?.file ?? "generators/", path: o?.path ?? "", message: e.message }] };
       }
       throw e;
@@ -118,17 +129,27 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
 
   // Descriptions nobody authored, for every character (see people.ts). Before subsystems derive
   // events, so records and cameras read the same values.
-  const people = describePeople(entities, c.worldRules.background.people, rng);
-  const characters = new Map([...c.characters].map(([id, ch]) => [id, people.get(id) ?? ch] as const));
+  const people = describePeople(entities, c.worldRules.background.people, town);
+  const characters = new Map([...c.characters].map(([id, ch]) => [id, people.get(id) ?? aged.get(id) ?? ch] as const));
   generated.entities = generated.entities.map((e) => people.get(e.id) ?? e);
 
   // Phones and numbers nobody authored, for everyone alike (see phones.ts).
   if ((c.manifest.subsystems as readonly string[]).includes(PHONE)) {
-    const { phones, ownerOf } = assignPhones(c.manifest.id, entities, new Set(generatedBy.keys()), c.worldRules.background.phones, rng);
+    const { phones, ownerOf } = assignPhones(town, entities, new Set(generatedBy.keys()), c.worldRules.background.phones);
     generated.entities.push(...phones);
     for (const [phone, owner] of ownerOf) {
       const o = origins.get(owner);
       if (o) origins.set(phone, o);
+    }
+  }
+
+  // Bank accounts, the same way (see accounts.ts).
+  if ((c.manifest.subsystems as readonly string[]).includes(FINANCIAL)) {
+    const { accounts, holderOf } = assignAccounts(town, entities, new Set(generated.entities.map((e) => e.id)), c.worldRules.background.spending);
+    generated.entities.push(...accounts);
+    for (const [account, holder] of holderOf) {
+      const o = origins.get(holder);
+      if (o) origins.set(account, o);
     }
   }
 
@@ -139,7 +160,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   for (const id of SUBSYSTEM_ORDER) {
     const def = SUBSYSTEMS[id]!;
     if (!def.bakeEvents || !(c.manifest.subsystems as readonly string[]).includes(id)) continue;
-    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events], rng });
+    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events], town });
     derived.push(...out.events);
     for (const e of out.events) derivedBy.set(e.id, id);
     for (const [evtId, entityId] of out.origin) {

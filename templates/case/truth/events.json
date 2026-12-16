@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "id": "case-NNN:evt.what_happened",
+      "t": "D-1 21:00",
+      "type": "sighting",
+      "actors": ["case-NNN:char.culprit", "case-NNN:char.witness"],
+      "location": "case-NNN:loc.scene",
+      "tags": ["core"],
+      "facts": ["case-NNN:fact.what_happened"]
+    }
+  ]
+}

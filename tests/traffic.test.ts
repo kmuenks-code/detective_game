@@ -141,7 +141,10 @@ describe("vehicle_traffic", () => {
     expect(again.generatedEntities).toEqual(baked[0]!.generatedEntities);
     const rules = loadWorldRules();
     delete (rules.background as { names?: unknown }).names;
-    const noOwners = bakeRaw(toyRaw(), { seed: SEEDS[0]!, rules });
+    // The bus has named passengers, so it needs names.
+    const raw = toyRaw();
+    fileData(raw, "generators/money.json").generators.splice(1, 1);
+    const noOwners = bakeRaw(raw, { seed: SEEDS[0]!, rules });
     expect(noOwners.generatedEntities.every((e) => e.kind !== "character")).toBe(true);
     expect(passesOf(noOwners, MAIN).map((e) => [e.t, e.actors[0]])).toEqual(passesOf(baked[0]!, MAIN).map((e) => [e.t, e.actors[0]]));
   });

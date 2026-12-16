@@ -3,7 +3,6 @@ import type { Condition } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { ConsentAuthority } from "../model/entity";
 import type { EventTemplate, WorldEvent } from "../model/event";
-import { eventTypeDef } from "../model/event-types";
 import { isEntityIdKind, isGeneratedId, parseId, type IdKind } from "../model/ids";
 import type { AlwaysOrWhen, TopicMatch } from "../model/interview";
 import { travelPairKey } from "../model/travel";
@@ -11,8 +10,9 @@ import { generatorDef } from "../generators/registry";
 import { isInstanceOf, isRepeatInstanceOf } from "../model/repeat-ids";
 import { slotRefs, substituteSlots } from "../model/series";
 import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
+import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 import type { ParsedCase } from "./case-package";
-import { formatPath, type DataPath, type LoadError } from "./errors";
+import { formatPath, place, type DataPath, type LoadError, type Located } from "./errors";
 import { wordingConditions } from "./interview-check";
 
 const MANIFEST = "manifest.json";
@@ -33,9 +33,9 @@ const MANIFEST = "manifest.json";
  *  - relocations move entities that have a location, and log an `entity_relocated` event
  *  - authored ids don't collide with the ids repeatable rules generate (`<template>.n<k>`)
  *  - a setting's data defines only `campaign:` ids and refers to nothing case-scoped; a case may
- *    refer to the `campaign:` entities its setting defines
+ *    refer to the `campaign:` entities its setting defines, and add to them (additions.ts)
  */
-export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<string> = new Set()): LoadError[] {
+export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, standardTopics: ReadonlySet<string> = new Set()): LoadError[] {
   const { manifest, collections: c, campaign, standardActions } = parsed;
   const standard = new Map(standardActions.map((a) => [a.id as string, a]));
   const standardSlugs = new Map(standardActions.map((a) => [parseId(a.id)?.slug, a.id as string]));
@@ -191,11 +191,14 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
   };
 
   const eventType = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
-    const def = eventTypeDef(e.type);
+    const def = vocabulary.eventType(e.type);
     if (!def) return; // unknown types are reported by the vocabulary check
     if (def.requiresLocation && !e.location) err(file, [...path, "location"], `"${e.type}" events need a location`);
     if (def.phones !== undefined && e.actors.filter((a) => parseId(a)?.kind === "phone").length !== def.phones) {
       err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.phones === 1 ? "one phone" : `${def.phones} phones`} among the actors`);
+    }
+    if (def.accounts !== undefined && e.actors.filter((a) => parseId(a)?.kind === "acct").length !== def.accounts) {
+      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.accounts === 1 ? "one account" : `${def.accounts} accounts`} among the actors`);
     }
     if (def.payload) {
       const r = def.payload.safeParse(e.payload);
@@ -242,24 +245,35 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     });
 
   const sourceTypes = new Map(c.entities.filter((l) => l.value.kind === "source").map((l) => [l.value.id as string, l.value.attrs["sourceType"]]));
-  const consents = (list: readonly ConsentAuthority[] | undefined, file: string, path: DataPath) =>
-    list?.forEach((a, i) => {
-      // A setting's businesses may keep records a case doesn't use.
-      if (!inSetting(file)) subsystem(a.subsystem, file, [...path, i, "subsystem"]);
-      a.sourceIds.forEach((s, j) => {
-        ref(s, file, [...path, i, "sourceIds", j]);
-        const owner = SOURCE_TYPE_REGISTRY.get(String(sourceTypes.get(s)))?.owner;
-        if (owner !== undefined && owner !== a.subsystem) err(file, [...path, i, "subsystem"], `"${s}" keeps records for "${owner}", not "${a.subsystem}"`);
-      });
-      conds(a.when, file, [...path, i, "when"]);
+  const consent = (a: ConsentAuthority, file: string, path: DataPath) => {
+    // A setting's businesses may keep records a case doesn't use.
+    if (!inSetting(file)) subsystem(a.subsystem, file, [...path, "subsystem"]);
+    a.sourceIds.forEach((s, j) => {
+      ref(s, file, [...path, "sourceIds", j]);
+      const owner = SOURCE_TYPE_REGISTRY.get(String(sourceTypes.get(s)))?.owner;
+      if (owner !== undefined && owner !== a.subsystem) err(file, [...path, "subsystem"], `"${s}" keeps records for "${owner}", not "${a.subsystem}"`);
     });
+    conds(a.when, file, [...path, "when"]);
+  };
 
   // ---------- Walk everything ----------
 
-  for (const { value: e, file, path } of c.entities) {
-    e.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
-    if (e.initialLocation) ref(e.initialLocation, file, [...path, "initialLocation"]);
-    consents(e.consentAuthority, file, [...path, "consentAuthority"]);
+  /** Refs of an entity, each reported where it was written (the case can add to a setting's entity). */
+  const refAt = (l: Located<unknown>, id: string, part: DataPath) => {
+    const at = place(l, part);
+    ref(id, at.file, at.path);
+  };
+  const consentsOf = (l: Located<unknown>, list: readonly ConsentAuthority[] | undefined, key: string) =>
+    list?.forEach((a, i) => {
+      const at = place(l, [key, i]);
+      consent(a, at.file, at.path);
+    });
+
+  for (const l of c.entities) {
+    const e = l.value;
+    e.links.forEach((k, i) => refAt(l, k.to, ["links", i, "to"]));
+    if (e.initialLocation) refAt(l, e.initialLocation, ["initialLocation"]);
+    consentsOf(l, e.consentAuthority, "consentAuthority");
   }
   manifest.exigency?.forEach((x, i) => {
     ref(x.subject, MANIFEST, ["exigency", i, "subject"]);
@@ -279,7 +293,12 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     generatorDef(g.type).check(g, {
       ref: (id, p, expect) => ref(id, file, [...path, ...p], expect),
       subsystem: (id, p) => subsystem(id, file, [...path, ...p]),
+      err: (p, message) => err(file, [...path, ...p], message),
+      vocabulary,
     });
+  }
+  for (const extra of c.generators.filter((l) => l.value.type === "phone_life").slice(1)) {
+    err(extra.file, [...extra.path, "type"], "The case already has a phone_life generator: put all its contacts in one");
   }
   if (c.generators.length > 0 && !manifest.t0Calendar) {
     err(MANIFEST, ["t0Calendar"], "Cases with generators need t0Calendar (generators follow the time of day and the day of the week)");
@@ -319,21 +338,25 @@ export function checkIntegrity(parsed: ParsedCase, standardTopics: ReadonlySet<s
     if (w !== undefined && w !== true) conds(w, file, path);
   };
 
-  for (const { value: ch, file, path } of c.characters) {
-    ch.links.forEach((l, i) => ref(l.to, file, [...path, "links", i, "to"]));
-    if (ch.initialLocation) ref(ch.initialLocation, file, [...path, "initialLocation"]);
-    if (ch.profile.job) ref(ch.profile.job, file, [...path, "profile", "job"]);
-    ch.profile.routine.forEach((r, i) => ref(r.location, file, [...path, "profile", "routine", i, "location"]));
-    ch.secrets.forEach((s, i) => ref(s.factId, file, [...path, "secrets", i, "factId"]));
-    ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, file, [...path, "knowledge", i]));
-    alwaysOrWhen(ch.interview?.refuses, file, [...path, "interview", "refuses"]);
-    alwaysOrWhen(ch.interview?.unreachable, file, [...path, "interview", "unreachable"]);
-    consents(ch.consentAuthority, file, [...path, "consentAuthority"]);
-    consents(ch.offers, file, [...path, "offers"]);
+  for (const l of c.characters) {
+    const ch = l.value;
+    ch.links.forEach((k, i) => refAt(l, k.to, ["links", i, "to"]));
+    if (ch.initialLocation) refAt(l, ch.initialLocation, ["initialLocation"]);
+    if (ch.profile.job) refAt(l, ch.profile.job, ["profile", "job"]);
+    ch.profile.routine.forEach((r, i) => refAt(l, r.location, ["profile", "routine", i, "location"]));
+    ch.secrets.forEach((s, i) => refAt(l, s.factId, ["secrets", i, "factId"]));
+    ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, l.file, [...l.path, "knowledge", i]));
+    for (const key of ["refuses", "unreachable"] as const) {
+      const at = place(l, ["interview", key]);
+      alwaysOrWhen(ch.interview?.[key], at.file, at.path);
+    }
+    consentsOf(l, ch.consentAuthority, "consentAuthority");
+    consentsOf(l, ch.offers, "offers");
     const own = new Set<string>(ch.consentAuthority.flatMap((a) => a.sourceIds));
     ch.offers?.forEach((a, i) =>
       a.sourceIds.forEach((s, j) => {
-        if (own.has(s)) err(file, [...path, "offers", i, "sourceIds", j], `${ch.id} has authority over "${s}" (consentAuthority): \`offers\` is for what isn't theirs to give`);
+        const at = place(l, ["offers", i, "sourceIds", j]);
+        if (own.has(s)) err(at.file, at.path, `${ch.id} has authority over "${s}" (consentAuthority): \`offers\` is for what isn't theirs to give`);
       }),
     );
   }

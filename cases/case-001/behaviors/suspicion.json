@@ -23,6 +23,13 @@
       "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
     },
     {
+      "id": "case-001:rule.suspicion_pruitt_bank_records",
+      "owner": "case-001:char.wade",
+      "description": "Pruitt Towing's bank records add 1 suspicion, once the bank has handed them over. A request the court refuses alerts nobody.",
+      "trigger": { "hasEvidenceMatching": { "category": "financial", "subtype": "account", "shows": "campaign:org.pruitt_towing" } },
+      "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
+    },
+    {
       "id": "case-001:rule.suspicion_ruth_interview_blind",
       "owner": "case-001:char.wade",
       "description": "Interviewing Ruth without holding at least one record that contradicts her story adds 1 suspicion (she reports it to Wade).",

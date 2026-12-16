@@ -1,4 +1,6 @@
 import type { BakedCase } from "../../engine/bake/bake";
+import { checkAccounts } from "./accounts";
+import { checkDeaths } from "./deaths";
 import { checkGenerated } from "./generated";
 import { checkKnowledge } from "./knowledge";
 import { checkNoise } from "./noise";
@@ -18,6 +20,8 @@ export const VALIDATORS: readonly (readonly [string, Validator])[] = [
   ["physical", checkPhysical],
   ["knowledge", checkKnowledge],
   ["phones", checkPhones],
+  ["deaths", checkDeaths],
+  ["accounts", checkAccounts],
   ["noise", checkNoise],
   ["generated", checkGenerated],
   ["travel", checkTravel],
@@ -28,8 +32,8 @@ export function validateBaked(b: BakedCase): Finding[] {
 }
 
 /**
- * What `case:check` runs: the world validators on the baked log, except physical, knowledge and phones,
- * which run on the baseline run's log (baked + what the world appends by itself; see run.ts).
+ * What `case:check` runs: the world validators on the baked log, except physical, knowledge, phones, deaths
+ * and accounts, which run on the baseline run's log (baked + what the world appends by itself; see run.ts).
  */
 export function validateCase(b: BakedCase): Finding[] {
   let state;
@@ -39,7 +43,7 @@ export function validateCase(b: BakedCase): Finding[] {
     return [{ severity: "error", check: "run", file: "behaviors/", path: "", message: (e as Error).message }];
   }
   return [
-    ...VALIDATORS.filter(([name]) => !["physical", "knowledge", "phones"].includes(name)).flatMap(([, v]) => v(b)),
+    ...VALIDATORS.filter(([name]) => !["physical", "knowledge", "phones", "deaths", "accounts"].includes(name)).flatMap(([, v]) => v(b)),
     ...validateRun(b, state),
   ];
 }

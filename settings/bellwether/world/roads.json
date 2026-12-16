@@ -23,6 +23,22 @@
     { "between": ["campaign:loc.main_st", "campaign:loc.cr14_junction"], "minutes": 38 },
     { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_feed"], "minutes": 8 },
     { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_er"], "minutes": 12 },
-    { "between": ["campaign:loc.harlan_feed", "campaign:loc.harlan_er"], "minutes": 10 }
+    { "between": ["campaign:loc.harlan_feed", "campaign:loc.harlan_er"], "minutes": 10 },
+    { "between": ["campaign:loc.harlan_feed", "campaign:loc.harlan_propane"], "minutes": 5 },
+    { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_propane"], "minutes": 9 },
+    { "between": ["campaign:loc.bus_depot", "campaign:loc.columbus_station"], "minutes": 85 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.columbus_station"], "minutes": 80 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.main_st_grocery"], "minutes": 3 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.main_st_diner"], "minutes": 2 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.main_st_hardware"], "minutes": 3 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.dollar_store"], "minutes": 4 },
+    { "between": ["campaign:loc.linden_court", "campaign:loc.linden_market"], "minutes": 3 },
+    { "between": ["campaign:loc.linden_court", "campaign:loc.linden_pizza"], "minutes": 3 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.orchard_market"], "minutes": 9 },
+    { "between": ["campaign:loc.main_st", "campaign:loc.orchard_gas"], "minutes": 9 },
+    { "between": ["campaign:loc.route9", "campaign:loc.route9_gas"], "minutes": 2 },
+    { "between": ["campaign:loc.route9", "campaign:loc.route9_grill"], "minutes": 2 },
+    { "between": ["campaign:loc.bus_depot", "campaign:loc.depot_cafe"], "minutes": 1 },
+    { "between": ["campaign:loc.cr14_junction", "campaign:loc.harlan_gas"], "minutes": 6 }
   ]
 }

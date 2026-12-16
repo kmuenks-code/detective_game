@@ -43,7 +43,7 @@ export function findCopresence(b: BakedCase): CopresenceNote[] {
       }
     }
     if (b.generatedBy.has(e.id)) continue;
-    for (const p of placementsOf(e)) {
+    for (const p of placementsOf(b.vocabulary, e)) {
       if (!isCharacter(p.entity)) continue;
       const list = byLocation.get(p.location) ?? [];
       list.push(p);

@@ -2,12 +2,13 @@
 
 How to write a case for The Missing as data. This guide grows with the engine. Each section says which milestone added it, and which parts the engine only validates so far rather than runs.
 
-The worked example throughout is the toy case in `cases/case-000/` ("The Borrowed Van"). It is a test fixture with placeholder content, not a playable case.
+Start with "From idea to case" below. The worked example throughout is the toy case in `cases/case-000/` ("The Borrowed Van"). It is a test fixture with placeholder content, not a playable case.
 
 Check a case at any time:
 
 ```
 npm run case:check -- cases/case-000
+npm run case:check                                   # every case in cases/
 ```
 
 This loads every file, validates it against the schemas and runs the cross-reference checks, then **bakes** the world (authored events plus background generators, §11) and runs the world-consistency validators (§12). It reports each problem as `file: path: message`, for example `truth/events.json: events[3].actors[0]: Unknown entity "case-000:char.ghost"`.
@@ -28,7 +29,61 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 8b): phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 8c): bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+
+---
+
+## From idea to case
+
+**1. Decide where it happens.** In a town the game already has (a setting, §5.4), you share its places, businesses, roads and residents. Otherwise the case is a town of its own.
+
+**2. Start it.**
+
+```
+npm run case:new -- case-003 --setting bellwether     # leave out --setting for a town of its own
+```
+
+This copies `templates/case/` to `cases/case-003/`: two people, one event and one fact, which already loads, checks clean and can be played. Replace everything marked `PLACEHOLDER`. Nothing in the engine, the tests or the game needs to be told about the case: all three find it by its folder.
+
+**3. Write what really happened, then what people know.** In this order, running `case:check` after each step:
+
+| Step | Folder | Section |
+|---|---|---|
+| Places, people, vehicles, and the sources that keep records | `world/` | §5, §14, §20, §21 |
+| The hidden story as events and facts | `truth/` | §6.1, §6.2, §6.4 |
+| Who knows, believes and hides what | `knowledge/` | §6.3 |
+| Ordinary life around it, so the story doesn't stand out | `generators/` | §11 |
+| What happens after T0, by itself or in reaction to the player | `behaviors/` | §7 |
+| What people say | `text/` | §18 |
+| What solves the case, and what loses it | `manifest.json` | §7.5 |
+
+**4. When you need a name that doesn't exist**, look first, then decide:
+
+```
+npm run case:vocab -- cases/case-003     # every event type, link, attribute, source type and kind of record you can use
+```
+
+| You need | It is |
+|---|---|
+| A simple event (a break-in, an auction), a relationship, an attribute | **data**: `vocabulary/` (§14.7) |
+| A kind of written record (a guest register, a loan book) | **data**: a declared record kind (§14.7), with ordinary entries from `record_log` (§11.5) |
+| A new question to ask people, an action only this case has, a counter, a reaction | **data** (§18.1, §7.4, §8, §7.1) |
+| Something true of the whole town, or a person who recurs across cases | **data**: the setting (§5.4) |
+| A different cost, deadline or retention in this case | **data**: an override with an in-world reason (§9) |
+| An event that moves people or things in a new way | **engine change** |
+| A new type of source, or a record the player gets by its own kind of request | **engine change**: a subsystem (§14) |
+| A new kind of ordinary background activity, other than entries in a log | **engine change**: a generator (§11) |
+| A condition or effect that isn't in §7.3 or §10 | **engine change** |
+
+An engine change is made once, for every case, and never mentions the case that needed it. Raise it as an engine gap with what the case has to express, rather than working around it.
+
+**5. Check it.**
+
+- `case:check` with `--seeds 20` and `--copresence` (§12). `npm test` and the checks on GitHub run every case on its own seed and three others.
+- A script per way the case can go (`case:run`, §12.3): a competent detective's, one that alarms the culprit, and one that runs out of time.
+- **By hand until the engine can** (milestones 8d–8f and 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
+
+**Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); a burglary or homicide report held at the start (8d); more than one police department, phone company or bank; a record of something that **isn't** there ("no ticket in this name" is an answer on the person's page, and can't be cited, §22.5); plates from outside the US.
 
 ---
 
@@ -37,7 +92,7 @@ It prints each command with the clock, what the player learned and what arrived 
 ```
 cases/<case-id>/
   manifest.json          id, title, briefing, time limit, subsystems, counters, noise, outcomes, campaign links
-  world/                 { "entities": [...], "characters": [...], "travel": [...] }
+  world/                 { "entities": [...], "characters": [...], "travel": [...], "additions": [...] }
   truth/                 { "events": [...], "series": [...], "facts": [...] }
   knowledge/             { "knowledge": [ { "character": ..., "entries": [...] } ], "topics": [...] }
   behaviors/             { "rules": [...], "schedule": [...] }
@@ -45,12 +100,13 @@ cases/<case-id>/
   overrides/             { "overrides": [...] }
   generators/            { "generators": [...] }
   text/                  { "interviews": [...] }   what people say (§18.4)
+  vocabulary/            { "eventTypes": [...], "linkTypes": [...], "attributes": [...], "recordKinds": [...] }   names of its own (§14.7)
 ```
 
 - Every data file is a JSON object. Its keys are the collections its folder may hold, and each value is an array. Split collections across as many files as you like: all `.json` files in a folder, subfolders included, are merged in path order.
 - Any other key, or any file outside these folders, is an error.
 - Every object is **strict**: an unknown or misspelled field is an error, not something silently ignored.
-- Campaign-level defaults live in `rules/world-rules.json` (see §9). Standard actions shared by every case live in `rules/actions.json` (§7.4).
+- Campaign-level defaults live in `rules/world-rules.json` (see §9). Names every case can use beyond the engine's own live in `rules/vocabulary.json` (§14.7). Standard actions shared by every case live in `rules/actions.json` (§7.4).
 - Places, organizations, sources and roads shared by several cases live in a **setting package** under `settings/` (§5.4).
 
 ---
@@ -217,18 +273,48 @@ Places and things that outlive one case (the town's streets, its drug store, the
 
 ```
 settings/<setting-id>/
-  setting.json           { "schemaVersion": 1, "id": "bellwether", "name": "Bellwether, Ohio", "plates"?, "description"? }
-  world/                 { "entities": [...], "travel": [...] }
+  setting.json           { "schemaVersion": 1, "id": "bellwether", "name": "Bellwether, Ohio", "seed"?, "asOf"?, "plates"?, "description"? }
+  world/                 { "entities": [...], "characters": [...], "travel": [...] }
+  vocabulary/            names for every case in the setting (§14.7)
   overrides/             { "overrides": [...] }    world-rule overrides with in-world reasons (§9)
 ```
 
 - A case loads one with `manifest.setting`. `case:check` reads it from `settings/` next to `rules/`.
-- Setting data defines only `campaign:` ids and references nothing case-scoped. Characters, events and facts belong to cases.
+- Setting data defines only `campaign:` ids and references nothing case-scoped. Events and facts belong to cases.
+- **Recurring people** (milestone 8b.5). `characters` says who someone is for every case: name, look, age (as of `asOf`), job, home, relationships. It can't say what they have to do with a case: `secrets`, `knowledge`, `motivations`, `caseRole`, `offers`, `interview` and `initialLocation` are load errors here. The case adds those (§5.6).
 - A case references the setting's entities by their `campaign:` ids, e.g. `campaign:loc.hollis_drug`.
 - Setting overrides apply before the case's; a case may override a setting value again, with its own reason.
 - Errors name the setting's files, e.g. `settings/bellwether/world/roads.json: travel[3]: …`.
 - Rule of thumb: put it in the setting if it would still exist, unchanged, in a later case in this town.
 - **Plates.** `setting.json` `plates` sets the town's plate states, the same shape as the case manifest's (§4): the home state, and the share and mix of out-of-state traffic. It's a fact about the town, so a case in a setting doesn't set its own. Bellwether: `{ "home": "OH", "outOfState": { "share": 0.05, "states": { "IN": 1, "KY": 1, "MI": 1, "PA": 1, "WV": 1 } } }`, Ohio's neighboring states.
+
+### 5.5 The town's people (milestone 8b.5)
+
+Everyone else in town is made from **the town's seed**: `setting.json` `seed` (default: the setting's id). Each resident's name, age, look, car, plate, phone number, home area and old offenses are fixed by it, so the stranger whose plate turns up in one case is the same person, with the same car and number, in the next. They have `campaign:` ids (`campaign:char.gen.0042`). A case without a setting is a town of its own, with the case's seed and ids.
+
+- **The case's seed** decides who drives past where and when, and who ordinarily calls whom. A case's world holds only the residents it meets.
+- **`asOf`** is the date the setting describes its people at. Ages and old records count from it, so everyone is older in a later case. A case can't start before it.
+- **Changing a setting's `seed`, or the fleet and names in world rules, changes every resident of every case in it**, and ends their saves.
+- Your own plates and numbers win: a resident who would have had yours gets another, and `case:check` warns, because in another case of the setting that resident still has it. Phone numbers from `555-0100` to `555-0199` are never given to residents (`background.phones.reserved`), so use those.
+- **Businesses and recurring people have one number too.** If your case writes a phone for one (to say who answers it) and leaves the number out, it gets the number they have everywhere. Where you write several, the first by id does.
+- Refer to residents only through generators. Their ids are reserved; anyone your story needs is a character you write.
+
+### 5.6 Additions (milestone 8b.5)
+
+What a case adds to something its setting defines, in `world/`:
+
+```json
+{ "additions": [{ "to": "campaign:org.library", "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["case-003:src.library_loans"] }] }] }
+```
+
+| Field | For |
+|---|---|
+| `to` | a `campaign:` entity or character of the setting. One entry each |
+| `attrs`, `links`, `initialLocation` | anything |
+| `consentAuthority` | people and organizations, on top of what they may already consent to |
+| `secrets`, `motivations`, `caseRole`, `offers`, `interview` | people |
+
+Additions may name case data. They can't change what the setting already says: an attribute, a starting location or a one-of-a-kind link (`lives_at`, `owned_by`...) that is there already is a load error. A recurring person's knowledge goes in `knowledge/` as for anyone.
 
 ---
 
@@ -276,7 +362,7 @@ The loader sorts events by `t`, then by `id`.
 | movement | actors are at `payload.from` at `t` and at `location` at `tEnd` | `trip` (`{ from, mode? }`), `entity_relocated` (`{ entity, from? }`; `entity` must also be an actor) |
 | remote | actors aren't placed (they may be anywhere) | `call`, `text`, `source_outage`, `vehicle_registration`, `tip_call` |
 
-The full list, with each type's payload and owner, is in `engine/subsystems/*.vocab.ts`. If no type fits, ask for one: a new type is a generic engine change (CLAUDE.md), not case data.
+The full list, with each type's payload and owner, is in `engine/subsystems/*.vocab.ts`. `npm run case:vocab` prints it. If no type fits, declare one (§14.7), unless it has to move people or things: that is an engine change (see "From idea to case").
 
 - **Occupants.** In `trip` and `vehicle_pass`, people riding in a vehicle that is also an actor are inside it: cameras see the vehicle, not them.
 - **Not observable.** Some types exist only as records (`cell_ping`, `phone_stationary`, `phone_off`): no camera sees their actors.
@@ -360,6 +446,23 @@ Truth that repeats (a forged prescription filled twice a week for 14 months, a m
 
 - Instance ids are `<template id>.s<k>` (k = 1, 2, … in time order). `eventOccurred` on the template id matches every instance.
 - Series expand at bake time, before generators, and are validated like any baked event. The load check tries each template with every slot value.
+
+### 6.5 Death (milestone 8b.5)
+
+```json
+{ "id": "case-003:evt.death", "t": "D-1 22:40", "type": "death", "actors": ["case-003:char.victim", "case-003:phone.victim"], "location": "case-003:loc.yard", "payload": { "deceased": "case-003:char.victim", "cause": "a fall" }, "tags": ["core"] }
+```
+
+`deceased` must be one of the actors; whoever else is an actor was there. `cause` is your note and no record shows it. A death can be authored, scheduled, or brought about by a rule. From that moment on:
+
+- **They can't be interviewed.** The player gets the same "couldn't be reached" as for anyone who is out, at the same cost in time, so nothing is given away.
+- **Their phone lies where it was**, and sends and answers nothing. It still gets texts and missed calls. It moves or goes off only when an event says so (`phone_stationary`, a `trip` with the phone as an actor, `phone_off`).
+- **They do no shifts and learn nothing.** A `staff_activity` shift is still scheduled; they just don't show up.
+- **The body can still be moved, found and seen**: they may be an actor of a `trip`, `entity_relocated`, `loading` or `sighting`.
+
+`case:check` reports as errors: dying twice, and taking part after death in an event only the living can (`npm run case:vocab` marks those "living people only"). Knowing a fact learned only after their death is an error too. It warns when nothing says where they died, or where their phone was.
+
+Two limits. A death after T0 doesn't take back the badge and login records already made for later shifts, so end that person's shifts with `absentFrom`, or keep the death clear of them. And a recurring person who dies in one case is alive in every other unless that case says otherwise.
 
 ---
 
@@ -568,6 +671,7 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `background.dispensing` | ordinary prescriptions (§11.3): `drugs` (`{ drug, quantities, weight }`), `payments` and `pickups` (`{ value, weight }`). **Placeholder catalog** |
 | `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
+| `background.spending` | accounts and ordinary spending (§11.6, §22.1): `minAge`, `creditCards` (share of people with one), `onCredit` (share of their purchases on it), `balances` per account type, `shops` (per kind: `perWeek`, `amount`, `open`, `close`), `online`, `pay`, `pension`, `bills` (`{ payee, amount, share }`), and a `business`'s takings, cash and bills. **Placeholder catalog** |
 | `background.phones` | ordinary phone life (§11.4): `minAge`, `numberPattern` (`D` = digit), `contacts` (texts and calls on an average day with a close, a middling and a distant contact), `business` (`customers`, `calls` from each), `missed` (share of calls nobody answers), `employed`, `outings`, and the `texts` people send. **Placeholder catalog** |
 | `phones` | `maxResults` (a number lookup), `maxDump` (phones in one tower dump), `since` (when phone service dates from) |
 
@@ -643,7 +747,7 @@ Background activity is world events too (DESIGN §4), generated from a few lines
 
 - **Seed.** `manifest.seed` (default: the case id). The same case and seed always bake the same world, on every platform. Other seeds are only for checking that any seed would be valid (`--seeds N`).
 - **Descriptions.** After the generators, every character, authored or generated, gets any height, weight, build and home address it lacks (§17.1).
-- **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`, their owners `case-000:char.gen.NNNN`. Errors in generated data point at the generator's config.
+- **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`, their owners `case-000:char.gen.NNNN`. In a setting, its residents and their vehicles have `campaign:` ids (§5.5). Errors in generated data point at the generator's config.
 - Generated events are tagged `background` and establish no facts.
 - **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4), a `driver_license_issued` for each person old enough (§17.2), and a `criminal_offense` for some background people (§17.3). `case:check` counts them as "events (derived)".
 
@@ -675,11 +779,11 @@ Background vehicles passing one location (a camera site, a plate-reader spot):
 | `description` | string, optional | |
 
 - **Volume** per minute = profile rate for that hour (weekday or weekend) × `scale` × background volume ÷ 60. DESIGN's target is about 100 observations per 6-hour camera pull on a main road; `town_main_road` averages about 16/h.
-- **One shared fleet.** All traffic generators in a case draw from the town fleet in world rules, so the same car turns up at several cameras, and a few regulars pass often. A vehicle only passes a location if it could have got there from its previous pass under the travel table, so traffic is physically consistent by construction.
+- **One shared fleet.** All traffic generators in a case, and all cases of a setting, draw from one town (§5.5), as large as the fleet in world rules, so the same car turns up at several cameras, and a few regulars pass often. A vehicle only passes a location if it could have got there from its previous pass under the travel table, so traffic is physically consistent by construction.
 - **Each generator has its own random stream**, so adding a generator doesn't change another's pass times (though which car makes each pass can change).
 - Only generated vehicles are used. Authored vehicles appear only in authored events for now (see the gaps below).
-- **Plate states.** Each generated vehicle's plate is from the home state, or, for a `plates.outOfState.share` of them, from one of the listed states by weight (§4, §5.4). States come from their own random stream (`vehicle_state`), so changing the out-of-state mix never moves a plate, body type, color or pass. A `vehicle_traffic` generator needs `plates` (in the setting or case); without it the case doesn't load.
-- **Owners.** With world rules `background.names`, each generated vehicle is registered to a generated background person (`char.gen.NNNN`, caseRole `bystander`, a name from the catalog), drawn from its own random stream (`vehicle_owners`), so adding names never moves a pass.
+- **Plate states.** Each generated vehicle's plate is from the home state, or, for a `plates.outOfState.share` of them, from one of the listed states by weight (§4, §5.4). States are drawn after everything else about a vehicle, so changing the out-of-state mix never moves a plate, body type, color or pass. A `vehicle_traffic` generator needs `plates` (in the setting or case); without it the case doesn't load.
+- **Owners.** With world rules `background.names`, each generated vehicle is registered to a generated background person (`char.gen.NNNN`, caseRole `bystander`, a name from the catalog), drawn from that resident's own random stream, so adding names never moves a pass.
 
 ### 11.2 `staff_activity`
 
@@ -740,10 +844,87 @@ What phones do when nothing is happening. A case with the `phone` subsystem need
 
 Months of calls for every phone in town would be far too much to bake, so **this generator makes nothing at bake**. Its events are made when the player's request needs them, and then join the log as background. They are a fixed function of the seed, the phones, the day and the story so far, so the order of requests changes nothing, and both phones of a call always show the same call.
 
-- **The story wins.** A phone is where story events put it, and takes the travel time to get there and back. One that is off, or left lying somewhere, sends and answers nothing.
+- **One per case.** A second `phone_life` is a load error: list every pair of `contacts` in the one.
+- **The story wins.** A phone is where story events put it, and takes the travel time to get there and back. One that is off, left lying somewhere, or whose owner is dead (§6.5) sends and answers nothing.
 - **From T0 on**, the case's people get and send only texts and unanswered calls, because what they do then depends on the player.
 - **No contact without you.** Two of the case's people never have an ordinary call or text unless `contacts` lists them. If a link between two people should be found, author its calls as events and leave the pair out, so those are the only ones.
 - **Ordinary days:** home at night, shifts and jobs by day (the `shift` events where there are any, else the employer's place), an errand now and then. Background people live and work in areas drawn by each tower's `homes` and `jobs`.
+
+### 11.5 `record_log` (milestone 8b.5)
+
+The ordinary entries of any kind of business record, the engine's (§20.1) or a declared one (§14.7). Without it, a guest register would hold only the suspects.
+
+```json
+{
+  "id": "case-003:gen.loans",
+  "type": "record_log",
+  "kind": "library_loan",
+  "location": "campaign:loc.library",
+  "window": { "from": "D-60 00:00", "to": "D2 00:00" },
+  "hours": [{ "days": [1, 2, 3, 4, 5], "from": "09:00", "to": "17:00" }],
+  "perDay": 14,
+  "doers": 3,
+  "fields": {
+    "title": { "pick": ["PLACEHOLDER title A", "PLACEHOLDER title B"] },
+    "borrower": { "people": 60 },
+    "daysAllowed": { "range": [7, 21] },
+    "note": { "pick": ["renewed"], "share": 0.1 }
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `kind` | as a source's `keeps` names it. Its event type must have presence `remote`: an entry is writing, and puts nobody anywhere |
+| `location` | where it is kept, covered by a source that keeps this kind. `case:check` warns if none does |
+| `hours`, `perDay` | when entries are made, and how many on an average open day (× `noise.backgroundVolume.business_records`) |
+| `lasts` | `[from, to]` minutes, for records of something with an end (a stay) |
+| `doers` | entries are made by one of this many townspeople: the record's `doer` |
+| `fields` | the event's payload. `pick` one of these (list one twice to make it likelier), a whole number in `range`, or one of this many `people` of the town, the same ones throughout. `share` is how often an optional field is there |
+
+Write the entries that matter as events, with the same fields filled in as the generated ones.
+
+### 11.6 `spending` (milestone 8c)
+
+What ordinary people and businesses do with money. A case with the `financial` subsystem needs one, or its accounts are empty apart from the story.
+
+| Field | Notes |
+|---|---|
+| `window` | for how long. Cover the time players can ask about, and 90 days before it ("last used" looks that far back) |
+| `unused` | `{ who, from, to? }`: someone who doesn't use their cards in that time. Pay and bills go on |
+| `without` | `{ who, payee }`: a person or business that never pays one of the ordinary bills, because your story says so |
+
+Like `phone_life` (§11.4), it makes nothing at bake: events are made when records are requested, and are the same whatever was asked before.
+
+- **Shops** are organizations with `sells` (one of `background.spending.shops`) and a `located_at` place. Give each tower area a few. A kind nobody in the area sells is simply not bought there.
+- **Where the phone is.** People buy things only in the area their phone is in, outside their shifts. So a charge never contradicts location data.
+- **Never in view of a camera.** A shop covered by one gets no ordinary purchases, because its footage wouldn't show the shopper. Author those as events.
+- **The story wins.** Nobody shops while an event has them busy, after they die, or while their phone is off.
+- **From T0 on**, the case's people and businesses have only what comes and goes by itself (`automatic`).
+- Nothing ever happens on a savings account unless you write it.
+
+### 11.7 `ticket_sales` (milestone 8c)
+
+A station's timetable, and the people who ordinarily travel.
+
+```json
+{
+  "id": "case-000:gen.buses",
+  "type": "ticket_sales",
+  "location": "case-000:loc.bus_station",
+  "window": { "from": "D-20 00:00", "to": "D2 07:00" },
+  "travelers": 12,
+  "services": [{ "route": "Capital", "departs": "09:40", "days": [0, 1, 2, 3, 4, 5, 6], "to": "case-000:loc.capital", "price": 18.5, "passengers": 1.5 }]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `services` | each leaves on its `days` whether anyone is on it or not. `passengers`: on an average day (× `noise.backgroundVolume.travel`) |
+| `travelers` | how many townspeople ever travel this way. They come back |
+| `online`, `cash` | share of tickets bought online (default 0.6), and share of counter tickets paid in cash (0.3) |
+
+Every passenger has a ticket, gets on, and stays at the other end with their phone until they return. Write a departure that matters as your own `bus_departure`, with the same route, time and place: the generator then adds none. Others may still get on.
 
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
@@ -806,6 +987,16 @@ Months of calls for every phone in town would be far too much to bake, so **this
   - Interview text is written once per character, for knowledge they have or a lie they tell. Every token means something, and no character is named without one.
   - `{time}` and `{day}` aren't used in a lie, an opening or a general line.
   - **Warnings:** a fact no question can reach; facts someone can tell that have no lines yet.
+- Milestone 8b.5:
+  - Declared names (§14.7): no name that exists already, columns that exist in the event's payload, one kind of record per event type. Data using them is checked like any other.
+  - Additions (§5.6) name something the setting defines, once, and change nothing it says. A setting's characters have no part in a case.
+  - The case starts on or after its setting's `asOf`, and leaves `plates` to it.
+  - A second `phone_life`, and a `record_log` whose fields don't fit its event's payload.
+- Milestone 8c (§22):
+  - Exactly one `bank_records` source, at least one `ticketing` source, and at least one `institution_records` source, for the subsystems that need them.
+  - An account has a `type` and a `held_by`, and nobody has two of one type. An event about money lists exactly one account.
+  - `sells` is a kind of shop the world rules have; `without` names a bill they have.
+  - Every place has a tower or is `outOfArea` (§22.3).
 - Milestone 8a (§19, §20):
   - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
   - The answer times an action's `authorization` needs are in world rules.
@@ -821,8 +1012,10 @@ Months of calls for every phone in town would be far too much to bake, so **this
 | knowledge | a knowledge entry has no source (§6.3), or a `conveys` event has nobody who knew the fact yet | `case-000:char.owner knows "…" but has no source: …` |
 | travel (warning) | a road edge is longer than a path through other places (§5.3) | `… ↔ … is listed as 30 min, but the road graph has a 12-min path through other places, so this entry is never used` |
 | phones (warning) | a story event puts someone somewhere, and nothing says where their phone was (§21.3) | `case-000:char.owner is here at T+0d 00:00, but nothing says where their phone was: …` |
+| deaths | someone dies twice, or takes part in something after their death that only the living can (§6.5). Warning: a death with no location | `case-000:char.neighbor takes part in "conversation" …, but is dead from …` |
+| accounts | a card is used in person while its holder must be somewhere else, and the event doesn't say who paid (§22.2) | `case-000:char.employee can't have paid at case-000:loc.hill_diner at …: they are at …` |
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs) or red herrings (characters with caseRole `red_herring`) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
-| generated | a plate is used twice in one state; generated data outside its generator's window | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
+| generated | a plate is used twice in one state; generated data outside its generator's window. Warnings: your plate or number is a resident's in the setting's other cases (§5.5); a `record_log` no source keeps (§11.5) | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
 
@@ -847,6 +1040,8 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - `engine/` has no DOM, React or Node imports and no `Math.random`. It is checked by `engine/tsconfig.json` (no DOM lib, no Node types) and by ESLint.
 - All randomness goes through `engine/rng/rng.ts`. Use `rng.fork("label")` to give each generator, subsystem or action its own independent stream.
 - Bake paths (`engine/bake`, `engine/generators`, `engine/model/calendar.ts`, `engine/rng`) use only + − × ÷, comparisons and floor/round: no `Math.log/exp/pow/sqrt/sin…` and no `**` (ESLint-enforced). JS engines may round those differently, and the baked world must be identical in Node and in a webview. `tests/bake.test.ts` pins a golden hash.
+- Names declared as data live in the case's `CaseVocabulary` (`engine/subsystems/case-vocabulary.ts`), built at load from the registries and the vocabulary files. Look names up there, never in the registries, or declared ones are missed.
+- The town's people come from `engine/bake/town.ts`. A generator that needs someone asks `Townspeople`, and draws what a person *is* from `ctx.town.rngFor(id)`, never from the case's seed, or the same resident differs between cases.
 - New generators go in `engine/generators/` and are registered in `registry.ts` (schema, load-time check, world-rule check, generate).
 - Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events. Optional since milestone 6.5: an evidence subtype's `about` (which fields of a person's page it fills), `personChecks` (which fields an action answers, so an empty result shows as "nothing on file") and `recordOf` / `recordTypes` (one event's record, for `recordsAtStart`). It is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
@@ -876,9 +1071,9 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`public_records`, `travel`, `social`, `financial`, `tips`, `search_ops`, `institutional`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`public_records`, `social`, `tips`, `search_ops`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
-**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. Phone numbers and account numbers will join as formats with their subsystems (milestone 8).
+**Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. An account's `ending` is marked `identifier: "account"`: its last four digits, as other records show them. Two accounts can end in the same four, as in life.
 
 An identifier can be **qualified** by another public attribute that scopes it (`qualifiedBy`): a plate is unique only within its state, so `plate` is qualified by `plateState`. A record column names its qualifier column (`qualifier: "state"`). When the record has a value there, a known entity matches only if its qualifier agrees: "everything involving this Ohio car" skips a Pennsylvania plate with the same number. A record with no qualifier value (a partly read camera plate) still matches on the plate alone.
 
@@ -924,11 +1119,41 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 | `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
 | `phones` | Phones & Digital | `phone`, `location_data`; later `social` |
-| `records` | Records | `police_records`; milestone 8: `public_records`, `institutional` |
-| `business` | Business & Financial | `business_records`, `access_logs`; later `financial`, `travel` |
+| `records` | Records | `police_records`, `institutional`; later `public_records` |
+| `business` | Business & Financial | `business_records`, `access_logs`, `financial`, `travel` |
 | `public` | Public | `media`; later `tips` |
 
 A new subsystem picks its desk in its `SubsystemDef`; the registry rejects an unknown desk. Offers carry `desk`, and `Session.caseInfo().desks` lists the case's desks in order. Waiting is a command, not an action, and sits under the desks.
+
+### 14.7 Declaring names (milestone 8b.5)
+
+A case, a setting (`vocabulary/` folders) or the campaign (`rules/vocabulary.json`) can add simple names without touching the engine. All three use one format, and a declared name is then checked exactly like a built-in one. `npm run case:vocab -- <case-dir>` lists them with the rest.
+
+```json
+{
+  "eventTypes": [
+    {
+      "name": "library_loan", "doc": "A book is lent.", "presence": "remote",
+      "payload": { "title": { "type": "text" }, "borrower": { "type": "person" }, "daysAllowed": { "type": "number" }, "note": { "type": "text", "optional": true } }
+    }
+  ],
+  "linkTypes": [{ "name": "landlord_of", "from": ["character"], "to": ["character"], "relation": { "forward": "landlord", "back": "tenant" }, "doc": "Rents a home to." }],
+  "attributes": [{ "name": "engraving", "kinds": ["object"], "type": "text", "doc": "What is engraved on it." }],
+  "recordKinds": [
+    {
+      "name": "library_loan", "event": "library_loan", "label": "Library loan", "doc": "The library's loan book.",
+      "columns": [{ "from": "title", "label": "Title" }, { "from": "borrower", "label": "Borrower" }, { "from": "daysAllowed", "label": "Days" }, { "from": "doer", "label": "Lent by" }]
+    }
+  ]
+}
+```
+
+- **Event types.** `presence` is `colocated` (default: everyone in it is at its location) or `remote` (it places nobody). `requiresLocation`, `observable` (default true: cameras there see it) and `living` (only the living can take part, §6.5) are the same switches built-in types have. Payload fields are `text`, `number`, `enum` (with `options`), `person` (a character's id, or plain text for someone not in the case) and `entity` (with `kinds`), each required unless `optional`.
+- **Links.** `relation` is what a report calls each of the two to the other (§17.3). `single`: a thing has at most one. `connects`: whoever it leads to is who the linked thing concerns, for legal process (§19).
+- **Attributes** are hidden from the player unless `public`.
+- **Kinds of record** are business records (§20.1): a source with the kind in its `keeps` has one for every such event at the places it covers. A column shows a payload field, `doer` (the first person among the actors) or `end`. Records can't show an `entity` field. The player is offered a kind only once they know of a source that keeps it, so its existence gives nothing away.
+- **Put a name where it belongs.** One case: the case. Everywhere in town: the setting. Any case anywhere: `rules/vocabulary.json`, which has `break_in`, `theft`, `arson`, `vandalism`, `threat`, the relationships `spouse_of`, `partner_of`, `relative_of`, `neighbor_of`, `coworker_of` and `business_partner_of`, and an object's `serialNumber` and `value`.
+- **What can't be declared:** events that move things, source types, and records with a request of their own.
 
 ---
 
@@ -1044,7 +1269,7 @@ Needs exactly one source with `"sourceType": "police_records"`. "Check police re
 |---|---|---|---|
 | `criminal_offense` | the offender | `{ charge, level, disposition }`. `level`: `infraction` `misdemeanor` `felony`. `disposition`: `convicted` `fined` `dismissed` `acquitted` `pending` | `offense` |
 | `police_field_contact` | everyone present | `{ reason?, outcome? }` | `field_contact`: names everyone present and **reveals** them, so one person's check can lead to another |
-| `missing_person_report` | the reporter | `{ subject }`, the missing person | `missing_person`: the subject's description and employer, who reported them, and what the two are to each other (from `sibling_of`, `parent_of`, `ex_partner_of`, `friend_of` links). It comes from `recordsAtStart`, not from a records check |
+| `missing_person_report` | the reporter | `{ subject }`, the missing person | `missing_person`: the subject's description and employer, who reported them, and what the two are to each other (from the links between them that have `relation` words: `sibling_of`, `parent_of`, `spouse_of`, `friend_of`, any you declare...). It comes from `recordsAtStart`, not from a records check |
 
 Date old events with the day notation (`"D-2204 23:40"`). Tag an offense that has nothing to do with the case `background`. About one background person in twelve has an old minor offense (`background.offenses`), so having a record says little by itself. Authored characters have only the offenses the case gives them.
 
@@ -1052,7 +1277,7 @@ Date old events with the day notation (`"D-2204 23:40"`). Tag an offense that ha
 
 ### 17.4 The page
 
-- Fields: age, height, weight, build, home address; job, relationships; vehicles, criminal record, police contacts; the player's notes.
+- Fields: age, height, weight, build, home address; job, relationships; vehicles, criminal record, police contacts; bank accounts, tickets, institutions; the player's notes.
 - **Everyone has the same fields.** A field appears if one of the case's subsystems can fill it for anyone. A blank field stays blank, with no prompt.
 - Each value links to its records. Records that agree share one value; records that differ each show theirs.
 - A check that found nothing shows as "Nothing on file (checked D1 09:10)" while the field is empty.
@@ -1263,8 +1488,10 @@ A source lists the kinds it keeps in `attrs.keeps`. It has them for events **at 
 | `shift` | `shift` | `employee`, `role`. As scheduled, from `t` to `tEnd`: it places nobody |
 | `inventory_report`, `shrink_adjustment` | same name | `departments[]` |
 | `maintenance_ticket` | same name | `item`, `status` (`open` `in_progress` `closed`) |
-| `order` | `order` | `item`, `customer`, `deliverTo?` |
+| `order` | `order` | `item`, `customer`, `deliverTo?`, `takenBy?`. `deliverTo` is plain text, or a place of the case, which the player then learns of |
 | `email` | `email` | `to`, `subject`, `body?`. Sent by the first character actor. The business keeps it if its organization is an actor |
+
+**Other kinds are data:** declare them (§14.7), and fill in the ordinary entries with `record_log` (§11.5).
 
 **People are names here.** In these payloads a person is a character id, or plain text for someone who isn't in the case. The record shows the name either way, and nobody becomes known from it: otherwise one log would add hundreds of strangers to the player's lists. The player finds someone with "Find a person by name". After that, the record matches them.
 
@@ -1312,6 +1539,7 @@ Every place needs a cell tower: a `served_by` link to a source with `sourceType:
 
 - **Put the phone among the actors** of every event where its owner is somewhere, or the phone has an ordinary day instead. `case:check` warns about events that leave this open.
 - **Left behind:** `phone_stationary` over `[t, tEnd]`, at the place it lies. A phone at home while its owner's car is elsewhere is a clue.
+- **After a death** the phone stays where it was (§6.5).
 - **Off:** `phone_off`, and `phone_on` if it comes back. A ping then gives the last area, and when.
 - `cell_ping` puts a phone somewhere at a moment, and carries facts. Location records support only facts on these network events, not those of whatever else happened there.
 - `lives_at` (character → place or tower) says where someone lives. Left out, an area is drawn, which can land on a telling one: set it for anyone whose records the player will read. `outOfArea: true` is for someone beyond every tower of the case.
@@ -1325,3 +1553,66 @@ Someone who may consent has `{ "subsystem": "phone", "sourceIds": ["<their phone
 ### 21.5 Saves
 
 A save made before a case's data changed can't be continued. The player is told and can discard it.
+
+---
+
+## 22. Money, tickets and institutions (milestone 8c)
+
+### 22.1 Accounts (`financial`)
+
+```json
+{ "id": "case-000:acct.bakery", "kind": "account", "attrs": { "type": "business", "balance": 412.5 }, "links": [{ "rel": "held_by", "to": "case-000:org.bakery" }] }
+```
+
+- `type`: `checking` (with its debit card), `savings`, `credit_card` or `business`.
+- `balance` is what is on it **at T0**; what is owed on a credit card is below zero. `ending` is the last four digits.
+- **Leave out what doesn't matter.** Every adult gets checking, savings and perhaps a credit card, and every organization a business account, so a missing account never shows who matters. Write an account only if your data refers to it or its balance counts.
+- All of them are with one source of type `bank_records`.
+
+### 22.2 Money events
+
+| Event | Payload |
+|---|---|
+| `card_transaction` | `merchant`, `amount`, `channel?` (`in_person` by default, `phone`, `online`), `memo?` |
+| `cash_deposit` | `amount`, `method` (`counter`, `atm`) |
+| `account_transfer` | `direction` (`in`, `out`), `other`, `amount`, `automatic?`, `memo?` |
+
+- Each lists **exactly one account** among its actors. Amounts are dollars, always above zero.
+- A payment in person has a location, and lists whoever paid, with their phone. If someone else used the card, list them: a record says which account paid, never who held the card.
+- `merchant` and `other` are an organization, a person, or plain text.
+- A bank's counter is closed at night and on Sundays: use `atm` then.
+
+**Records.** One request names a person or organization, takes a **subpoena**, and returns all their accounts: a `bank account` record for each (balance, when it was last used in the past 90 days) and a `bank transaction` for everything in the window. The shops on it, and where they are, become known. That an account was used supports no facts; the transaction does.
+
+To react when the player has someone's bank records, match the records, not the request, which may be refused:
+
+```json
+{ "hasEvidenceMatching": { "category": "financial", "subtype": "account", "shows": "case-000:org.bakery" } }
+```
+
+`subtype` matters: a transaction on someone else's account also `shows` whoever it paid.
+
+### 22.3 Tickets (`travel`)
+
+| Event | Payload |
+|---|---|
+| `ticket_purchase` | `passenger`, `route`, `departs` (a time, notation allowed), `price`, `payment` (`card`, `cash`), `account?` |
+| `bus_departure`, `bus_arrival` | `route` |
+
+- **Every ticket has a name**, so that "no ticket in their name" means something.
+- Location: the station. Actors: whoever stands at the counter, or nobody for a ticket bought online. `account` is the card that paid: the sale is then on that account's records too, so don't also write a `card_transaction`.
+- Someone who travels needs a `bus_departure` and a `bus_arrival` (with a `tEnd`), with their phone, or it stays in town without them.
+- A source of type `ticketing` keeps the sales and departures of the stations it `covers`, for `retention.ticketing`.
+- The destination is a place like any other. If it is far from every tower, mark it `"outOfArea": true` and give it entries in the travel table.
+
+Two actions, both without a legal basis: `check_tickets` (one person, every ticket in their name) and `pull_ticket_sales` (one source and a window: all tickets and departures). Passengers appear as names only, as in other business records (§20.1).
+
+### 22.4 Institutions (`institutional`)
+
+A source of type `institution_records` with `institution`: `hospital`, `jail`, `shelter` or `morgue`. `check_institutions` asks all of them about one person, at once and for free. `institution_stay` (actor: the person; payload `institution`, `status?`; `tEnd` if they left) is what they find. `status` is what the police would be told, never anything medical. It places nobody, so log how they got there.
+
+Most answers are no. In `case-002`, the cyclist is found this way.
+
+### 22.5 When nothing is found
+
+Records come from events, so a check that finds nothing makes **no record**. The person's page says "Nothing on file (checked …)", and the player can't cite it or put it on the timeline. Two things around an absence can be cited: an account record (`last used`), and the list of departures. Don't write an outcome or a condition that needs a player to hold proof of an absence. How a solution counts one is decided at milestone 10.

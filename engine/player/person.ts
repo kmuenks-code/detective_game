@@ -2,6 +2,7 @@ import type { EvidenceView } from "../model/evidence";
 import { PERSON_SECTIONS, type PersonFieldId } from "../model/person";
 import type { GameTime } from "../model/time";
 import type { QueryContext, Records } from "../query/context";
+import { identifierMatch } from "../query/identifiers";
 import { EMPTY, cellText, columnsOf } from "../query/render";
 
 /**
@@ -86,6 +87,12 @@ function valueText(id: string, v: EvidenceView, subject: string, field: { column
   return parts.join(field.join ?? ", ") + (field.note === undefined ? "" : ` (${field.note})`);
 }
 
+/** Whether a record is in this person's name: all it can say is the name. */
+function inName(written: unknown, id: string, ctx: QueryContext): boolean {
+  const name = ctx.entity(id)?.identifiers.find((i) => i.format === "name")?.value;
+  return typeof written === "string" && name !== undefined && identifierMatch("name", written, name) !== undefined;
+}
+
 export function personPage(id: string, input: PersonInput): PersonPage {
   const { ctx } = input;
   const values = new Map<PersonFieldId, PersonValue[]>();
@@ -93,7 +100,8 @@ export function personPage(id: string, input: PersonInput): PersonPage {
   for (const v of records) {
     for (const about of ctx.spec(v.category, v.subtype)?.about ?? []) {
       const who = v.data[about.subject];
-      if (!(Array.isArray(who) ? who.includes(id) : who === id)) continue;
+      const byName = ctx.spec(v.category, v.subtype)?.columns.find((c) => c.key === about.subject)?.format === "name";
+      if (byName ? !inName(who, id, ctx) : !(Array.isArray(who) ? who.includes(id) : who === id)) continue;
       for (const [field, f] of Object.entries(about.fields) as [PersonFieldId, (typeof about.fields)[PersonFieldId]][]) {
         if (!f) continue;
         const text = valueText(id, v, about.subject, f, ctx);

@@ -125,7 +125,7 @@ interface WorldEvent {
   type: string;                 // "vehicle_pass", "call", "text", "post",
                                 // "transaction", "meeting", "confrontation",
                                 // "dispense", "shift", "inventory_adjust",
-                                // "access" (alarm/login/badge), "ticket_sale",
+                                // "access" (alarm/login/badge), "ticket_purchase",
                                 // "entity_relocated", ...
   actors: ID[];
   location?: ID;
@@ -472,7 +472,13 @@ Each milestone should end with something runnable and with tests.
 8. **Remaining Tier 1 subsystems**, each implementing the `SubsystemDef` contract from milestone 4: phone records, location data, the rest of police records (incident reports, parking tickets, dispatch), public and court records, business records, access logs, travel, institutional checks, social, financial, tip line and canvass, media appeals, search operations, physical/forensic. Add the legal-process layer (§6.3), including consent authority, alongside the first subsystem that needs authorization. Built in six slices, each runnable, tested and planned on its own:
    - **8a (built).** Legal process, business records, access logs, finding a person by name, workplace and pharmacy generators.
    - **8b (built).** Phone records, location data, ordinary phone life made on request, one town population behind every name in a record.
-   - **8c.** Financial, travel, institutional checks.
+   - **8b.5 (built).** Ready for more cases, after a review of how well the engine serves cases unlike Case 001:
+     - Simple event types, relationships, attributes and kinds of business record can be declared as data, by a case, its setting or the campaign, and are checked like built-in ones. A `record_log` generator makes the ordinary entries of any of them.
+     - Cases in one setting share one town: the same residents, cars, plates and phone numbers (§11.4). Settings can hold recurring people, and a case can add to what its setting defines without changing it.
+     - Death, with what follows for interviews, phones, work and knowledge.
+     - A process for new cases: `case:new`, `case:vocab`, a walkthrough in the authoring guide, and tests and CI that find every case by its folder.
+   - **8c (built).** Bank records, bus tickets and institutional checks, with accounts for everyone, ordinary spending made on request, and ordinary passengers. Decided 2026-12-16: one subpoena covers all of a person's or business's accounts; ticket and institutional checks need no legal basis; every ticket has a name.
+     - Open for milestone 10: how a finding counts something that isn't there (no ticket, no card use), since every record comes from an event.
    - **8d.** Public and court records, the rest of police records.
    - **8e.** Social, tip line, canvass, media appeals.
    - **8f.** Physical and lab, searches, emergency entry, and a generic arrest action. Ends with a walk through the whole evidence map of Case 001 and a scripted run from T0 to the rescue.
@@ -525,10 +531,11 @@ A case is a self-contained data folder that the engine loads with no code change
   generators/       background-population settings for each subsystem
   overrides/        case-specific deviations from the campaign world rules (rare, with an in-world reason)
   text/             interview snippets, document text, post text, debrief hints
+  vocabulary/       names of its own: simple event types, relationships, attributes, kinds of record
 ```
 
 - **Subsystems are plugins.** Each evidence category registers itself (event types, entity attributes and link types it reads, evidence fields, resolver, standard actions, UI viewer, consent rules, load checks) in a registry. A manifest lists which subsystems the case uses. A future subsystem is added once and is then available to every case.
-- **Case data uses checked names.** Event types, attributes and link types come from the registries, and standard actions and their costs come from subsystems and world rules. A case adds data in those formats. It doesn't redefine shared actions or invent names the engine can't check.
+- **Case data uses checked names.** Event types, attributes and link types come from the registries, or are declared as data in a `vocabulary/` folder or `rules/vocabulary.json` with what they mean and hold, and standard actions and their costs come from subsystems and world rules. A case adds data in those formats. It doesn't redefine shared actions or use names the engine can't check. What moves people or things, a new type of source, and a record with its own kind of request stay code, written once for every case.
 - **Authoring tools are part of the engine.** The compiler, the consistency validator, the solvability checker and the god-mode debugger are what make authoring case 2–7 fast. Treat them as product features for the author, not throwaway scripts.
 - Keep a **case-authoring guide** (`docs/CASE_AUTHORING.md`) that grows as the engine grows. It describes every field, condition type, counter, behavior rule and generator, with a worked toy example.
 
@@ -571,6 +578,7 @@ Case 001 is standalone. Linked cases come later (likely a serial-offender storyl
 ### 11.4 Engine seams to build now (cheap and necessary)
 
 - **Namespaced IDs:** every id is scoped (`case-001:char.x`, `campaign:char.y`) so cases and recurring characters never collide.
+- **One town per setting:** its residents, their cars, plates, numbers and homes are a fixed function of the setting's seed, not the case's, so someone met in one case is the same person in the next. The case's seed decides only what happens: who drives past, who calls whom.
 - **Campaign context object:** passed into case loading from day one. It's empty for a standalone case.
 - **Structured findings export:** the assessment produces machine-readable established findings, not just a report.
 - **Save format:** campaign save = campaign flags + archive + per-case player state + world runtime state (counters, fired rules). Use versioned schemas so old saves can be migrated.

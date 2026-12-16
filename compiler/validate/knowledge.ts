@@ -2,6 +2,7 @@ import type { BakedCase } from "../../engine/bake/bake";
 import { traceKnowledge } from "../../engine/bake/knowledge";
 import { knowledgeKey } from "../../engine/load/case-package";
 import { caseTimeFormatter } from "../../engine/model/calendar";
+import { deathsIn } from "../../engine/model/death";
 import { findingAt, type Finding } from "./types";
 
 /**
@@ -13,6 +14,7 @@ import { findingAt, type Finding } from "./types";
  */
 export function checkKnowledge(b: BakedCase): Finding[] {
   const fmt = caseTimeFormatter(b.manifest);
+  const died = deathsIn(b.events);
   const { problems } = traceKnowledge(b.events, b.characters);
   const conveys = new Map<string, readonly string[]>(b.events.map((e) => [e.id, e.conveys]));
   const mayLearn = new Set<string>();
@@ -28,7 +30,9 @@ export function checkKnowledge(b: BakedCase): Finding[] {
       const how = isTrue
         ? "no event that establishes it lists them as an actor, and no event conveys it to them"
         : "it's false, so it can only reach them through an event that conveys it";
-      return findingAt(b, "knowledge", knowledgeKey(p.character, p.fact), `${p.character} knows "${p.fact}" but has no source: ${how}`, {
+      const dead = died.get(p.character);
+      const until = dead === undefined ? "" : ` (they are dead from ${fmt(dead)}, and learn nothing after that)`;
+      return findingAt(b, "knowledge", knowledgeKey(p.character, p.fact), `${p.character} knows "${p.fact}" but has no source: ${how}${until}`, {
         subpath: "factId",
       });
     }

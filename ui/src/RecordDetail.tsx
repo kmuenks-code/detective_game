@@ -44,11 +44,11 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
   for (const c of cols) {
     if (c.format !== "entity" || c.key.startsWith("@")) continue;
     const v = item.data[c.key];
-    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string") named.add(x);
+    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string" && session.entityCard(x)) named.add(x);
   }
   const plates = cols.filter((c) => c.format === "plate" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, value: item.data[c.key] as string }));
 
-  const numbers = [...new Set(cols.filter((c) => c.format === "phone").flatMap((c) => (typeof item.data[c.key] === "string" ? [item.data[c.key] as string] : [])))];
+  const numbers = [...new Set(cols.filter((c) => c.format === "phone" || c.format === "account").flatMap((c) => (typeof item.data[c.key] === "string" ? [item.data[c.key] as string] : [])))];
   const names = cols.filter((c) => c.format === "name" && typeof item.data[c.key] === "string").map((c) => ({ key: c.key, label: c.label, value: item.data[c.key] as string }));
 
   const span = Number.parseInt(minutes, 10);

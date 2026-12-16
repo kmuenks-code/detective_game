@@ -4,7 +4,7 @@ import { Slug, SubsystemId } from "./ids";
 import { InterviewRules } from "./interview";
 import { AuthorizationKind } from "./legal";
 import { OffenseDisposition, OffenseLevel } from "./offense";
-import { Duration, GameTime } from "./time";
+import { ClockTime, Duration, GameTime } from "./time";
 
 /** Per-case noise budget (DESIGN §6.0). Defaults come from world rules; the manifest may override. */
 export const NoiseSettings = z.strictObject({
@@ -105,6 +105,8 @@ export const BackgroundPhones = z.strictObject({
   minAge: z.number().int().min(0),
   /** `D` = a digit, anything else is literal. E.g. `555-DDDD`. */
   numberPattern: z.string().regex(/^[0-9-]*D[0-9D-]*$/, 'Expected a pattern like "555-DDDD" (D = digit)'),
+  /** Numbers no background person or business is given, so that cases can author them. E.g. `555-01DD`. */
+  reserved: z.string().regex(/^[0-9-]*D[0-9D-]*$/, 'Expected a pattern like "555-01DD" (D = digit)').optional(),
   /** The people someone keeps in touch with, closest first: average texts and calls a day between the two. */
   contacts: z.array(z.strictObject({ texts: z.number().min(0), calls: z.number().min(0) })).min(1),
   /** Calls on a business's line: how many people call it, and how often each does. */
@@ -120,6 +122,41 @@ export const BackgroundPhones = z.strictObject({
 });
 export type BackgroundPhones = z.infer<typeof BackgroundPhones>;
 
+/** The least and most something costs, in dollars. */
+const AmountRange = z.tuple([z.number().min(0), z.number().min(0)]).refine(([from, to]) => to >= from, { message: "The second amount must not be below the first" });
+const Label = z.string().trim().min(1);
+
+/** Accounts, and what ordinarily goes in and out of them (bake/accounts.ts, generators/spending.ts). */
+export const BackgroundSpending = z.strictObject({
+  /** People this old or older have accounts. */
+  minAge: z.number().int().min(0),
+  /** Share of people with a credit card, and of their purchases made with it. */
+  creditCards: z.number().min(0).max(1),
+  onCredit: z.number().min(0).max(1),
+  /** Balances at T0. A credit card's is what is owed. */
+  balances: z.strictObject({ checking: AmountRange, savings: AmountRange, credit_card: AmountRange, business: AmountRange }),
+  /** What people buy in person, by what the shop `sells`: times a week, when they pass one while it is open. */
+  shops: z.record(
+    Slug,
+    z.strictObject({ perWeek: z.number().min(0).max(7), amount: AmountRange, open: ClockTime, close: ClockTime }).refine((s) => s.close > s.open, { message: "close must be after open", path: ["close"] }),
+  ),
+  online: z.strictObject({ perWeek: z.number().min(0).max(7), merchants: z.array(z.strictObject({ name: Label, amount: AmountRange, weight: z.number().min(0) })).min(1) }),
+  /** Every two weeks, for people with a job. `label` is who it comes from when the case doesn't say. */
+  pay: z.strictObject({ label: Label, amount: AmountRange }),
+  /** Every 30 days, for older people without one. */
+  pension: z.strictObject({ label: Label, amount: AmountRange, fromAge: z.number().int().min(0) }),
+  /** Paid by themselves every 30 days, each by a share of people. */
+  bills: z.array(z.strictObject({ payee: Label, amount: AmountRange, share: z.number().min(0).max(1) })).default([]),
+  /** A business's account: card takings on weekdays, cash paid in once a week, and its bills. */
+  business: z.strictObject({
+    takingsLabel: Label,
+    takings: AmountRange,
+    cash: AmountRange,
+    bills: z.array(z.strictObject({ payee: Label, amount: AmountRange, everyDays: z.number().int().min(1) })).default([]),
+  }),
+});
+export type BackgroundSpending = z.infer<typeof BackgroundSpending>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
@@ -129,6 +166,7 @@ export const BackgroundRules = z.strictObject({
   offenses: BackgroundOffenses.optional(),
   dispensing: BackgroundDispensing.optional(),
   phones: BackgroundPhones.optional(),
+  spending: BackgroundSpending.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
@@ -155,7 +193,7 @@ export type CctvRules = z.infer<typeof CctvRules>;
 export const RegistrationRules = z.strictObject({
   /** A lookup matching more vehicles than this returns none: narrow the search. */
   maxResults: z.number().int().min(1),
-  /** When a registration began, for vehicles without `registeredSince` (game time, usually long before T0). */
+  /** When a registration began, for vehicles without `registeredSince` (game time, usually long before T0; in a setting with `asOf`, the town's count from that). */
   defaultSince: GameTime,
 });
 export type RegistrationRules = z.infer<typeof RegistrationRules>;
@@ -163,7 +201,7 @@ export type RegistrationRules = z.infer<typeof RegistrationRules>;
 export const LicenseRules = z.strictObject({
   /** Characters this old or older have a driver's license. */
   minAge: z.number().int().min(0),
-  /** When licenses were issued, unless the case authors one (game time, long before T0). */
+  /** When licenses were issued, unless the case authors one (game time, long before T0; the town's count from `asOf`). */
   issuedAt: GameTime,
   /** A search by name matching more people than this returns none: narrow the search. */
   maxResults: z.number().int().min(1).default(10),
@@ -175,7 +213,7 @@ export const PhoneRules = z.strictObject({
   maxResults: z.number().int().min(1),
   /** A tower dump with more rows than this returns none: narrow the window. */
   maxDump: z.number().int().min(1),
-  /** When numbers were assigned (game time, long before T0). */
+  /** When numbers were assigned (game time, long before T0; the town's count from `asOf`). */
   since: GameTime,
 });
 export type PhoneRules = z.infer<typeof PhoneRules>;

@@ -1,0 +1,19 @@
+{
+  "characters": [
+    {
+      "id": "case-NNN:char.culprit",
+      "kind": "character",
+      "name": "Placeholder Culprit",
+      "profile": { "age": 40 },
+      "motivations": ["PLACEHOLDER: why they did it"],
+      "caseRole": "perpetrator"
+    },
+    {
+      "id": "case-NNN:char.witness",
+      "kind": "character",
+      "name": "Placeholder Witness",
+      "profile": { "age": 40 },
+      "caseRole": "witness"
+    }
+  ]
+}

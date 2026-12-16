@@ -26,10 +26,23 @@
       "attrs": { "name": "Pruitt Towing and Recovery LLC", "description": "Towing company with a dark maroon fleet; holds the city towing contract" },
       "links": [{ "rel": "located_at", "to": "campaign:loc.pruitt_towing" }]
     },
-    { "id": "campaign:org.the_lantern", "kind": "organization", "attrs": { "name": "The Lantern" }, "links": [{ "rel": "located_at", "to": "campaign:loc.the_lantern" }] },
+    { "id": "campaign:org.the_lantern", "kind": "organization", "attrs": { "name": "The Lantern", "sells": "bar" }, "links": [{ "rel": "located_at", "to": "campaign:loc.the_lantern" }] },
     { "id": "campaign:org.tire_shop", "kind": "organization", "attrs": { "name": "Tire shop" }, "links": [{ "rel": "located_at", "to": "campaign:loc.tire_shop" }] },
     { "id": "campaign:org.harlan_feed", "kind": "organization", "attrs": { "name": "Harlan Farm and Feed" }, "links": [{ "rel": "located_at", "to": "campaign:loc.harlan_feed" }] },
-    { "id": "campaign:org.harlan_propane", "kind": "organization", "attrs": { "name": "Harlan County propane company" } },
-    { "id": "campaign:org.bus_line", "kind": "organization", "attrs": { "name": "Bus line serving the Bellwether depot" } }
+    { "id": "campaign:org.harlan_propane", "kind": "organization", "attrs": { "name": "Harlan County propane company" }, "links": [{ "rel": "located_at", "to": "campaign:loc.harlan_propane" }], "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.propane_orders"] }] },
+    { "id": "campaign:org.bus_line", "kind": "organization", "attrs": { "name": "Bus line serving the Bellwether depot" } },
+
+    { "id": "campaign:org.main_st_grocery", "kind": "organization", "attrs": { "name": "Main Street Grocery", "sells": "groceries", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.main_st_grocery" }] },
+    { "id": "campaign:org.main_st_diner", "kind": "organization", "attrs": { "name": "Main Street Diner", "sells": "restaurant", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.main_st_diner" }] },
+    { "id": "campaign:org.main_st_hardware", "kind": "organization", "attrs": { "name": "Main Street Hardware", "sells": "hardware", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.main_st_hardware" }] },
+    { "id": "campaign:org.dollar_store", "kind": "organization", "attrs": { "name": "Bellwether Dollar Store", "sells": "general", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.dollar_store" }] },
+    { "id": "campaign:org.linden_market", "kind": "organization", "attrs": { "name": "Linden Street Market", "sells": "groceries", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.linden_market" }] },
+    { "id": "campaign:org.linden_pizza", "kind": "organization", "attrs": { "name": "Linden Street Pizza", "sells": "restaurant", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.linden_pizza" }] },
+    { "id": "campaign:org.orchard_market", "kind": "organization", "attrs": { "name": "Orchard Road Market", "sells": "groceries", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.orchard_market" }] },
+    { "id": "campaign:org.orchard_gas", "kind": "organization", "attrs": { "name": "Orchard Road Gas", "sells": "fuel", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.orchard_gas" }] },
+    { "id": "campaign:org.route9_gas", "kind": "organization", "attrs": { "name": "Route 9 Gas", "sells": "fuel", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.route9_gas" }] },
+    { "id": "campaign:org.route9_grill", "kind": "organization", "attrs": { "name": "Route 9 Grill", "sells": "restaurant", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.route9_grill" }] },
+    { "id": "campaign:org.depot_cafe", "kind": "organization", "attrs": { "name": "Depot Cafe", "sells": "restaurant", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.depot_cafe" }] },
+    { "id": "campaign:org.harlan_gas", "kind": "organization", "attrs": { "name": "Harlan County Gas and Grocery", "sells": "fuel", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "located_at", "to": "campaign:loc.harlan_gas" }] }
   ]
 }

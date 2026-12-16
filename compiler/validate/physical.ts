@@ -29,7 +29,7 @@ export function checkPhysical(b: BakedCase): Finding[] {
     if (list) list.push(p);
     else tracks.set(p.entity, [p]);
   };
-  for (const e of b.events) for (const p of placementsOf(e)) add({ ...p, initial: false });
+  for (const e of b.events) for (const p of placementsOf(b.vocabulary, e)) add({ ...p, initial: false });
   for (const ent of b.entities.values()) {
     if (ent.initialLocation && isPlaceable(ent.id)) {
       add({ entity: ent.id, location: ent.initialLocation, t: 0, tEnd: 0, eventId: "", initial: true });

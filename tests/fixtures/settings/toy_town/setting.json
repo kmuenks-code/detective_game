@@ -2,5 +2,8 @@
   "schemaVersion": 1,
   "id": "toy_town",
   "name": "Toy Town (test fixture)",
+  "seed": "toy-town",
+  "asOf": "2024-01-01",
+  "plates": { "home": "OH", "outOfState": { "share": 0.1, "states": { "IN": 1 } } },
   "description": "A shared setting for loader tests: a town hall, a square with a camera, and the road between them."
 }

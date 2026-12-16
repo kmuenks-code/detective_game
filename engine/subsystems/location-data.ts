@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { PhoneLife, towerMap, type Stay } from "../generators/phone-life";
 import type { WorldEvent } from "../model/event";
-import { eventTypeOwner } from "../model/event-types";
 import type { EntityId, EvtId, SubsystemId } from "../model/ids";
 import type { ResultNote } from "../model/state";
 import { GameTime } from "../model/time";
 import type { EvidenceDraft, Resolver, ResolverWorld } from "../runtime/resolvers";
 import { checkOneSource, relevanceOf, sourceOfType } from "./common";
-import { LIVES_AT, PART_OF, PRIVATE } from "./core.vocab";
+import { LIVES_AT, OUT_OF_AREA, PART_OF, PRIVATE } from "./core.vocab";
 import { CELL_TOWER, LOCATION_DATA, LOCATION_VOCABULARY, SERVED_BY } from "./location-data.vocab";
 import { carrierProblems, heldWindow, numberOf, storyLog } from "./phone";
 import { CARRIER, RETENTION } from "./phone.vocab";
@@ -66,7 +65,7 @@ function stayDraft(world: ResolverWorld, carrier: string, phone: string, subtype
     identifies: [phone as EntityId],
     // It shows that the phone was in the area, not what else happened there: only facts an author
     // put on the signal itself (a `cell_ping`, a phone left lying somewhere) are supported.
-    supports: [...new Set(s.events.filter((e) => eventTypeOwner(e.type) === LOCATION_DATA).flatMap((e) => e.facts))],
+    supports: [...new Set(s.events.filter((e) => world.baked.vocabulary.ownerOf(e.type) === LOCATION_DATA).flatMap((e) => e.facts))],
   };
 }
 
@@ -154,7 +153,7 @@ export const LOCATION_SUBSYSTEM: SubsystemDef = {
         if (l.rel === SERVED_BY && kinds.get(l.to) !== CELL_TOWER) err(e.id, ["links"], `"served_by" must name a cell tower; ${l.to} isn't one`);
         if (l.rel === LIVES_AT && kinds.get(l.to) !== "location" && kinds.get(l.to) !== CELL_TOWER) err(e.id, ["links"], `"lives_at" must name a place or a cell tower; ${l.to} is neither`);
       }
-      if (e.kind === "location" && !towers.has(e.id)) err(e.id, ["links"], `Location data needs to know which cell tower serves this place: add a "served_by" link here, or on the place it is part of`);
+      if (e.kind === "location" && !towers.has(e.id) && e.attrs[OUT_OF_AREA] !== true) err(e.id, ["links"], `Location data needs to know which cell tower serves this place: add a "served_by" link here, or on the place it is part of (or "${OUT_OF_AREA}": true, if it is far from them all)`);
       if (e.kind === "source" && e.attrs["sourceType"] === CELL_TOWER && typeof e.attrs["name"] !== "string") err(e.id, ["attrs"], `A cell tower needs a name: the area it covers ("Bus depot area")`);
     }
   },

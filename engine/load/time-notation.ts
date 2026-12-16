@@ -10,7 +10,8 @@ import { formatPath, type DataPath, type LoadError } from "./errors";
  *               "T+2d 09:30"  offset from T0, the same form debug output uses ("T-0d 06:55")
  *   durations   "30m", "2h", "1d 6h", "1h30m"   (a leading "-" where a negative is allowed, e.g. `by`)
  *
- * Only the keys below are converted, and never inside free-form objects (payload, attrs...).
+ * Only the keys below are converted, and never inside free-form objects (payload, attrs...), except
+ * a payload's own `departs`.
  * Plain numbers keep working everywhere.
  */
 
@@ -29,6 +30,9 @@ const MAYBE_TIME_KEYS = new Set(["from", "to"]);
 const DURATION_KEYS = new Set(["offset", "duration", "delay", "withinLast", "timeLimit", "by", "minutes", "jitter", "every"]);
 /** Free-form objects: their contents are case data, not schema fields. */
 const OPAQUE_KEYS = new Set(["payload", "attrs", "distortion", "routine"]);
+
+/** Keys of a payload itself that hold a GameTime (a ticket's departure). */
+const PAYLOAD_TIME_KEYS = new Set(["departs"]);
 
 const DAY_FORM = /^D(-?\d+) (\d{2}):(\d{2})$/;
 const OFFSET_FORM = /^T([+-])(\d+)d (\d{2}):(\d{2})$/;
@@ -109,7 +113,16 @@ export function resolveTimeNotation(
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
       const p = [...path, k];
-      if (OPAQUE_KEYS.has(k)) out[k] = x;
+      if (k === "payload" && typeof x === "object" && x !== null && !Array.isArray(x)) {
+        out[k] = Object.fromEntries(
+          Object.entries(x).map(([pk, pv]) => {
+            if (!PAYLOAD_TIME_KEYS.has(pk) || typeof pv !== "string") return [pk, pv];
+            const r = parseGameTime(pv, anchor);
+            if (typeof r !== "number") errors.push({ file, path: formatPath([...p, pk]), message: r.error });
+            return [pk, typeof r === "number" ? r : pv];
+          }),
+        );
+      } else if (OPAQUE_KEYS.has(k)) out[k] = x;
       else if (typeof x === "string" && (TIME_KEYS.has(k) || (MAYBE_TIME_KEYS.has(k) && (DAY_FORM.test(x) || OFFSET_FORM.test(x))))) {
         const r = parseGameTime(x, anchor);
         if (typeof r === "number") out[k] = r;

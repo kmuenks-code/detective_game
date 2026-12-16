@@ -182,6 +182,43 @@
       "resolve": "tower_dump"
     },
     {
+      "id": "campaign:act.request_financial_records",
+      "label": "Request bank records",
+      "subsystem": "financial",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "financial_records" },
+      "target": { "kinds": ["character", "organization"] },
+      "params": { "window": true },
+      "authorization": { "kinds": ["subpoena"] },
+      "resolve": "financial_records"
+    },
+    {
+      "id": "campaign:act.pull_ticket_sales",
+      "label": "Pull ticket sales and departures",
+      "subsystem": "travel",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "ticketing" },
+      "target": { "kinds": ["source"], "attrs": { "sourceType": "ticketing" } },
+      "params": { "window": true },
+      "resolve": "ticket_sales"
+    },
+    {
+      "id": "campaign:act.check_tickets",
+      "label": "Check for tickets in someone's name",
+      "subsystem": "travel",
+      "timeCost": { "rule": "ticket_check" },
+      "target": { "kinds": ["character"] },
+      "resolve": "tickets_in_name"
+    },
+    {
+      "id": "campaign:act.check_institutions",
+      "label": "Check hospitals, jails, shelters and morgues",
+      "subsystem": "institutional",
+      "timeCost": { "rule": "institution_check" },
+      "target": { "kinds": ["character"] },
+      "resolve": "institution_check"
+    },
+    {
       "id": "campaign:act.media_appeal",
       "label": "Public appeal",
       "subsystem": "media",

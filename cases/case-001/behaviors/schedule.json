@@ -178,6 +178,10 @@
                 "case-001:acct.ruth_card"
               ],
               "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "merchant": "campaign:org.harlan_feed",
+                "amount": 214.86
+              },
               "tags": [
                 "core"
               ],
@@ -276,6 +280,46 @@
               ],
               "facts": [
                 "case-001:fact.cabin_propane_order"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.propane_order",
+              "offset": 254,
+              "type": "order",
+              "actors": [
+                "campaign:org.harlan_propane",
+                "case-001:char.ruth",
+                "case-001:char.lyle"
+              ],
+              "payload": {
+                "item": "Emergency propane fill",
+                "customer": "case-001:char.ruth",
+                "deliverTo": "case-001:loc.kessler_cabin",
+                "takenBy": "case-001:char.lyle"
+              },
+              "tags": [
+                "core"
+              ],
+              "facts": [
+                "case-001:fact.cabin_propane_order",
+                "case-001:fact.location"
+              ]
+            },
+            {
+              "id": "case-001:evt.supply_d1.propane_card",
+              "offset": 255,
+              "type": "card_transaction",
+              "actors": [
+                "case-001:acct.ruth_card"
+              ],
+              "payload": {
+                "merchant": "campaign:org.harlan_propane",
+                "amount": 389,
+                "channel": "phone",
+                "memo": "Emergency fill"
+              },
+              "tags": [
+                "core"
               ]
             },
             {
@@ -396,6 +440,10 @@
                 "case-001:acct.ruth_card"
               ],
               "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "merchant": "campaign:org.harlan_feed",
+                "amount": 63.4
+              },
               "tags": [
                 "core"
               ],
@@ -571,6 +619,10 @@
                 "case-001:acct.ruth_card"
               ],
               "location": "campaign:loc.harlan_feed",
+              "payload": {
+                "merchant": "campaign:org.harlan_feed",
+                "amount": 58.15
+              },
               "tags": [
                 "core"
               ],

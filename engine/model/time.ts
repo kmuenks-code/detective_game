@@ -27,3 +27,6 @@ export function formatGameTime(t: GameTime): string {
   const m = abs % HOUR;
   return `T${sign}${d}d ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
+
+/** Clock time, `"HH:MM"`. */
+export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected a clock time like "08:30"');

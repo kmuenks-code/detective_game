@@ -31,6 +31,24 @@ export function parseT0Calendar(t0Calendar: string): CalendarAnchor {
   return { t0MinuteOfDay: h * 60 + mi, t0Weekday: weekdayOf(y, mo, d) };
 }
 
+/** Minutes from one calendar time to another, both like `2026-12-14T08:00`. */
+export function minutesBetween(from: string, to: string): GameTime {
+  const at = (s: string) => {
+    const m = T0_RE.exec(s);
+    if (!m) throw new Error(`Not a calendar time: ${s}`);
+    const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+    return daysSinceEpoch(y, mo, d) * DAY + h * 60 + mi;
+  };
+  return at(to) - at(from);
+}
+
+/** Days from 1970-01-01, by counting years from March so that a leap day comes last. */
+function daysSinceEpoch(year: number, month: number, day: number): number {
+  const y = month < 3 ? year - 1 : year;
+  const dayOfYear = Math.floor((153 * (month + (month < 3 ? 9 : -3)) + 2) / 5) + day - 1;
+  return y * 365 + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + dayOfYear - 719468;
+}
+
 /** Sakamoto's algorithm. 0 = Sunday. */
 export function weekdayOf(year: number, month: number, day: number): number {
   const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];

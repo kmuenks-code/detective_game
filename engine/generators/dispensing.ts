@@ -53,7 +53,7 @@ function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): 
   for (const c of [...configs].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const people = ctx.rng.fork(`gen:${c.id}:people`);
     const town = new Townspeople(ctx, out, c.id, drawn);
-    const prescribers = Array.from({ length: c.prescribers }, () => town.create(people, "Dr. ", PRESCRIBER_AGES));
+    const prescribers = Array.from({ length: c.prescribers }, (_, i) => town.ofPlace(c.location, "prescriber", i, "Dr. ", PRESCRIBER_AGES));
     const pickup = (rng: typeof people) => rng.weighted(rules.pickups.map((p) => [p.value, p.weight] as const));
     const patients = Array.from({ length: c.patients }, () => {
       const drug = people.weighted(rules.drugs.map((d) => [d, d.weight] as const));
@@ -86,7 +86,7 @@ function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): 
         const how = rng.chance(USUAL_PICKUP) ? p.pickup : pickup(rng);
         const turn = rng.next();
         if (t < c.window.from || t >= c.window.to) continue;
-        const there = onShift(t).filter((who) => t >= 0 || where.canBeAt(who as CharId, c.location, t));
+        const there = onShift(t).filter((who) => (t >= 0 ? !where.dead(who, t) : where.canBeAt(who as CharId, c.location, t)));
         const strangers = there.filter((who) => ctx.background.has(who));
         const choice = t >= 0 && strangers.length > 0 ? strangers : there;
         const pharmacist = choice[Math.floor(turn * choice.length)];

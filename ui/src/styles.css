@@ -196,6 +196,14 @@ table.records td {
   border-bottom: 1px solid var(--line);
   padding: 3px 8px;
 }
+table.records td.money {
+  text-align: right;
+  white-space: nowrap;
+}
+/* A table wider than its panel scrolls by itself, not the whole page. */
+.records-scroll {
+  overflow-x: auto;
+}
 table.records tbody tr:hover {
   background: #f3f6f9;
 }

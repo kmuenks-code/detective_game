@@ -16,7 +16,7 @@ export function checkPhones(b: BakedCase): Finding[] {
   if (!b.manifest.subsystems.includes("location_data" as never)) return [];
   const generated = { has: (id: string) => b.generatedBy.has(id) || b.derivedBy.has(id) };
   const life = PhoneLife.of(b);
-  const story = new StoryLog(b.events, generated);
+  const story = new StoryLog(b, b.events);
   const background = new Set(b.generatedEntities.map((e) => e.id as string));
   const phoneOf = new Map<string, string>();
   for (const e of b.entities.values()) {
@@ -27,7 +27,7 @@ export function checkPhones(b: BakedCase): Finding[] {
   /** When each phone is in some story event, on the move included. */
   const accounted = new Map<string, { from: number; to: number }[]>();
   for (const e of b.events) {
-    if (generated.has(e.id) || placementsOf(e).length === 0) continue;
+    if (generated.has(e.id) || placementsOf(b.vocabulary, e).length === 0) continue;
     for (const a of e.actors) if (parseId(a)?.kind === "phone") accounted.set(a, [...(accounted.get(a) ?? []), { from: e.t, to: e.tEnd ?? e.t }]);
   }
   const at = caseTimeFormatter(b.manifest);
@@ -35,7 +35,7 @@ export function checkPhones(b: BakedCase): Finding[] {
   const missing = new Map<string, { eventId: string; who: string; t: number; count: number }>();
   for (const e of b.events) {
     if (generated.has(e.id)) continue;
-    for (const p of placementsOf(e)) {
+    for (const p of placementsOf(b.vocabulary, e)) {
       const phone = phoneOf.get(p.entity);
       if (!phone || e.actors.includes(phone as never) || !life.towerOf.has(p.location)) continue;
       const elsewhere = (accounted.get(phone) ?? []).some((f) => f.from <= p.tEnd && p.t <= f.to);

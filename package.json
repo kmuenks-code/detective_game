@@ -14,6 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "case:check": "tsx compiler/cli/case-check.ts",
+    "case:new": "tsx compiler/cli/case-new.ts",
+    "case:vocab": "tsx compiler/cli/case-vocab.ts",
     "case:run": "tsx compiler/cli/case-run.ts",
     "ui:dev": "vite --config ui/vite.config.ts",
     "ui:build": "vite build --config ui/vite.config.ts"

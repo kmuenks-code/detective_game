@@ -1,0 +1,12 @@
+{
+  "description": "First checks on a missing man, all from the desk: no ticket in his name, in no hospital, jail, shelter or morgue, and nothing on his cards since before he vanished. The ticket records name the young man who took the 05:40 bus.",
+  "commands": [
+    {"type":"act","action":"campaign:act.check_tickets","target":"case-001:char.daniel"},
+    {"type":"act","action":"campaign:act.check_institutions","target":"case-001:char.daniel"},
+    {"type":"act","action":"campaign:act.request_financial_records","target":"case-001:char.daniel","window":{"from":-12000,"to":0},"authorization":"subpoena","citations":["case-001:ev.start_1"]},
+    {"type":"act","action":"campaign:act.pull_ticket_sales","target":"campaign:src.bus_ticketing","window":{"from":-1920,"to":0}},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"}
+  ]
+}

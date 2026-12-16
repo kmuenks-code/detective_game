@@ -10,8 +10,8 @@ export const DESKS = [
   { id: "vehicles", label: "Vehicles / DMV", doc: "Registrations, driver's licenses and plate readers." },
   { id: "cameras", label: "Cameras", doc: "CCTV footage." },
   { id: "phones", label: "Phones & Digital", doc: "Phone records, location data, social media (milestone 8)." },
-  { id: "records", label: "Records", doc: "Police, public, court and institutional records (milestone 8)." },
-  { id: "business", label: "Business & Financial", doc: "Business records and access logs, and later financial and travel records (milestone 8)." },
+  { id: "records", label: "Records", doc: "Police records, and whether an institution has someone; later public and court records (milestone 8)." },
+  { id: "business", label: "Business & Financial", doc: "Business records, access logs, bank records and ticket sales." },
   { id: "public", label: "Public", doc: "Reaching the public: media appeals, and later the tip line." },
 ] as const;
 

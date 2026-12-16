@@ -248,7 +248,7 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
       ...(a.authorization ? { authorization: [...a.authorization.kinds] } : {}),
     };
     const q = a.params.query === undefined ? undefined : querySpec(a.subsystem, a.params.query);
-    if (q) offer.queryFields = q.fields(b.worldRules);
+    if (q) offer.queryFields = q.fields(s.queryContext());
     if (a.target) {
       const targets: ActionTargetOffer[] = [];
       for (const id of state.player.knownEntities) {
@@ -307,9 +307,9 @@ const fingerprints = new WeakMap<BakedCase, string>();
 
 /**
  * A hash of everything about the baked case a game depends on: manifest, world rules, entities,
- * facts, the event log, behavior rules, schedule, actions, outcomes, travel, questions and
- * interview text. A save records it,
- * so a save made before the case data changed is refused rather than continued in another world.
+ * facts, the event log, behavior rules, schedule, actions, outcomes, travel, questions, interview
+ * text, declared vocabulary and generators (phone calls are worked out as the game goes, from their
+ * config). A save records it, so a save made before the case data changed is refused rather than continued in another world.
  * (The bake hash covers only the log and generated entities.)
  */
 export function caseFingerprint(baked: BakedCase): string {
@@ -329,6 +329,8 @@ export function caseFingerprint(baked: BakedCase): string {
       travel: baked.travel,
       topics: baked.topics,
       interviewText: values(baked.interviewText),
+      vocabulary: baked.vocabulary.declared,
+      generators: baked.generators,
     });
     fingerprints.set(baked, f);
   }

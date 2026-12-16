@@ -1,0 +1,8 @@
+{
+  "knowledge": [
+    {
+      "character": "case-NNN:char.witness",
+      "entries": [{ "factId": "case-NNN:fact.what_happened", "belief": "true", "disclosure": { "default": "if_asked" } }]
+    }
+  ]
+}

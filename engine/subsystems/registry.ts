@@ -1,14 +1,18 @@
 import type { Resolver } from "../runtime/resolvers";
 import { ACCESS_LOGS_SUBSYSTEM } from "./access-logs";
 import { BUSINESS_RECORDS_SUBSYSTEM } from "./business-records";
+import type { CaseVocabulary } from "./case-vocabulary";
 import { CCTV_SUBSYSTEM } from "./cctv";
 import { DESKS } from "./desks";
 import { FIELD, MEDIA } from "./field";
+import { FINANCIAL_SUBSYSTEM } from "./financial";
+import { INSTITUTIONAL_SUBSYSTEM } from "./institutional";
 import { INTERVIEWS } from "./interviews";
 import { LICENSES_SUBSYSTEM } from "./licenses";
 import { LOCATION_SUBSYSTEM } from "./location-data";
 import { PHONE_SUBSYSTEM } from "./phone";
 import { POLICE_SUBSYSTEM } from "./police";
+import { TRAVEL_SUBSYSTEM } from "./travel";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
 import { VEHICLES_SUBSYSTEM } from "./vehicles";
 import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
@@ -18,7 +22,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */
@@ -61,8 +65,15 @@ export function subsystemDef(id: string): SubsystemDef | undefined {
   return SUBSYSTEMS[id];
 }
 
-export function evidenceSpec(category: string, subtype: string): EvidenceSpec | undefined {
-  return SUBSYSTEMS[category]?.evidence[subtype];
+/** Every kind of record a subsystem makes in a case: its own, and those the case declares. */
+export function evidenceOf(vocabulary: CaseVocabulary, subsystem: string): Readonly<Record<string, EvidenceSpec>> {
+  const s = SUBSYSTEMS[subsystem];
+  return s ? { ...s.evidence, ...s.declaredEvidence?.(vocabulary) } : {};
+}
+
+export function evidenceSpec(vocabulary: CaseVocabulary, category: string, subtype: string): EvidenceSpec | undefined {
+  const s = SUBSYSTEMS[category];
+  return s?.evidence[subtype] ?? s?.declaredEvidence?.(vocabulary)[subtype];
 }
 
 export function querySpec(subsystem: string, key: string): QuerySpec | undefined {

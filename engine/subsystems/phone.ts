@@ -37,8 +37,7 @@ export const numberOf = (world: ResolverWorld, phone: string): string => String(
 
 /** The story as the phones saw it: the log without what generators made. */
 export function storyLog(world: ResolverWorld): StoryLog {
-  const { generatedBy, derivedBy } = world.baked;
-  return new StoryLog(world.events(), { has: (id) => generatedBy.has(id) || derivedBy.has(id) });
+  return new StoryLog(world.baked, world.events());
 }
 
 /** What the company still held, of one kind of record, when asked. */
@@ -169,7 +168,7 @@ function bakeService(ctx: BakeEventsContext): { events: WorldEvent[]; origin: Ma
     if (names.length === 0) continue;
     const p = parseId(phone.id)!;
     const id = `${ctx.namespace}:evt.gen.phone_service.${p.namespace.replace(/-/g, "_")}.${p.slug}` as EvtId;
-    events.push({ id, t: ctx.rules.phones.since, type: PHONE_SERVICE, actors: [phone.id as EntityId, ...names], payload: {}, tags: ["background"], facts: [], conveys: [] });
+    events.push({ id, t: ctx.town.timeFor(phone.id, ctx.rules.phones.since), type: PHONE_SERVICE, actors: [phone.id as EntityId, ...names], payload: {}, tags: ["background"], facts: [], conveys: [] });
     origin.set(id, phone.id);
   }
   return { events, origin };

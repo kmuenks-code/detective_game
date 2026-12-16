@@ -10,14 +10,18 @@ import { DECISION_TIMES } from "../model/legal";
 import { CaseManifest } from "../model/manifest";
 import { buildFor } from "../model/person";
 import type { PlatesConfig } from "../model/plates";
+import { Addition, SettingCharacter } from "../model/addition";
+import { minutesBetween } from "../model/calendar";
 import { SettingManifest } from "../model/setting";
+import { VOCABULARY_COLLECTIONS, VocabularyFile } from "../model/vocabulary";
 import { SeriesDef } from "../model/series";
 import { TravelEntry } from "../model/travel";
 import { GeneratorConfig, generatorDef } from "../generators/registry";
 import type { OutcomeDef } from "../model/outcome";
 import { CampaignContext, emptyCampaignContext } from "../model/state";
 import { RuleOverride, WorldRules } from "../model/world-rules";
-import { formatPath, type DataPath, type LoadError, type Located } from "./errors";
+import { applyAdditions } from "./additions";
+import { formatPath, place, type DataPath, type LoadError, type Located } from "./errors";
 import { checkIntegrity } from "./integrity";
 import { INTERVIEW_RESOLVER, INTERVIEW_TIMES } from "../subsystems/interviews";
 import { checkInterviews } from "./interview-check";
@@ -25,6 +29,7 @@ import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
 import { parseId } from "../model/ids";
 import { PERSON_ATTR } from "../subsystems/core.vocab";
+import { NO_DECLARATIONS, buildVocabulary, type CaseVocabulary, type DeclaredVocabulary, type LocatedVocabulary } from "../subsystems/case-vocabulary";
 import { SUBSYSTEMS, SUBSYSTEM_RESOLVERS, querySpec } from "../subsystems/registry";
 import { VEHICLE_ATTR } from "../subsystems/vehicles.vocab";
 import { SOURCE_TYPE_REGISTRY } from "../subsystems/vocabulary";
@@ -35,7 +40,7 @@ import { anchorFrom, resolveTimeNotation } from "./time-notation";
  * Case package contract (DESIGN §11.1). Each data file is a JSON object whose keys are the
  * collections its folder may hold, each an array:
  *
- *   world/       { entities: [...], characters: [...], travel: [...] }
+ *   world/       { entities: [...], characters: [...], travel: [...], additions: [...] }
  *   truth/       { events: [...], series: [...], facts: [...] }
  *   knowledge/   { knowledge: [...], topics: [...] }   (one knowledge entry per character; the case's own questions)
  *   behaviors/   { rules: [...], schedule: [...] }
@@ -43,6 +48,7 @@ import { anchorFrom, resolveTimeNotation } from "./time-notation";
  *   overrides/   { overrides: [...] }
  *   generators/  { generators: [...] }
  *   text/        { interviews: [...] }       (one entry per character)
+ *   vocabulary/  { eventTypes: [...], linkTypes: [...], attributes: [...], recordKinds: [...] }
  */
 
 /** A raw JSON file. `path` is relative to the case root with forward slashes, e.g. `truth/events.json`. */
@@ -71,6 +77,7 @@ export interface RawSettingFiles {
 const COLLECTIONS = {
   entities: Entity,
   characters: Character,
+  additions: Addition,
   events: WorldEvent,
   series: SeriesDef,
   facts: Fact,
@@ -83,11 +90,14 @@ const COLLECTIONS = {
   generators: GeneratorConfig,
   topics: TopicDef,
   interviews: InterviewText,
+  ...VOCABULARY_COLLECTIONS,
 } as const;
 type CollectionName = keyof typeof COLLECTIONS;
 
+const VOCABULARY_KEYS = ["eventTypes", "linkTypes", "attributes", "recordKinds"] as const satisfies readonly (keyof typeof VOCABULARY_COLLECTIONS)[];
+
 const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
-  world: ["entities", "characters", "travel"],
+  world: ["entities", "characters", "travel", "additions"],
   truth: ["events", "series", "facts"],
   knowledge: ["knowledge", "topics"],
   behaviors: ["rules", "schedule"],
@@ -95,12 +105,14 @@ const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
   overrides: ["overrides"],
   generators: ["generators"],
   text: ["interviews"],
+  vocabulary: VOCABULARY_KEYS,
 };
 
-/** What a setting package may hold: shared places and things, roads, and world-rule overrides. */
+/** What a setting package may hold: shared places, things and people, roads, world-rule overrides and names. */
 const SETTING_FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
-  world: ["entities", "travel"],
+  world: ["entities", "characters", "travel"],
   overrides: ["overrides"],
+  vocabulary: VOCABULARY_KEYS,
 };
 
 export type ParsedCollections = {
@@ -166,6 +178,8 @@ export interface LoadedCase {
   interviewText: ReadonlyMap<string, InterviewText>;
   /** Problems that don't stop the case from loading (e.g. a subsystem the data needs isn't listed). */
   warnings: readonly LoadError[];
+  /** Every name the case may use: the engine's, the shared ones, its setting's and its own. */
+  vocabulary: CaseVocabulary;
   /** Registered names the case uses, by owning subsystem (see vocabulary-check.ts). */
   vocabularyUse: Readonly<Record<string, readonly string[]>>;
 }
@@ -214,6 +228,21 @@ export function parseStandardActions(raw: RawFile): { actions?: ActionDef[]; err
   return errors.length ? { errors } : { actions: r.data.actions, errors };
 }
 
+const SHARED_VOCABULARY = "rules/vocabulary.json";
+
+/** Parses the names every case shares (`rules/vocabulary.json`). */
+export function parseSharedVocabulary(raw: RawFile): { vocabulary?: VocabularyFile; errors: LoadError[] } {
+  const r = VocabularyFile.safeParse(raw.data);
+  if (!r.success) return { errors: zodErrors(raw.path, [], r.error) };
+  const { errors } = buildVocabulary(locate(r.data, raw.path));
+  return errors.length ? { errors } : { vocabulary: r.data, errors };
+}
+
+const locate = (v: DeclaredVocabulary, file: string): LocatedVocabulary => {
+  const at = <T>(key: string, list: readonly T[]) => list.map((value, i) => ({ value, file, path: [key, i] }));
+  return { eventTypes: at("eventTypes", v.eventTypes), linkTypes: at("linkTypes", v.linkTypes), attributes: at("attributes", v.attributes), recordKinds: at("recordKinds", v.recordKinds) };
+};
+
 /** Minutes for an action's time spec: literal, or a key into a world-rules section. */
 export function resolveTimeSpec(spec: TimeSpec, section: Readonly<Record<string, number>>): number | undefined {
   return typeof spec === "number" ? spec : section[spec.rule];
@@ -228,6 +257,7 @@ export function buildCase(
   worldRules: WorldRules,
   campaignInput: unknown = emptyCampaignContext(),
   standardActions: readonly ActionDef[] = [],
+  sharedVocabulary: DeclaredVocabulary = NO_DECLARATIONS,
 ): LoadResult {
   const errors: LoadError[] = [];
 
@@ -292,7 +322,7 @@ export function buildCase(
           continue;
         }
         const name = key as CollectionName;
-        const schema = COLLECTIONS[name];
+        const schema: z.ZodType = root && name === "characters" ? SettingCharacter : COLLECTIONS[name];
         items.forEach((item: unknown, i: number) => {
           const r = schema.safeParse(item);
           if (r.success) {
@@ -323,11 +353,12 @@ export function buildCase(
 
   if (!manifestResult.success || !campaignResult.success) return { ok: false, errors };
 
-  // Plate states come from the setting, or from the case when it has none: never both.
-  if (setting?.manifest.plates && manifestResult.data.plates) {
-    errors.push({ file: raw.manifest.path, path: "plates", message: `The setting "${setting.manifest.id}" already sets plates: a case in a setting doesn't set its own` });
+  // Plate states come from the setting, or from the case when it has none. The town's residents
+  // have the same plates in every case, so a case in a setting doesn't set its own.
+  if (setting && manifestResult.data.plates) {
+    errors.push({ file: raw.manifest.path, path: "plates", message: `A case in a setting doesn't set its own plates: they are the town's (settings/${setting.manifest.id}/setting.json)` });
   }
-  const plates = setting?.manifest.plates ?? manifestResult.data.plates;
+  const plates = setting ? setting.manifest.plates : manifestResult.data.plates;
   const firstVehicle = collections.entities.find((l) => l.value.kind === "vehicle") ?? collections.generators.find((l) => l.value.type === "vehicle_traffic");
   if (firstVehicle && !plates) {
     errors.push({
@@ -338,8 +369,22 @@ export function buildCase(
   }
 
   const parsed: ParsedCase = { manifest: manifestResult.data, setting, collections, campaign: campaignResult.data, standardActions };
-  errors.push(...checkIntegrity(parsed, new Set(worldRules.interviews?.topics.map((t) => t.id as string))));
-  const vocabulary = checkVocabulary(parsed);
+  const shared = locate(sharedVocabulary, SHARED_VOCABULARY);
+  const { vocabulary: names, errors: nameErrors } = buildVocabulary({
+    eventTypes: [...shared.eventTypes, ...collections.eventTypes],
+    linkTypes: [...shared.linkTypes, ...collections.linkTypes],
+    attributes: [...shared.attributes, ...collections.attributes],
+    recordKinds: [...shared.recordKinds, ...collections.recordKinds],
+  });
+  errors.push(...nameErrors);
+  const root = setting?.root;
+  errors.push(...applyAdditions(collections.additions, collections.entities, collections.characters, (file) => root !== undefined && file.startsWith(`${root}/`), names));
+  const { t0Calendar } = manifestResult.data;
+  if (setting?.manifest.asOf !== undefined && t0Calendar !== undefined && minutesBetween(t0Calendar, `${setting.manifest.asOf}T00:00`) > 0) {
+    errors.push({ file: raw.manifest.path, path: "t0Calendar", message: `The case starts before ${setting.manifest.asOf}, the date its setting's ages and records count from (asOf in ${setting.root}/setting.json). Set asOf to the earliest date any case there needs` });
+  }
+  errors.push(...checkIntegrity(parsed, names, new Set(worldRules.interviews?.topics.map((t) => t.id as string))));
+  const vocabulary = checkVocabulary(parsed, names);
   errors.push(...vocabulary.errors);
   const warnings = [...vocabulary.warnings];
 
@@ -350,14 +395,14 @@ export function buildCase(
     for (const { value: g, file, path } of collections.generators) {
       generatorDef(g.type).checkRules(g, effectiveRules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
     }
-    errors.push(...checkRuleKeys(parsed, effectiveRules));
+    errors.push(...checkRuleKeys(parsed, effectiveRules, names));
     const interviews = checkInterviews(parsed, effectiveRules.interviews);
     errors.push(...interviews.errors);
     warnings.push(...interviews.warnings);
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, case: { ...assemble(parsed, effectiveRules), warnings, vocabularyUse: vocabulary.use } };
+  return { ok: true, case: { ...assemble(parsed, effectiveRules), warnings, vocabulary: names, vocabularyUse: vocabulary.use } };
 }
 
 /**
@@ -368,7 +413,7 @@ export function buildCase(
  *  - records held at the start can be made, and authored descriptions agree with themselves
  *  - a retention override for a key other than a source type is named by some source (`attrs.retention`)
  */
-function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
+function checkRuleKeys(parsed: ParsedCase, rules: WorldRules, vocabulary: CaseVocabulary): LoadError[] {
   const errors: LoadError[] = [];
   const actions: Located<ActionDef>[] = [
     ...parsed.collections.actions,
@@ -405,8 +450,12 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
   }
   const listed = parsed.manifest.subsystems.map((s) => SUBSYSTEMS[s]).filter((s) => s !== undefined);
   const located = [...parsed.collections.entities, ...parsed.collections.characters];
-  for (const { value: e, file, path } of located) {
-    for (const s of listed) s.checkEntity?.(e, rules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
+  const report = (l: Located<unknown>, part: DataPath, message: string) => {
+    const { file, path } = place(l, part);
+    errors.push({ file, path: formatPath(path), message });
+  };
+  for (const l of located) {
+    for (const s of listed) s.checkEntity?.(l.value, rules, (p, message) => report(l, p, message), vocabulary);
   }
   const where = new Map(located.map((l) => [l.value.id as string, l]));
   for (const s of listed) {
@@ -415,7 +464,8 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
       rules,
       (id, p, message) => {
         const l = where.get(id);
-        errors.push({ file: l?.file ?? "manifest.json", path: formatPath([...(l?.path ?? []), ...p]), message });
+        if (l) report(l, p, message);
+        else errors.push({ file: "manifest.json", path: formatPath(p), message });
       },
     );
   }
@@ -428,10 +478,11 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
     else if (!listed.some((s) => s.recordTypes?.includes(e.type))) at(`No subsystem listed in manifest.json keeps a record of "${e.type}" events`);
   });
   // A description's parts must agree: cameras show the build, and licenses show all three.
-  for (const { value: ch, file, path } of parsed.collections.characters) {
+  for (const l of parsed.collections.characters) {
+    const ch = l.value;
     const [height, weight, build] = [PERSON_ATTR.height, PERSON_ATTR.weight, PERSON_ATTR.build].map((k) => ch.attrs[k]);
     if (typeof weight !== "number") continue;
-    const at = (message: string) => errors.push({ file, path: formatPath([...path, "attrs", PERSON_ATTR.weight]), message });
+    const at = (message: string) => report(l, ["attrs", PERSON_ATTR.weight], message);
     if (typeof height !== "number") at("A weight needs a height (attrs.heightCm) to go with it");
     else if (build !== undefined && build !== buildFor(height, weight)) at(`${weight} kg at ${height} cm is a ${buildFor(height, weight)} build, not ${String(build)}`);
   }
@@ -448,18 +499,16 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules): LoadError[] {
       });
     }
   }
-  for (const { value: e, file, path } of parsed.collections.entities) {
-    const key = e.attrs["retention"];
+  for (const l of parsed.collections.entities) {
+    const key = l.value.attrs["retention"];
     if (key === undefined) continue;
-    if (typeof key !== "string") errors.push({ file, path: formatPath([...path, "attrs", "retention"]), message: "retention names a world-rules retention key (a string)" });
-    else if (rules.retention[key] === undefined) {
-      errors.push({ file, path: formatPath([...path, "attrs", "retention"]), message: `World rules (after overrides) have no retention.${key}` });
-    }
+    if (typeof key !== "string") report(l, ["attrs", "retention"], "retention names a world-rules retention key (a string)");
+    else if (rules.retention[key] === undefined) report(l, ["attrs", "retention"], `World rules (after overrides) have no retention.${key}`);
   }
   return errors;
 }
 
-function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, "warnings" | "vocabularyUse"> {
+function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, "warnings" | "vocabularyUse" | "vocabulary"> {
   const c = parsed.collections;
 
   const knowledgeByChar = new Map<string, Character["knowledge"]>();
@@ -473,7 +522,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, 
   }
 
   // A vehicle's plate is from the home state unless it says otherwise.
-  const plates = parsed.setting?.manifest.plates ?? parsed.manifest.plates;
+  const plates = parsed.setting ? parsed.setting.manifest.plates : parsed.manifest.plates;
   const entities = new Map<string, Entity | Character>();
   for (const { value: e } of c.entities) {
     const fill = e.kind === "vehicle" && plates && e.attrs[VEHICLE_ATTR.plateState] === undefined;

@@ -13,6 +13,8 @@ import type { IdentifierFormat } from "../subsystems/vocab-types";
  *
  * Phone numbers: only digits count, so spaces and dashes don't matter. In a typed pattern `?` is
  * one digit and `*` any run.
+ *
+ * Accounts: the last four digits, which is all a receipt shows. Others can share them.
  */
 
 export interface IdentifierMatch {
@@ -53,6 +55,7 @@ const MATCHERS: Readonly<Record<IdentifierFormat, (recordValue: string, pattern:
   plate: plateCouldBe,
   name: sameName,
   phone: sameNumber,
+  account: sameNumber,
 };
 
 /** Whether a record's value of this format could be `pattern` (an entity's identifier, or a typed pattern). */

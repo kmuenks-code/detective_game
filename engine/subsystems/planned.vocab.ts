@@ -8,7 +8,6 @@ import { refsIn, type EventTypeDef, type Vocabulary } from "./vocab-types";
  * When a subsystem is built, its vocabulary moves into its SubsystemDef.
  */
 
-const colocated = (doc: string): EventTypeDef => ({ presence: "colocated", doc });
 const remote = (doc: string): EventTypeDef => ({ presence: "remote", doc });
 const text = z.string().min(1);
 
@@ -29,29 +28,10 @@ export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
     },
   },
   {
-    owner: "travel",
-    sourceTypes: { travel: { doc: "Ticketing or trip records (bus, train, rideshare)." } },
-    eventTypes: {
-      ticket_purchase: colocated("A ticket is bought."),
-      bus_departure: colocated("A bus departs (with its passengers)."),
-    },
-  },
-  {
     owner: "social",
     eventTypes: {
       social_post: remote("A post on a social platform."),
       posts_deleted: remote("Posts are deleted."),
-    },
-  },
-  {
-    owner: "financial",
-    attrs: [
-      { name: "type", kinds: ["account"], schema: text, doc: "Account type (checking, savings, card, business)." },
-      { name: "balance", kinds: ["account"], schema: z.number(), doc: "Balance at T0." },
-    ],
-    eventTypes: {
-      card_transaction: colocated("A card payment at a merchant."),
-      cash_deposit: remote("A cash deposit to an account."),
     },
   },
   {
@@ -66,6 +46,5 @@ export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
     },
   },
   { owner: "search_ops", eventTypes: {} },
-  { owner: "institutional", eventTypes: {} },
   { owner: "physical", eventTypes: {} },
 ];

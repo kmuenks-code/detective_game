@@ -54,7 +54,7 @@ export function listCases(): CaseEntry[] {
     out.push({
       id: typeof m.id === "string" ? m.id : dir,
       title: typeof m.title === "string" ? m.title : dir,
-      files: { case: raw, worldRules: rules("world-rules.json"), actions: rules("actions.json") },
+      files: { case: raw, worldRules: rules("world-rules.json"), actions: rules("actions.json"), vocabulary: rules("vocabulary.json") },
     });
   }
   return out;

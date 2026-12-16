@@ -56,9 +56,8 @@ describe("business records", () => {
     const all = held(books(rt, -2900, -1), "business_records");
     expect(new Set(all.map((v) => v.subtype))).toEqual(new Set(["order", "shift"]));
     expect(held(books(rt, -2900, -1, "shift"), "business_records").every((v) => v.subtype === "shift")).toBe(true);
-    // The bakery keeps no tickets: the kind can be asked for, and there are none.
-    const none = books(rt, -2900, -1, "maintenance_ticket");
-    expect(none.player.inbox.at(-1)!.notes).toEqual([{ code: "no_records" }]);
+    // No source the player knows keeps tickets, so they aren't among the choices.
+    expect(() => books(rt, -2900, -1, "maintenance_ticket")).toThrow(/"maintenance_ticket" is not one of the choices \(shift, order\)/);
   });
 
   it("check each event's payload, and sources that keep nothing", () => {

@@ -1,8 +1,9 @@
 import { readCaseDir, readJsonFile } from "../compiler/read-case";
 import { bakeCase, type BakedCase } from "../engine/bake/bake";
-import { buildCase, parseStandardActions, parseWorldRules, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
+import { buildCase, parseSharedVocabulary, parseStandardActions, parseWorldRules, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
 import type { ActionDef } from "../engine/model/action";
 import type { LoadError } from "../engine/load/errors";
+import type { VocabularyFile } from "../engine/model/vocabulary";
 import type { WorldRules } from "../engine/model/world-rules";
 import type { Command } from "../engine/runtime/commands";
 import { makeRuntime, startGame, step, type GameOptions, type GameState, type Runtime } from "../engine/runtime/game";
@@ -18,6 +19,16 @@ export function loadStandardActions(): ActionDef[] {
   const { actions, errors } = parseStandardActions(file!);
   if (!actions) throw new Error(JSON.stringify(errors));
   return actions;
+}
+
+export const VOCABULARY_PATH = "rules/vocabulary.json";
+
+export function loadSharedVocabulary(): VocabularyFile {
+  const { file, error } = readJsonFile(VOCABULARY_PATH, VOCABULARY_PATH);
+  if (error) throw new Error(error.message);
+  const { vocabulary, errors } = parseSharedVocabulary(file!);
+  if (!vocabulary) throw new Error(JSON.stringify(errors));
+  return vocabulary;
 }
 
 export function loadWorldRules(): WorldRules {
@@ -46,14 +57,14 @@ export function fileData(raw: RawCaseFiles, path: string): any {
 
 /** Loads raw case files, throwing on any load error. */
 export function loadRaw(raw: RawCaseFiles, rules: WorldRules = loadWorldRules(), campaign?: unknown): LoadedCase {
-  const r = buildCase(raw, rules, campaign, loadStandardActions());
+  const r = buildCase(raw, rules, campaign, loadStandardActions(), loadSharedVocabulary());
   if (!r.ok) throw new Error(formatErrors(r.errors));
   return r.case;
 }
 
 /** The load errors of raw case files (empty if it loads). */
 export function loadErrors(raw: RawCaseFiles, rules: WorldRules = loadWorldRules()): LoadError[] {
-  const r = buildCase(raw, rules, undefined, loadStandardActions());
+  const r = buildCase(raw, rules, undefined, loadStandardActions(), loadSharedVocabulary());
   return r.ok ? [] : r.errors;
 }
 

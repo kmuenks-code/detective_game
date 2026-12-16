@@ -24,7 +24,7 @@ import { Whereabouts, daysOf, endsAfterItStarts, hoursOn, hoursShape } from "./w
  * door after closing time, the last of them arms the alarm, after that.
  *
  * From T0 on records still name everyone, but the events don't place them: what they do
- * then depends on the player. `absentFrom` is for someone who stays on the schedule but stops coming.
+ * then depends on the player. Someone who has died stops coming. `absentFrom` is for someone who stays on the schedule but stops coming.
  */
 
 const ShiftLine = z
@@ -92,7 +92,7 @@ function generate(configs: readonly StaffActivityConfig[], ctx: GeneratorContext
       where.add(ev);
     };
     const there = (p: string, t: number, absentFrom?: number) =>
-      (absentFrom === undefined || t < absentFrom) && (t >= 0 || where.canBeAt(p as CharId, c.location, t));
+      (absentFrom === undefined || t < absentFrom) && (t >= 0 ? !where.dead(p, t) : where.canBeAt(p as CharId, c.location, t));
     const use = (person: string, t: number, system: string, action: string) =>
       add({ t, type: ACCESS, actors: t < 0 ? [person] : [], payload: { system, action, user: person } });
 

@@ -28,6 +28,16 @@ function heightText(cm: number): string {
   return `${Math.floor(inches / 12)}'${inches % 12}" (${cm} cm), ${heightBand(cm)}`;
 }
 
+/** `$1,234.50`, with a minus for money out. */
+export function moneyText(dollars: number): string {
+  const cents = Math.round(Math.abs(dollars) * 100);
+  const whole = String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+$)/g, ",");
+  return `${dollars < 0 && cents > 0 ? "−" : ""}$${whole}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+/** The last digits of an account, as a receipt shows them. */
+export const accountText = (ending: string): string => `••${ending}`;
+
 /** The raw value of a column: fixed columns from the record, others from its data. */
 export function rawValue(v: EvidenceView, key: string): unknown {
   switch (key) {
@@ -63,6 +73,8 @@ export function cellValues(v: EvidenceView, c: ColumnSpec, ctx: QueryContext): s
     if (c.format === "enum" && typeof y === "string") return y.replace(/_/g, " ");
     if (c.format === "height" && typeof y === "number") return heightText(y);
     if (c.format === "weight" && typeof y === "number") return `${Math.round(y / 0.45359237)} lb (${y} kg)`;
+    if (c.format === "money" && typeof y === "number") return moneyText(y);
+    if (c.format === "account" && typeof y === "string") return accountText(y);
     return typeof y === "object" ? JSON.stringify(y) : String(y);
   };
   const list = Array.isArray(x) ? x.map(one) : [one(x)];
@@ -93,7 +105,7 @@ export function summary(v: EvidenceView, ctx: QueryContext): string {
 /** The value a column sorts by: numbers for times and numbers, else the shown text. */
 export function sortValue(v: EvidenceView, c: ColumnSpec, ctx: QueryContext): number | string | undefined {
   const x = rawValue(v, c.key);
-  if (c.format === "time" || c.format === "number" || c.format === "height" || c.format === "weight") return typeof x === "number" ? x : undefined;
+  if (c.format === "time" || c.format === "number" || c.format === "height" || c.format === "weight" || c.format === "money") return typeof x === "number" ? x : undefined;
   const t = cellText(v, c, ctx);
   return t === EMPTY ? undefined : t.toLowerCase();
 }

@@ -1,16 +1,14 @@
 import type { EventTemplate, WorldEvent } from "../model/event";
 import type { EntityKind } from "../model/ids";
 import {
-  EVENT_TYPE_REGISTRY,
   KNOWN_SUBSYSTEMS,
-  LINK_REGISTRY,
   SOURCE_TYPE_REGISTRY,
-  attrsFor,
   isImplemented,
   suggest,
 } from "../subsystems/vocabulary";
+import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 import type { ParsedCase } from "./case-package";
-import { formatPath, type DataPath, type LoadError } from "./errors";
+import { formatPath, place, type DataPath, type LoadError, type Located } from "./errors";
 
 const MANIFEST = "manifest.json";
 
@@ -23,14 +21,15 @@ export interface VocabularyReport {
 
 /**
  * Checked vocabulary (DESIGN §9 milestone 4). Every event type, entity attribute, link type and
- * source type the case uses must be registered by some subsystem:
+ * source type the case uses must be registered by some subsystem, or declared as data (a
+ * `vocabulary/` folder, or rules/vocabulary.json):
  *   - an unknown name is an error (with the closest registered name), so a typo can't hide evidence
  *   - an attribute value must match its registered schema
  *   - a link must join the kinds of entity it is registered for
  *   - a name owned by a built subsystem the manifest doesn't list is a warning (its records won't exist)
  * Names owned by subsystems that aren't built yet are accepted; `case:check` lists them.
  */
-export function checkVocabulary(parsed: ParsedCase): VocabularyReport {
+export function checkVocabulary(parsed: ParsedCase, vocabulary: CaseVocabulary): VocabularyReport {
   const { manifest, collections: c } = parsed;
   const errors: LoadError[] = [];
   const err = (file: string, path: DataPath, message: string) => errors.push({ file, path: formatPath(path), message });
@@ -50,53 +49,57 @@ export function checkVocabulary(parsed: ParsedCase): VocabularyReport {
   c.entities.forEach((l) => kinds.set(l.value.id, l.value.kind));
   c.characters.forEach((l) => kinds.set(l.value.id, "character"));
 
-  const entity = (e: { id: string; kind: EntityKind; attrs: Record<string, unknown>; links: readonly { rel: string; to: string }[] }, file: string, path: DataPath) => {
+  const entity = (e: { id: string; kind: EntityKind; attrs: Record<string, unknown>; links: readonly { rel: string; to: string }[] }, l0: Located<unknown>) => {
+    const at = (part: DataPath, message: string) => {
+      const { file, path } = place(l0, part);
+      err(file, path, message);
+    };
     const sourceTypeRaw = e.attrs["sourceType"];
     const sourceType = typeof sourceTypeRaw === "string" ? sourceTypeRaw : undefined;
     if (e.kind === "source") {
-      if (sourceType === undefined) err(file, [...path, "attrs"], `A source needs attrs.sourceType${suggest("", SOURCE_TYPE_REGISTRY.keys())}`);
+      if (sourceType === undefined) at(["attrs"], `A source needs attrs.sourceType${suggest("", SOURCE_TYPE_REGISTRY.keys())}`);
       else {
         const st = SOURCE_TYPE_REGISTRY.get(sourceType);
-        if (!st) err(file, [...path, "attrs", "sourceType"], `Unknown source type "${sourceType}"${suggest(sourceType, SOURCE_TYPE_REGISTRY.keys())}`);
+        if (!st) at(["attrs", "sourceType"], `Unknown source type "${sourceType}"${suggest(sourceType, SOURCE_TYPE_REGISTRY.keys())}`);
         else use(st.owner, `sourceType ${sourceType}`);
       }
     }
-    const allowed = attrsFor(e.kind, sourceType);
+    const allowed = vocabulary.attrsFor(e.kind, sourceType);
     for (const [name, value] of Object.entries(e.attrs)) {
       const a = allowed.find((x) => x.def.name === name);
       if (!a) {
         const noun = e.kind === "source" && sourceType ? `${sourceType} source` : e.kind.replace("_", " ");
         const what = `${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun}`;
-        err(file, [...path, "attrs", name], `Unknown attribute "${name}" for ${what}${suggest(name, allowed.map((x) => x.def.name))}`);
+        at(["attrs", name], `Unknown attribute "${name}" for ${what}${suggest(name, allowed.map((x) => x.def.name))}`);
         continue;
       }
       use(a.owner, `attrs.${name}`);
       const r = a.def.schema.safeParse(value);
-      if (!r.success) err(file, [...path, "attrs", name], `attrs.${name}: ${r.error.issues[0]?.message ?? "invalid value"}`);
+      if (!r.success) at(["attrs", name], `attrs.${name}: ${r.error.issues[0]?.message ?? "invalid value"}`);
     }
     e.links.forEach((l, i) => {
-      const def = LINK_REGISTRY.get(l.rel);
+      const def = vocabulary.links.get(l.rel);
       if (!def) {
-        err(file, [...path, "links", i, "rel"], `Unknown link type "${l.rel}"${suggest(l.rel, LINK_REGISTRY.keys())}`);
+        at(["links", i, "rel"], `Unknown link type "${l.rel}"${suggest(l.rel, vocabulary.links.keys())}`);
         return;
       }
       use(def.owner, `link ${l.rel}`);
       if (!def.def.from.includes(e.kind)) {
-        err(file, [...path, "links", i, "rel"], `"${l.rel}" links go from ${def.def.from.join(" / ")}, not from a ${e.kind}`);
+        at(["links", i, "rel"], `"${l.rel}" links go from ${def.def.from.join(" / ")}, not from a ${e.kind}`);
       }
       const toKind = kinds.get(l.to);
       if (toKind && !def.def.to.includes(toKind)) {
-        err(file, [...path, "links", i, "to"], `"${l.rel}" links go to ${def.def.to.join(" / ")}, not to a ${toKind}`);
+        at(["links", i, "to"], `"${l.rel}" links go to ${def.def.to.join(" / ")}, not to a ${toKind}`);
       }
     });
   };
 
-  c.entities.forEach((l) => entity(l.value, l.file, l.path));
-  c.characters.forEach((l) => entity(l.value, l.file, l.path));
+  c.entities.forEach((l) => entity(l.value, l));
+  c.characters.forEach((l) => entity(l.value, l));
 
   const eventType = (e: Pick<WorldEvent | EventTemplate, "type">, file: string, path: DataPath) => {
-    const reg = EVENT_TYPE_REGISTRY.get(e.type);
-    if (!reg) err(file, [...path, "type"], `Unknown event type "${e.type}"${suggest(e.type, EVENT_TYPE_REGISTRY.keys())}`);
+    const reg = vocabulary.eventTypes.get(e.type);
+    if (!reg) err(file, [...path, "type"], `Unknown event type "${e.type}"${suggest(e.type, vocabulary.eventTypes.keys())}`);
     else use(reg.owner, e.type);
   };
   c.events.forEach((l) => eventType(l.value, l.file, l.path));

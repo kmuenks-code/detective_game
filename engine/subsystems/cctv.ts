@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
-import { eventTypeDef, placementsOf } from "../model/event-types";
+import { placementsOf } from "../model/event-types";
 import type { WorldEvent } from "../model/event";
 import type { CharId, EntityId, EvtId, LocId, SubsystemId } from "../model/ids";
 import { parseId } from "../model/ids";
@@ -128,16 +128,17 @@ const cctvPull: Resolver = (input, world) => {
   const events = world.events().filter((e) => e.t <= input.requestedAt);
   const outages = outagesOf(events, cam.id, from, to);
   const evidence: EvidenceDraft[] = gapDrafts(CCTV, cam, outages, from, to, reliability);
+  const { vocabulary } = world.baked;
   const seed = world.baked.bake.seed;
 
   // 1. Every sighting: one per subject, place and event.
   const sightings: Sighting[] = [];
   for (const e of events) {
-    if (e.type === "source_outage" || eventTypeDef(e.type)?.observable === false) continue;
+    if (e.type === "source_outage" || vocabulary.eventType(e.type)?.observable === false) continue;
     const hasVehicle = e.actors.some((a) => parseId(a)?.kind === "veh");
-    const hideOccupants = hasVehicle && eventTypeDef(e.type)?.occupantsHidden === true;
+    const hideOccupants = hasVehicle && vocabulary.eventType(e.type)?.occupantsHidden === true;
     const seen = new Set<string>();
-    for (const p of placementsOf(e)) {
+    for (const p of placementsOf(vocabulary, e)) {
       if (!covered.has(p.location as LocId) || p.tEnd < from || p.t > to) continue;
       const kind = parseId(p.entity)?.kind;
       if (kind !== "veh" && kind !== "char") continue;
@@ -253,7 +254,7 @@ export function checkSourceProvenance(i: ProvenanceInput, projected: (e: WorldEv
       out.push(`${e.id} (${e.type}) is not something ${src.id} records`);
       continue;
     }
-    const at = placementsOf(e).filter((p) => covered.has(p.location as LocId));
+    const at = placementsOf(i.baked.vocabulary, e).filter((p) => covered.has(p.location as LocId));
     if (at.length === 0) {
       out.push(`${e.id} happened at no place ${src.id} covers`);
       continue;
@@ -302,5 +303,5 @@ export const CCTV_SUBSYSTEM: SubsystemDef = {
     if (coveredLocations(e).size === 0) err(["links"], `A camera needs at least one "covers" link to a place`);
   },
   checkProvenance: (i) =>
-    checkSourceProvenance(i, (e) => eventTypeDef(e.type)?.observable !== false && e.type !== "source_outage"),
+    checkSourceProvenance(i, (e) => i.baked.vocabulary.eventType(e.type)?.observable !== false && e.type !== "source_outage"),
 };

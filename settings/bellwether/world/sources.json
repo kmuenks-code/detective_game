@@ -61,6 +61,12 @@
     { "id": "campaign:src.tower_orchard", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Orchard Rd area", "description": "Cell tower area: the streets around Orchard Rd", "homes": 4, "jobs": 1, "note": "DRAFT (milestone 8b report)" }, "links": [] },
     { "id": "campaign:src.tower_route9", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Route 9 area", "description": "Cell tower area: Route 9 on the edge of town", "homes": 1, "jobs": 3, "note": "DRAFT (milestone 8b report)" }, "links": [] },
     { "id": "campaign:src.tower_harlan", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Harlan County, along CR-14", "description": "Cell tower area: County Road 14 and the country around it", "homes": 0.5, "jobs": 0, "note": "DRAFT (milestone 8b report)" }, "links": [] },
-    { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "travel", "description": "Bus ticket sales" }, "links": [{ "rel": "owned_by", "to": "campaign:org.bus_line" }] }
+    { "id": "campaign:src.bus_ticketing", "kind": "source", "attrs": { "sourceType": "ticketing", "name": "Bus line ticketing", "description": "Bus ticket sales and departures" }, "links": [{ "rel": "covers", "to": "campaign:loc.bus_depot" }, { "rel": "owned_by", "to": "campaign:org.bus_line" }] },
+    { "id": "campaign:src.bank", "kind": "source", "attrs": { "sourceType": "bank_records", "name": "Bank records" }, "links": [] },
+    { "id": "campaign:src.propane_orders", "kind": "source", "attrs": { "sourceType": "business_records", "name": "Propane company order book", "keeps": ["order"], "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "covers", "to": "campaign:loc.harlan_propane" }, { "rel": "owned_by", "to": "campaign:org.harlan_propane" }] },
+    { "id": "campaign:src.harlan_er_desk", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "hospital", "name": "Harlan County ER", "note": "DRAFT (milestone 8c report)" }, "links": [] },
+    { "id": "campaign:src.county_jail", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "jail", "name": "County jail", "note": "DRAFT (milestone 8c report)" }, "links": [] },
+    { "id": "campaign:src.shelter", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "shelter", "name": "Bellwether shelter", "note": "DRAFT (milestone 8c report)" }, "links": [] },
+    { "id": "campaign:src.morgue", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "morgue", "name": "County morgue", "note": "DRAFT (milestone 8c report)" }, "links": [] }
   ]
 }
