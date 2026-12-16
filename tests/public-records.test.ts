@@ -10,7 +10,7 @@ import type { Character } from "../engine/model/character";
 import type { Command } from "../engine/runtime/commands";
 import { step, type GameState, type Runtime } from "../engine/runtime/game";
 import { Session } from "../engine/session";
-import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V } from "./helpers";
+import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V, requests } from "./helpers";
 
 /** Public registers (milestone 8d): deeds, businesses, professional licenses, courts, other filings. */
 
@@ -18,7 +18,7 @@ const id = (s: string) => `case-000:${s}`;
 const EVENTS = "truth/public.json";
 const ACT = (action: string, query: object, extra: object = {}): Command => ({ type: "act", action: `campaign:act.${action}`, query, citations: [], ...extra }) as never;
 const held = (s: GameState, subtype: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype);
-const inbox = (s: GameState) => s.player.inbox.flatMap((i) => i.notes);
+const inbox = (s: GameState) => requests(s).flatMap((i) => i.notes);
 /** What a search comes back with besides records. */
 const notes = (on: Runtime, c: Command) => {
   const r = step(on, run(on, []), c);

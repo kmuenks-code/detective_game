@@ -1,10 +1,10 @@
 {
   "entities": [
     { "id": "case-000:loc.bakery", "kind": "location", "attrs": { "name": "Bakery" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
-    { "id": "case-000:loc.main_street", "kind": "location", "attrs": { "name": "Main Street" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
+    { "id": "case-000:loc.main_street", "kind": "location", "attrs": { "name": "Main Street", "doors": 6 }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_town" }] },
     { "id": "case-000:loc.river_lot", "kind": "location", "attrs": { "name": "River parking lot" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
     { "id": "case-000:loc.impound_lot", "kind": "location", "attrs": { "name": "Impound lot" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_river" }] },
-    { "id": "case-000:loc.employee_home", "kind": "location", "attrs": { "private": true, "name": "Employee's flat" }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_hill" }] },
+    { "id": "case-000:loc.employee_home", "kind": "location", "attrs": { "private": true, "name": "Employee's flat", "address": "12 Hill Road", "doors": 2 }, "links": [{ "rel": "served_by", "to": "case-000:src.tower_hill" }] },
     {
       "id": "case-000:org.bakery",
       "kind": "organization",

@@ -31,9 +31,9 @@
     { "id": "case-001:acct.pruitt_business", "kind": "account", "attrs": { "type": "business" }, "links": [{ "rel": "held_by", "to": "campaign:org.pruitt_towing" }] },
     { "id": "case-001:acct.bus_passenger", "kind": "account", "attrs": { "type": "checking" }, "links": [{ "rel": "held_by", "to": "case-001:char.bus_passenger" }] },
 
-    { "id": "case-001:social.daniel", "kind": "social_account", "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }] },
-    { "id": "case-001:social.kendra", "kind": "social_account", "links": [{ "rel": "owned_by", "to": "case-001:char.kendra" }] },
-    { "id": "case-001:social.kendra_friend", "kind": "social_account", "links": [{ "rel": "owned_by", "to": "case-001:char.kendra_friend" }] },
+    { "id": "case-001:social.daniel", "kind": "social_account", "attrs": { "note": "Platform: DRAFT (milestone 8e report)" }, "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }, { "rel": "on_platform", "to": "campaign:src.circles" }] },
+    { "id": "case-001:social.kendra", "kind": "social_account", "attrs": { "note": "Platform: DRAFT (milestone 8e report)" }, "links": [{ "rel": "owned_by", "to": "case-001:char.kendra" }, { "rel": "on_platform", "to": "campaign:src.shortwave" }, { "rel": "connected_to", "to": "case-001:social.kendra_friend" }] },
+    { "id": "case-001:social.kendra_friend", "kind": "social_account", "attrs": { "note": "Platform: DRAFT (milestone 8e report)" }, "links": [{ "rel": "owned_by", "to": "case-001:char.kendra_friend" }, { "rel": "on_platform", "to": "campaign:src.shortwave" }] },
 
     { "id": "case-001:obj.envelope", "kind": "object", "attrs": { "description": "Sealed envelope: printed photos of the dispensing log, a list of pickup dates and truck numbers" }, "initialLocation": "case-001:loc.erin_house" },
     { "id": "case-001:obj.daniel_wallet", "kind": "object", "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }] },

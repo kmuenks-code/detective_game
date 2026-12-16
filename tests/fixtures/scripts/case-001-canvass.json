@@ -1,0 +1,6 @@
+{
+  "description": "A canvass of Linden Court finds the neighbor who saw a tow truck and a man in a company jacket.",
+  "commands": [
+    {"type":"act","action":"campaign:act.canvass","target":"campaign:loc.linden_court"}
+  ]
+}

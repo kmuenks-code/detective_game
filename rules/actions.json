@@ -20,6 +20,51 @@
       "resolve": "interview"
     },
     {
+      "id": "campaign:act.canvass",
+      "label": "Canvass",
+      "subsystem": "canvass",
+      "timeCost": { "rule": "canvass" },
+      "target": { "kinds": ["location"] },
+      "onSite": true,
+      "resolve": "canvass"
+    },
+    {
+      "id": "campaign:act.find_accounts",
+      "label": "Find social media accounts",
+      "subsystem": "social",
+      "timeCost": { "rule": "social_search" },
+      "params": { "query": "social_name" },
+      "resolve": "find_accounts"
+    },
+    {
+      "id": "campaign:act.view_posts",
+      "label": "Read an account's posts",
+      "subsystem": "social",
+      "timeCost": { "rule": "social_search" },
+      "target": { "kinds": ["social_account"] },
+      "params": { "window": true },
+      "resolve": "view_posts"
+    },
+    {
+      "id": "campaign:act.search_posts",
+      "label": "Search public posts",
+      "subsystem": "social",
+      "timeCost": { "rule": "social_search" },
+      "params": { "window": true, "query": "social_words" },
+      "resolve": "search_posts"
+    },
+    {
+      "id": "campaign:act.request_account_records",
+      "label": "Request account records from the platform",
+      "subsystem": "social",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "social_records" },
+      "target": { "kinds": ["social_account"] },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "platform_records"
+    },
+    {
       "id": "campaign:act.request_footage",
       "label": "Request camera footage",
       "subsystem": "cctv",
@@ -280,6 +325,7 @@
       "label": "Public appeal",
       "subsystem": "media",
       "timeCost": { "rule": "media_appeal" },
+      "target": { "kinds": ["character", "vehicle"] },
       "resolve": "media_appeal"
     }
   ]

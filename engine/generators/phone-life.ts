@@ -358,6 +358,14 @@ export class PhoneLife {
     return out.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
   }
 
+  /** Whether no ordinary call of a phone's touches [from, to], whatever the story has it doing. */
+  quiet(phone: string, from: GameTime, to: GameTime): boolean {
+    for (let day = this.dayOf(from - 60); day <= this.dayOf(to); day++) {
+      if (this.attemptsOf(phone, day).some((a) => a.type === CALL && a.t <= to && a.t + a.minutes >= from)) return false;
+    }
+    return true;
+  }
+
   private settle(a: Attempt, day: number, story: StoryLog): WorldEvent | undefined {
     if (story.silent(a.from, a.t)) return undefined;
     const span = { from: a.t, to: a.t + Math.max(1, a.minutes) };
@@ -541,6 +549,13 @@ export class PhoneLife {
     } as unknown as WorldEvent;
   }
 
+  /** Who someone is ordinarily in touch with. */
+  contactsOf(person: string): string[] {
+    const phone = this.carriedBy.get(person);
+    const others = phone === undefined ? [] : (this.contacts.get(phone) ?? []).map((c) => this.phones.get(c.other)?.person);
+    return [...new Set(others.filter((p) => p !== undefined && p !== person) as string[])].sort();
+  }
+
   /** The phone someone carries. */
   phoneOf(person: string): string | undefined {
     return this.carriedBy.get(person);
@@ -549,6 +564,23 @@ export class PhoneLife {
   /** Whether the one who carries a phone has work to go to. */
   hasJob(phone: string): boolean {
     return this.phones.get(phone)?.job !== undefined;
+  }
+
+  /** Whether someone is at their job at `t`: by the schedule, or else by the hours they ordinarily work. Undefined if nothing says. */
+  atWork(person: string, t: GameTime): boolean | undefined {
+    if (this.shiftsOf.has(person)) return this.onShift(person, t);
+    const p = this.phones.get(this.carriedBy.get(person) ?? "");
+    if (!this.config || !p) return undefined;
+    if (!p.job || isWeekend(clockAt(t, this.anchor).weekday)) return false;
+    const m = this.midnight(this.dayOf(t));
+    return t >= m + p.job.start && t < m + p.job.end;
+  }
+
+  /** Whether someone is at home at `t`, as far as their phone tells. Undefined if it doesn't. */
+  atHome(person: string, t: GameTime, story: StoryLog): boolean | undefined {
+    const p = this.phones.get(this.carriedBy.get(person) ?? "");
+    if (!this.config || p?.home === undefined || story.silent(p.id, t)) return undefined;
+    return this.atWork(person, t) !== true && this.stays(p.id, t, t, story).some((s) => s.area === p.home);
   }
 
   /** Whether the schedule has someone at work at `t`. */

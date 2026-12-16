@@ -24,7 +24,7 @@
     {
       "id": "case-001:rule.malicious_tip",
       "owner": "case-001:char.wade",
-      "description": "Once Stage 1 fires, Wade calls a tow driver, who phones the tip line 20 minutes later with a false Columbus sighting (3 hours after Stage 1; chosen). The claim sits in the payload until tips are evidence (engine gap G2, 3b report).",
+      "description": "Once Stage 1 fires, Wade calls a tow driver, who phones the tip line 20 minutes later with a false Columbus sighting (3 hours after Stage 1; chosen). The caller gives no name (words are DRAFT, milestone 8e report).",
       "trigger": { "ruleFired": "case-001:rule.threat_stage1" },
       "delay": "2h 40m",
       "effects": [
@@ -38,8 +38,9 @@
               "duration": "4m",
               "type": "tip_call",
               "actors": ["case-001:char.driver_b", "case-001:phone.driver_b"],
-              "payload": { "claim": "Saw Daniel at the Columbus bus station on Monday morning", "claims": ["case-001:fact.columbus_sighting"] },
-              "tags": ["red_herring"]
+              "payload": { "claim": "That missing guy, {case-001:char.daniel|Daniel Mercer}? I saw him at the {campaign:loc.columbus_station|Columbus bus station} Monday morning." },
+              "tags": ["red_herring"],
+              "conveys": ["case-001:fact.columbus_sighting"]
             }
           ]
         }

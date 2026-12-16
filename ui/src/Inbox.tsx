@@ -2,7 +2,7 @@ import type { PlayerState, Session } from "../../engine/public";
 import { noteText } from "./ActionPanel";
 import { labelOf } from "./useSession";
 
-/** Records requests that came back, newest first. "Show" narrows the evidence browser to one. */
+/** Requests that came back and calls to the tip line, newest first. "Show" narrows the evidence browser to one. */
 export function Inbox({ session, player, onShow }: { session: Session; player: PlayerState; onShow: (label: string, ids: readonly string[]) => void }) {
   const items = [...player.inbox].reverse();
   return (
@@ -21,6 +21,22 @@ export function Inbox({ session, player, onShow }: { session: Session; player: P
       {items.length === 0 && <p className="muted">Nothing yet.</p>}
       <ul className="inbox">
         {items.map((i, at) => {
+          if (i.kind === "tip") {
+            const tip = player.evidence[i.evidence[0]!]!.item;
+            const text = (key: string) => session.cellText(tip, session.columnsOf(tip).find((c) => c.key === key)!);
+            return (
+              <li key={player.inbox.length - at} className="tip">
+                <div>
+                  <span className="time">{session.formatTime(i.at)}</span> Tip from {tip.data["name"] ? `${text("name")}, ` : "a caller who gave no name, "}
+                  {tip.data["from"] ? text("from") : "number withheld"}
+                </div>
+                <div>“{text("tip")}”</div>
+                <button type="button" className="link" onClick={() => onShow(`Tip, ${session.formatTime(i.at)}`, i.evidence)}>
+                  Show
+                </button>
+              </li>
+            );
+          }
           const label = `${session.actionLabel(i.actionId)}${i.target ? `: ${labelOf(session, i.target)}` : ""}`;
           return (
             <li key={player.inbox.length - at}>

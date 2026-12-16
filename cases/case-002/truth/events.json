@@ -90,13 +90,34 @@
       "tags": ["background"]
     },
     {
-      "id": "case-002:evt.driver_flees_home",
+      "id": "case-002:evt.driver_flees_down_lane",
       "t": "D-1 21:40",
+      "tEnd": "D-1 21:45",
+      "type": "trip",
+      "actors": ["case-002:veh.pickup", "case-002:char.driver", "case-002:phone.driver"],
+      "location": "case-002:loc.farm_lane",
+      "payload": { "from": "case-002:loc.crossing", "mode": "drive" },
+      "tags": ["core"],
+      "facts": ["case-002:fact.pickup_on_farm_lane"]
+    },
+    {
+      "id": "case-002:evt.farmer_sees_pickup",
+      "t": "D-1 21:45",
+      "type": "sighting",
+      "actors": ["case-002:char.farmer", "case-002:veh.pickup", "case-002:phone.farmer"],
+      "unseen": ["case-002:char.driver"],
+      "location": "case-002:loc.farm_lane",
+      "tags": ["coincidental"],
+      "facts": ["case-002:fact.pickup_on_farm_lane"]
+    },
+    {
+      "id": "case-002:evt.driver_flees_home",
+      "t": "D-1 21:45",
       "tEnd": "D-1 21:52",
       "type": "trip",
       "actors": ["case-002:veh.pickup", "case-002:char.driver", "case-002:phone.driver"],
       "location": "case-002:loc.driver_home",
-      "payload": { "from": "case-002:loc.crossing", "mode": "drive" },
+      "payload": { "from": "case-002:loc.farm_lane", "mode": "drive" },
       "tags": ["core"]
     }
   ]

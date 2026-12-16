@@ -80,6 +80,11 @@ function playerDiff(prev: GameState, next: GameState): string[] {
   const learned = next.player.knownEntities.filter((id) => !known.has(id));
   if (learned.length) out.push(`learned      ${learned.join(", ")}`);
   for (const item of next.player.inbox.slice(prev.player.inbox.length)) {
+    if (item.kind === "tip") {
+      const tip = next.player.evidence[item.evidence[0]!]!.item.data;
+      out.push(`tip          ${t(item.at)}  from ${String(tip["from"] ?? "an unknown number")}${tip["name"] ? ` (${String(tip["name"])})` : ""}: “${String(tip["tip"])}”`);
+      continue;
+    }
     out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)${item.notes.map((n) => `; ${n.code}${n.code === "denied" ? ` (${n.reason})` : ""}`).join("")}`);
   }
   // What was said. The record an interview goes on in is the last one, or the one before a new one.

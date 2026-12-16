@@ -58,6 +58,29 @@
         { "factId": "case-001:fact.coercion", "text": "I owed {case-001:char.wade|Wade} money, a lot of it. He told {case-001:char.ruth|my mom} she could help him out, or I'd pay for it some other way." },
         { "factId": "case-001:fact.hiding_plan", "text": "It was {case-001:char.ruth|my mom} who said we had to get to {case-001:char.daniel|Daniel} first and hide him. She was trying to keep him alive." }
       ]
+    },
+    {
+      "character": "case-001:char.neighbor",
+      "note": "DRAFT (milestone 8e), for review.",
+      "statements": [
+        { "factId": "case-001:fact.tow_jacket_man", "text": "There was a man here {day} afternoon in one of those tow-company jackets." },
+        { "factId": "case-001:fact.tow_truck_on_linden", "text": "A tow truck, parked out front. Red, I think." }
+      ]
+    },
+    {
+      "character": "case-001:char.lyle",
+      "note": "DRAFT (milestone 8e), for review. His tip doesn't say whose cabin it is; this does.",
+      "opening": "You're calling about the cabin? I wondered if anybody would.",
+      "statements": [
+        { "factId": "case-001:fact.cabin_propane_order", "text": "{case-001:char.ruth|Ruth Kessler} wanted a rush fill at {case-001:loc.kessler_cabin|the Kessler cabin}, off County Road 14. I've never filled that tank in winter. Nobody goes up there." }
+      ]
+    },
+    {
+      "character": "case-001:char.depot_traveler",
+      "note": "DRAFT (milestone 8e), for review. His mistake is settled by the ticket records and the depot camera.",
+      "statements": [
+        { "factId": "case-001:fact.passenger_boarded_0540", "text": "A young guy with a duffel got on the 5:40 at {campaign:loc.bus_depot|the depot}. It was around {time}. I saw the picture of {case-001:char.daniel|the one who's missing}, and I thought: that's him." }
+      ]
     }
   ]
 }

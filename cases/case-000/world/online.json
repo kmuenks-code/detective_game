@@ -1,0 +1,24 @@
+{
+  "entities": [
+    { "id": "case-000:src.tip_line", "kind": "source", "attrs": { "sourceType": "tip_line", "name": "Tip line", "number": "555-0190" } },
+    { "id": "case-000:src.chatter", "kind": "source", "attrs": { "sourceType": "social_platform", "name": "Chatter", "popularity": 0.6 } },
+    { "id": "case-000:src.snapbook", "kind": "source", "attrs": { "sourceType": "social_platform", "name": "Snapbook", "popularity": 0.4 } },
+    {
+      "id": "case-000:social.employee",
+      "kind": "social_account",
+      "attrs": { "handle": "rolls_and_wheels", "shownName": "T. Employee" },
+      "links": [{ "rel": "owned_by", "to": "case-000:char.employee" }, { "rel": "on_platform", "to": "case-000:src.chatter" }, { "rel": "connected_to", "to": "case-000:social.neighbor" }]
+    },
+    {
+      "id": "case-000:social.neighbor",
+      "kind": "social_account",
+      "links": [{ "rel": "owned_by", "to": "case-000:char.neighbor" }, { "rel": "on_platform", "to": "case-000:src.chatter" }]
+    },
+    {
+      "id": "case-000:social.owner",
+      "kind": "social_account",
+      "attrs": { "privacy": "private" },
+      "links": [{ "rel": "owned_by", "to": "case-000:char.owner" }, { "rel": "on_platform", "to": "case-000:src.chatter" }]
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "t0DayNumber": 1,
   "seed": "case-001",
   "setting": "bellwether",
-  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "public_records", "media", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "physical"],
+  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "public_records", "media", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "canvass", "social", "tips", "physical"],
   "startLocation": "campaign:loc.police_station",
   "knownAtStart": [
     "case-001:char.erin",

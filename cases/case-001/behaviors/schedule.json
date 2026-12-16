@@ -1,6 +1,27 @@
 {
   "schedule": [
     {
+      "id": "case-001:sched.traveler_tip",
+      "description": "The depot traveler calls the tip line on Day 1, appeal or not (decided 2026-12-16). Time and words are DRAFT (milestone 8e report).",
+      "at": "D1 18:30",
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-001:evt.traveler_tip",
+              "duration": "4m",
+              "type": "tip_call",
+              "actors": ["case-001:char.depot_traveler", "case-001:phone.depot_traveler"],
+              "payload": { "claim": "I was at {campaign:loc.bus_depot|the bus depot} early Sunday. A young guy with a duffel got on the 5:40. I think it was {case-001:char.daniel|him, the one who's missing}." },
+              "tags": ["coincidental"],
+              "conveys": ["case-001:fact.passenger_boarded_0540"]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "case-001:sched.parking_ticket",
       "description": "Daniel's car gets a parking ticket in the depot lot (police records). The violation and the fine are DRAFT (milestone 8d report).",
       "at": "D1 10:00",

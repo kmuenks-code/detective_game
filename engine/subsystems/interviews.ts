@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CANVASS_EVENT } from "./canvass.vocab";
 import { INTERVIEW, INTERVIEWS_VOCABULARY } from "./interviews.vocab";
 import type { SubsystemDef } from "./types";
 
@@ -50,8 +51,8 @@ export const INTERVIEWS: SubsystemDef = {
     },
   },
   checkProvenance(i) {
-    const talk = i.events.find((e) => e.type === INTERVIEW);
-    if (!talk) return ["a statement must derive from an interview"];
+    const talk = i.events.find((e) => e.type === INTERVIEW || e.type === CANVASS_EVENT);
+    if (!talk) return ["a statement must derive from an interview or a canvass"];
     const problems: string[] = [];
     if (!(talk.actors as readonly string[]).includes(i.view.source)) problems.push(`it comes from ${i.view.source}, who wasn't interviewed`);
     if (i.view.data["speaker"] !== i.view.source) problems.push("its speaker must be its source");

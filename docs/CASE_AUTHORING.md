@@ -29,7 +29,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 8c): bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 8e): social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -370,7 +370,7 @@ The full list, with each type's payload and owner, is in `engine/subsystems/*.vo
 - Presence is never inferred from links. The story places a phone only by events it's an actor in (§21.3), so a phone can sit at home while its owner's car is on a plate reader.
 - `vehicle_pass` payloads hold the vehicle id only. Plate, color and body type come from the vehicle entity, so every record of the pass agrees.
 - **Outages.** `source_outage` (actors `[source]`, `t` to `tEnd`, payload `{ reason? }` with a slug reason such as `broken`) takes a camera or reader offline: a pull over that time returns a gap record derived from the outage event, and nothing recorded during it. Attach facts to it like any event (`fact.dock_camera_broken`).
-- **Tips.** `tip_call` payload `{ claim?, claims: fact ids }` says which facts a tip asserts (true or false), so the tip line (milestone 8) can check them.
+- **Tips.** `tip_call` has the caller's words in `claim`, and `conveys` lists the facts they claim, true or false (§24.1).
 
 ### 6.3 Knowledge
 
@@ -541,7 +541,12 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.ping_phone` | `location_data` | a known phone; consent, warrant or emergency | as above, `requestTimes.phone_ping` |
 | `campaign:act.request_phone_locations` | `location_data` | a known phone; a `window`; consent or subpoena | as above, `requestTimes.phone_locations` |
 | `campaign:act.tower_dump` | `location_data` | a known source with `sourceType: cell_tower`; a `window`; warrant | as above, `requestTimes.tower_dump` |
-| `campaign:act.media_appeal` | `media` | none | `actionTimes.media_appeal` |
+| `campaign:act.canvass` | `canvass` | a location (on site) | travel + `actionTimes.canvass` |
+| `campaign:act.find_accounts` | `social` | none; query `name` (shown name or handle, `*` for any letters) and `platform?` | `actionTimes.social_search`, immediate |
+| `campaign:act.view_posts` | `social` | a known social account; a `window` | as above |
+| `campaign:act.search_posts` | `social` | none; a `window`, query `words` and `platform?` | as above |
+| `campaign:act.request_account_records` | `social` | a known social account; a `window`; consent or warrant | `actionTimes.request_filing`, results after `requestTimes.social_records` |
+| `campaign:act.media_appeal` | `media` | a known person or vehicle | `actionTimes.media_appeal` |
 
 **Desks.** The UI groups actions by desk, the office the player goes to: Field, People, Vehicles / DMV, Cameras, Phones & Digital, Records, Business & Financial, Public (§14.6). An action's desk is its subsystem's, so case data never names a desk, and a case-local action sits on the desk of the subsystem it names.
 
@@ -954,6 +959,10 @@ The calls, reports and parking tickets of an ordinary week, so that the ones tha
 - A ticket goes to a background car that a camera or plate reader had in the three hours before, if it could have got there. With no traffic generator there are no tickets.
 - The story wins: nobody calls while an event has them busy or has them elsewhere.
 
+### 11.9 `tip_line` and `social_life` (milestone 8e)
+
+Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the player gets to them, not at bake. One of each per case.
+
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
 ---
@@ -1030,6 +1039,11 @@ The calls, reports and parking tickets of an ordinary week, so that the ones tha
   - A `deed_recorded` says what changed hands, and whoever or whatever it names exists.
   - A `parking_ticket` lists exactly one vehicle among its actors.
   - A kind of record with `keptBy: "public"` isn't in a business's `keeps`.
+- Milestone 8e (§24):
+  - A case that lists `tips` has exactly one `tip_line` source, and one that lists `social` at least one `social_platform`.
+  - A social account is on one platform and belongs to someone, with a handle nobody else has there. A post lists exactly one account, and has `text`, a `photo` or a `repost_of`.
+  - A tip names nobody without a token, and has no `{time}` or `{day}`.
+  - World rules texts (`background.tips`, `background.canvass`) use only the words that mean something there.
 - Milestone 8a (§19, §20):
   - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
   - The answer times an action's `authorization` needs are in world rules.
@@ -1047,7 +1061,8 @@ The calls, reports and parking tickets of an ordinary week, so that the ones tha
 | phones (warning) | a story event puts someone somewhere, and nothing says where their phone was (§21.3) | `case-000:char.owner is here at T+0d 00:00, but nothing says where their phone was: …` |
 | deaths | someone dies twice, or takes part in something after their death that only the living can (§6.5). Warning: a death with no location | `case-000:char.neighbor takes part in "conversation" …, but is dead from …` |
 | accounts | a card is used in person while its holder must be somewhere else, and the event doesn't say who paid (§22.2) | `case-000:char.employee can't have paid at case-000:loc.hill_diner at …: they are at …` |
-| noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs) or red herrings (characters with caseRole `red_herring`) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
+| noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs), red herrings (characters with caseRole `red_herring`) or false tips (a `tip_call` that conveys a false fact) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
+| social | a post shares, answers or deletes one that isn't there yet, is on another platform, is already deleted, or (for a deletion) is another account's. Warning: tagged at a place while the log has its author elsewhere | `…:evt.a isn't posted until …` |
 | generated | a plate is used twice in one state; generated data outside its generator's window. Warnings: your plate or number is a resident's in the setting's other cases (§5.5); a `record_log` no source keeps (§11.5) | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
@@ -1104,7 +1119,7 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (§17.3), `public_records` (§23), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`social`, `tips`, `search_ops`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (§17.3), `public_records` (§23), `business_records`, `access_logs` (§20), `canvass`, `social`, `tips`, `media` (§24), `field`, `interviews`. `search_ops` and `physical` come with slice 8f; a manifest may list them already. The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
 **Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. An account's `ending` is marked `identifier: "account"`: its last four digits, as other records show them. Two accounts can end in the same four, as in life.
 
@@ -1147,14 +1162,14 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 
 | Desk | Label | Subsystems |
 |---|---|---|
-| `field` | Field | `field` (visit); later canvass, search operations, physical/forensic |
+| `field` | Field | `field` (visit), `canvass`; later search operations, physical/forensic |
 | `people` | People | `interviews` |
 | `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
-| `phones` | Phones & Digital | `phone`, `location_data`; later `social` |
+| `phones` | Phones & Digital | `phone`, `location_data`, `social` |
 | `records` | Records | `police_records`, `public_records`, `institutional` |
 | `business` | Business & Financial | `business_records`, `access_logs`, `financial`, `travel` |
-| `public` | Public | `media`; later `tips` |
+| `public` | Public | `media`, `tips` |
 
 A new subsystem picks its desk in its `SubsystemDef`; the registry rejects an unknown desk. Offers carry `desk`, and `Session.caseInfo().desks` lists the case's desks in order. Waiting is a command, not an action, and sits under the desks.
 
@@ -1264,9 +1279,9 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 
 `Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's IndexedDB, one per case, because a long case is too big for localStorage; saves found there are moved over) and never reads it: it holds the hidden world runtime.
 
-- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 3**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 4**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
 - `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
-- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. A new version adds a step to `MIGRATIONS`.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
 ---
@@ -1724,3 +1739,94 @@ Made at bake from each person's own stream, so residents of a setting have the s
 - **Businesses.** Every organization that isn't `part_of` another is registered. Where nobody `owns` it, someone from town is made to.
 - **Professions.** Whoever has a `profession`, or a role in `licensedRoles` on a work schedule. The `dispensing` generator's prescribers have one.
 - **Courts.** Old cases for a share of background people. The case's own people have only what you write.
+
+## 24. Social media, tips and the canvass (milestone 8e)
+
+### 24.1 The tip line (`tips`)
+
+A case that lists `tips` needs exactly one source with `"sourceType": "tip_line"` and a `number`, in the case or its setting.
+
+```json
+{ "id": "case-000:evt.neighbor_tip", "t": "D1 18:30", "duration": "3m", "type": "tip_call",
+  "actors": ["case-000:char.neighbor", "case-000:phone.neighbor"],
+  "payload": { "claim": "{case-000:org.bakery|The bakery}'s van went down Main Street in the middle of the night." },
+  "conveys": ["case-000:fact.neighbor_saw_van"], "tags": ["coincidental"] }
+```
+
+- The tip is in the player's inbox when the call ends, without being asked for: the caller's number, the `name` they give (if any) and their words.
+- **Write tips as scheduled changes or behavior rules**, so that they can depend on what happened (an appeal, a threat).
+- `claim` uses the `{id|words}` tokens of interview text (§18.4). Anyone named in it becomes known to the player, so leave out a name that would skip a step. `{time}` and `{day}` mean nothing here.
+- `conveys` lists the facts they claim. The caller must know each by then. Someone who **lies** has the false fact with `"belief": "false", "asserts": true`, and it counts against `noise.maliciousTips`.
+- A tip can't be cited to a court, and nothing on it says whether it is true. What the caller says in an interview can be cited, so give them lines.
+- The call is on the caller's phone records, to the line's number.
+- "Until results arrive" waits for requests only, never for tips.
+
+**Ordinary tips** come from a `tip_line` generator:
+
+```json
+{ "id": "case-000:gen.tips", "type": "tip_line", "window": { "from": "D1 08:00", "to": "D3 08:00" },
+  "about": ["case-000:veh.van"], "perDay": 2, "places": ["case-000:loc.main_street"] }
+```
+
+| Field | Notes |
+|---|---|
+| `about` | whom or what the public already knows is being looked for |
+| `perDay` | calls on an average day without an appeal |
+| `places` | where callers may have seen a car. Only places with background traffic give any |
+
+They are vague, or describe a background car that really went by, so no camera contradicts them. They never claim to have seen whoever is missing. The words are in world rules `background.tips`.
+
+### 24.2 Appeals (`media`)
+
+The player asks the public about a known person or vehicle. For `tips.appealMinutes`, `tips.appealTimes` as many ordinary calls come in, and about that. A second appeal starts the time again and doesn't add up. It logs a `public_appeal` (payload `about`); a case can log one of its own.
+
+Somebody the story has come forward after an appeal is a behavior rule on `{ "actionTaken": { "id": "campaign:act.media_appeal" } }`, with a `tip_call`.
+
+### 24.3 The canvass (`canvass`)
+
+The player goes from door to door at a known place. Everyone who lives or works there and is in answers; there is no luck in it.
+
+| Name | On | Meaning |
+|---|---|---|
+| `doors` | a location | how many households are tried. The case's own people there count, and ordinary people are made for the rest at bake |
+| `lives_at` | a character | lives there, or in a part of it |
+| `lives_near` | a character | lives next to this private home |
+| `outOfSight` | a source | a visit doesn't show it, a canvass does (a doorbell camera) |
+| `spokenAs` | a location | how people say the place in a sentence ("the road by the mill"), for ordinary tips and neighbors |
+
+- At an area (a street, an apartment complex) `doors` are the homes there. At somebody's home marked `"private": true` they are the neighbors', and the household isn't asked.
+- Each is asked what they know about the place, as in an interview: stance, lies and lines work the same, and an interview later carries on from there. What they `volunteer` about it, or say `if_asked` about the place, comes out. The rest needs an interview.
+- People who are out, dead, away (`unreachable`) or unwilling (`refuses`) don't answer. The player learns how many didn't, never who or why.
+- A few ordinary neighbors saw a background car go by (world rules `background.canvass`).
+- Answers are `statement` records, like an interview's.
+
+### 24.4 Social media (`social`)
+
+A platform is a source with `"sourceType": "social_platform"` and a `popularity` (share of people with an account). There can be several. Everyone gets accounts at bake; write the ones your story uses:
+
+```json
+{ "id": "case-000:social.employee", "kind": "social_account",
+  "attrs": { "handle": "rolls_and_wheels", "shownName": "T. Employee", "privacy": "public" },
+  "links": [{ "rel": "owned_by", "to": "case-000:char.employee" }, { "rel": "on_platform", "to": "case-000:src.chatter" },
+            { "rel": "connected_to", "to": "case-000:social.neighbor" }] }
+```
+
+`handle` and `shownName` are drawn if left out. A shown name is only text: nothing public says whose an account is.
+
+| Event | Actors | Payload |
+|---|---|---|
+| `social_post` | the account, and whoever posts | `text`, `photo` (what it shows, in words), `repost_of` or `reply_to` (an earlier post), `place` (where it is tagged), `audience: "connections"` |
+| `posts_deleted` | the account, and whoever does it | `posts`: the events |
+
+| Action | Basis | Record |
+|---|---|---|
+| Find accounts | none | `profile`: handle, name shown, connections |
+| View an account's posts | none | `post`. None if the account is private |
+| Search public posts | none | `post`. More than `social.maxPosts` matches list none |
+| Request account records | consent or warrant | `holder`, and every `post` with its state: public, connections, deleted |
+
+- **A deleted post** is gone from public view. Whoever shared it still shows its wording, and the platform still has it.
+- Consent is the account's own: list it in `consentAuthority` with `"subsystem": "social"` for someone who may be asked.
+- A post is also a record of when it was posted, with its event's facts.
+
+**Ordinary posts** come from one `social_life` generator with only a `window`. Like `phone_life` it is made on request. After T0 the case's own people post only what the story says. The words are in world rules `background.social`.

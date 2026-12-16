@@ -215,6 +215,70 @@ export const BackgroundSpending = z.strictObject({
 });
 export type BackgroundSpending = z.infer<typeof BackgroundSpending>;
 
+const Lines = z.array(z.string().trim().min(1)).min(1);
+
+/** Reports every `{word}` in catalog texts that isn't one of the allowed ones. */
+function checkWords(lines: readonly string[], allowed: readonly string[], path: readonly string[], ctx: z.core.$RefinementCtx): void {
+  lines.forEach((text, i) => {
+    for (const m of text.matchAll(/\{([^{}]*)\}/g)) {
+      if (!allowed.includes(m[1]!)) ctx.addIssue({ code: "custom", path: [...path, i], message: `"${m[0]}" means nothing here: use ${allowed.map((a) => `{${a}}`).join(", ")}`, input: text });
+    }
+  });
+}
+
+/** What people with nothing to do with it tell the tip line (the `tip_line` generator). */
+export const BackgroundTips = z
+  .strictObject({
+    /** Share of callers who don't give a name. */
+    anonymous: z.number().min(0).max(1),
+    /** Share of calls that describe a car that went by, when one fits. */
+    seen: z.number().min(0).max(1),
+    /**
+     * About a person, and about a vehicle. `{about}` is who or what is being looked for; in `seen`,
+     * `{vehicle}`, `{place}`, `{day}` and `{time}` are a background car that really passed. Neither
+     * may say that they saw whoever is missing: nothing would bear it out.
+     */
+    person: z.strictObject({ vague: Lines, seen: Lines }),
+    vehicle: z.strictObject({ vague: Lines, seen: Lines }),
+  })
+  .superRefine((r, ctx) => {
+    for (const about of ["person", "vehicle"] as const) {
+      for (const kind of ["vague", "seen"] as const) {
+        checkWords(r[about][kind], kind === "seen" ? ["about", "vehicle", "place", "day", "time"] : ["about"], [about, kind], ctx);
+      }
+    }
+  });
+export type BackgroundTips = z.infer<typeof BackgroundTips>;
+
+/** Who is on social media and what they post on ordinary days (the `social_life` generator). */
+export const BackgroundSocial = z.strictObject({
+  /** Younger people have no account. */
+  minAge: z.number().int().min(0),
+  /** Share of accounts that show their posts to connections only. */
+  private: z.number().min(0).max(1),
+  /** Share of the people who ordinarily call each other that are connected, where both have an account. */
+  connected: z.number().min(0).max(1),
+  /** Posts a day of the busiest accounts. Most post far less. */
+  postsPerDay: z.number().min(0),
+  /** Share of a public account's posts that only its connections see. */
+  closePosts: z.number().min(0).max(1),
+  texts: Lines,
+  /** Share of posts that are a photo, and what those show. */
+  photos: z.strictObject({ share: z.number().min(0).max(1), of: Lines }),
+});
+export type BackgroundSocial = z.infer<typeof BackgroundSocial>;
+
+/** What ordinary neighbors say at a canvass. */
+export const BackgroundCanvass = z
+  .strictObject({
+    /** Share of them who saw a car go by, if one did. */
+    seen: z.number().min(0).max(1),
+    /** Their words: `{vehicle}`, `{place}`, `{day}` and `{time}` are a background car that really passed. */
+    lines: Lines,
+  })
+  .superRefine((r, ctx) => checkWords(r.lines, ["vehicle", "place", "day", "time"], ["lines"], ctx));
+export type BackgroundCanvass = z.infer<typeof BackgroundCanvass>;
+
 /** Campaign defaults for background generators (DESIGN §4: background data is world events too). */
 export const BackgroundRules = z.strictObject({
   vehicles: BackgroundVehicles.optional(),
@@ -227,6 +291,9 @@ export const BackgroundRules = z.strictObject({
   dispensing: BackgroundDispensing.optional(),
   phones: BackgroundPhones.optional(),
   spending: BackgroundSpending.optional(),
+  tips: BackgroundTips.optional(),
+  canvass: BackgroundCanvass.optional(),
+  social: BackgroundSocial.optional(),
   trafficProfiles: z.record(Slug, TrafficProfile).default({}),
 });
 export type BackgroundRules = z.infer<typeof BackgroundRules>;
@@ -284,6 +351,23 @@ export const PhoneRules = z.strictObject({
 });
 export type PhoneRules = z.infer<typeof PhoneRules>;
 
+export const SocialRules = z.strictObject({
+  /** A search with more results than this lists none of them. */
+  maxAccounts: z.number().int().min(1),
+  maxPosts: z.number().int().min(1),
+  /** When every account was opened. */
+  since: GameTime,
+});
+export type SocialRules = z.infer<typeof SocialRules>;
+
+export const TipRules = z.strictObject({
+  /** How long a public appeal keeps people calling, in minutes. A second one starts the time again. */
+  appealMinutes: Duration,
+  /** How many times as many ordinary calls come in meanwhile. */
+  appealTimes: z.number().min(1),
+});
+export type TipRules = z.infer<typeof TipRules>;
+
 /**
  * Campaign-level rules of the world (DESIGN §11.2): the same action costs and behaves the same
  * from case to case, so players can learn heuristics. Cases override only with an in-world reason.
@@ -320,6 +404,8 @@ export const WorldRules = z.strictObject({
   licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600, maxResults: 10 }),
   publicRecords: PublicRecordRules.default({ maxResults: 25 }),
   phones: PhoneRules.default({ maxResults: 10, maxDump: 3000, since: -525600 }),
+  social: SocialRules.default({ maxAccounts: 12, maxPosts: 40, since: -1051200 }),
+  tips: TipRules.default({ appealMinutes: 2880, appealTimes: 3 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),
 });

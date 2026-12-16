@@ -123,7 +123,7 @@ describe("vehicle_traffic", () => {
     const first = new Set(loadWorldRules().background.names!.first.map((n) => n.value));
     for (const b of baked.slice(0, 3)) {
       const vehicles = b.generatedEntities.filter((e) => e.kind === "vehicle");
-      const owners = b.generatedEntities.filter((e) => e.kind === "character" && !e.id.includes(".owner.")) as Character[];
+      const owners = b.generatedEntities.filter((e) => e.kind === "character" && !/\.(owner|neighbor)\./.test(e.id)) as Character[];
       expect(owners).toHaveLength(vehicles.length);
       for (const v of vehicles) {
         const reg = v.links.filter((l) => l.rel === "registered_to");
@@ -141,9 +141,10 @@ describe("vehicle_traffic", () => {
     expect(again.generatedEntities).toEqual(baked[0]!.generatedEntities);
     const rules = loadWorldRules();
     delete (rules.background as { names?: unknown }).names;
-    // The bus has named passengers, and the police named callers, so they need names.
+    // The bus has named passengers, the police named callers and each door a neighbor, so they need names.
     const raw = toyRaw();
     raw.files = raw.files.filter((f) => f.path !== "generators/public.json");
+    for (const e of fileData(raw, "world/entities.json").entities) delete e.attrs?.doors;
     fileData(raw, "generators/money.json").generators.splice(1, 1);
     const noOwners = bakeRaw(raw, { seed: SEEDS[0]!, rules });
     expect(noOwners.generatedEntities.every((e) => e.kind !== "character")).toBe(true);

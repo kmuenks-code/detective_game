@@ -2,7 +2,8 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import { BUILDS, BUILD_LIMITS, buildFor, type Build } from "../model/person";
 import type { BackgroundPeople } from "../model/world-rules";
-import { PERSON_ATTR } from "../subsystems/core.vocab";
+import { LIVES_AT, PERSON_ATTR } from "../subsystems/core.vocab";
+import { addressAt } from "./neighbors";
 import type { Town } from "./town";
 
 /**
@@ -24,13 +25,15 @@ const BMI_RANGE: Readonly<Record<Build, readonly [number, number]>> = {
 
 const num = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
 
-function described(ch: Character, people: BackgroundPeople, town: Town): Character {
+function described(ch: Character, people: BackgroundPeople, town: Town, entities: ReadonlyMap<string, Entity | Character>): Character {
   const rng = town.rngFor(ch.id).fork(`person:${ch.id}`);
   const band = rng.weighted(people.heightCm.map((b) => [b, b.weight] as const));
   const drawnHeight = rng.int(band.from, band.to);
   const drawnBuild = rng.weighted(BUILDS.map((b) => [b, people.builds[b]] as const));
   const share = rng.int(0, 100) / 100;
-  const address = `${rng.int(1, 999)} ${rng.pick(people.streets)}`;
+  const drawnAddress = `${rng.int(1, 999)} ${rng.pick(people.streets)}`;
+  // Someone who lives at a place of the case or setting gives that as their address.
+  const address = addressAt(entities, ch.links.find((l) => l.rel === LIVES_AT)?.to) ?? drawnAddress;
 
   const height = num(ch.attrs[PERSON_ATTR.height]) ?? drawnHeight;
   const authoredWeight = num(ch.attrs[PERSON_ATTR.weight]);
@@ -55,7 +58,7 @@ export function describePeople(entities: Map<string, Entity | Character>, people
   if (!people) return out;
   for (const [id, e] of entities) {
     if (e.kind !== "character") continue;
-    const d = described(e as Character, people, town);
+    const d = described(e as Character, people, town, entities);
     entities.set(id, d);
     out.set(id, d);
   }

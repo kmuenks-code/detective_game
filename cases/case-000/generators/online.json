@@ -1,0 +1,14 @@
+{
+  "generators": [
+    { "id": "case-000:gen.social_life", "type": "social_life", "window": { "from": "D-60 00:00", "to": "D2 07:00" } },
+    {
+      "id": "case-000:gen.tip_line",
+      "type": "tip_line",
+      "description": "The few calls any tip line gets.",
+      "window": { "from": 0, "to": "D2 07:00" },
+      "about": ["case-000:veh.van"],
+      "perDay": 2,
+      "places": ["case-000:loc.main_street"]
+    }
+  ]
+}

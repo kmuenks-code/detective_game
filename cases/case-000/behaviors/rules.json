@@ -199,6 +199,27 @@
           ]
         }
       ]
+    },
+    {
+      "id": "case-000:rule.employee_deletes_post",
+      "owner": "case-000:char.employee",
+      "description": "Once interviewed, the employee takes down the post about having wheels.",
+      "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-000:char.employee" } },
+      "delay": 45,
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-000:evt.employee_deletes_post",
+              "type": "posts_deleted",
+              "actors": ["case-000:char.employee", "case-000:social.employee"],
+              "payload": { "posts": ["case-000:evt.employee_posts"] },
+              "tags": ["core"]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -311,7 +311,7 @@ Every subsystem follows the same pattern: **entities + world events → a resolv
 - **Tip line and canvass:**
   - *Canvass:* visit an area and knock on doors. It costs time, reaches residents with their own knowledge and reliability, and can uncover new witnesses and private cameras.
   - *Tip line:* an incoming stream of tips over time, mostly irrelevant or honestly mistaken, rarely malicious, a few crucial. Tips come from two sources: the background tip generator (rumors, mistaken sightings) and behavior rules (a character phoning in a tip, true or false, when triggered). Each tip traces to a world event or a character's belief, and each logged tip has a caller number that can be looked up.
-- **Media appeals:** a press release or public plea. It boosts tip volume and witness recall, and it can trigger behavior rules for characters who learn that police are looking (§6.1), typically through counter effects.
+- **Media appeals:** a press release or public plea. It boosts tip volume, and it can trigger behavior rules for characters who learn that police are looking (§6.1), typically through counter effects.
 - **Search operations (time-critical cases):**
   - The player assigns limited resources (search teams, a K9 unit, a drone) to map areas.
   - Each search costs time and has a chance of finding what's there, based on terrain, weather, resource type and how much effort is spent. Searches never turn up something that isn't there, but a search that finds nothing never proves the area is empty.
@@ -480,7 +480,7 @@ Each milestone should end with something runnable and with tests.
    - **8c (built).** Bank records, bus tickets and institutional checks, with accounts for everyone, ordinary spending made on request, and ordinary passengers. Decided 2026-12-16: one subpoena covers all of a person's or business's accounts; ticket and institutional checks need no legal basis; every ticket has a name.
      - Open for milestone 10: how a finding counts something that isn't there (no ticket, no card use), since every record comes from an event.
    - **8d (built).** Deeds, business registrations, professional licenses, court filings, and public filings declared as data; police reports, calls, tickets, tows and warrants, searched by person, vehicle or place. Decided 2026-12-16: public registers need no legal basis but cost time; deeds, registrations and licenses can't be cited to a court; everyone in town has ordinary ones.
-   - **8e.** Social, tip line, canvass, media appeals.
+   - **8e (built).** Social media, the tip line, the canvass and media appeals, with ordinary posts and tips made on request. Decided 2026-12-16: whoever lives or works at a place and is in answers a canvass; a tip can't be cited to a court, the caller's statement can; a deleted post survives in shares of it and with the platform, which gives it up under a warrant.
    - **8f.** Physical and lab, searches, emergency entry, and a generic arrest action. Ends with a walk through the whole evidence map of Case 001 and a scripted run from T0 to the rescue.
 9. **Board and notebook.**
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.

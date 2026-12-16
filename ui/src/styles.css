@@ -639,3 +639,33 @@ button.link.danger {
 .basis .to-show li {
   margin: 4px 0;
 }
+
+/* Social media posts as a feed (milestone 8e). */
+.feed {
+  list-style: none;
+  padding: 0;
+  max-width: 640px;
+}
+.feed .post {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  background: var(--paper);
+}
+.feed .post.selected {
+  border-color: var(--ink);
+}
+.feed .post p {
+  margin: 6px 0;
+}
+.feed .photo {
+  border: 1px dashed var(--line);
+  padding: 12px;
+  color: var(--muted);
+}
+.feed blockquote {
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}

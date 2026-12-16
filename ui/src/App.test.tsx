@@ -286,6 +286,35 @@ describe("UI smoke test", () => {
     expect(inbox.textContent).toMatch(/The court granted it\. The records will arrive at/);
   });
 
+  it("canvasses a street, reads posts as a feed, and gets a tip in the inbox", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    action(/^Canvass/);
+    select("Target", /Main Street/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    expect(screen.getByRole("status").textContent).toMatch(/You asked for 6 people\. \d answered, and \d had something to say\./);
+
+    tab(/^Phones/);
+    const act = () => screen.getByRole("heading", { name: "Act" }).parentElement!;
+    action(/^Search public posts/);
+    type("From", "D-1 00:00", act());
+    type("To", "D0 08:00", act());
+    fireEvent.change(within(act()).getByLabelText(/^Words/), { target: { value: "wheels" } });
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Social media post/ }));
+    const feed = screen.getByRole("list", { name: "Posts" });
+    expect(within(feed).getAllByText(/Got wheels for the weekend/)).toHaveLength(2);
+    expect(feed.textContent).toMatch(/Shared from @rolls_and_wheels \(T\. Employee\)/);
+    fireEvent.click(screen.getByRole("button", { name: "show as a table" }));
+    expect(screen.queryByRole("list", { name: "Posts" })).toBeNull();
+
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: "1 h" }));
+    expect(screen.getByRole("status").textContent).toMatch(/A tip came in/);
+    const inbox = screen.getByRole("heading", { name: "Inbox" }).parentElement!;
+    expect(inbox.textContent).toMatch(/Tip from a caller who gave no name, 555-\d{4}“The bakery's van went down Main Street/);
+  });
+
   it("keeps a timeline from records, shows a conflict side by side, and resumes it from the autosave", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));

@@ -9,6 +9,7 @@
     },
     { "id": "case-002:phone.driver", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.driver" }] },
     { "id": "case-002:phone.cyclist", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.cyclist" }] },
+    { "id": "case-002:phone.farmer", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.farmer" }] },
     { "id": "case-002:phone.clerk", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.clerk" }] },
     { "id": "case-002:src.phone_company", "kind": "source", "attrs": { "sourceType": "phone_carrier", "name": "Phone company" } },
     { "id": "case-002:src.tower_town", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Town area", "homes": 8, "jobs": 8 } },

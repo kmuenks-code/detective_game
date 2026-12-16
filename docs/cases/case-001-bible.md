@@ -357,7 +357,7 @@ The debrief hints at what could have gone better without revealing the solution,
 ## Open questions
 
 - [ ] Alternate climax: can a broken Ruth drive the player to the cabin herself, or does she only give the location?
-- [ ] Is the malicious Columbus tip worth its complexity in a tutorial case, or should it be cut?
+- [x] Is the malicious Columbus tip worth its complexity in a tutorial case, or should it be cut? Decided 2026-12-16: it stays.
 - [ ] Should the threat clock be readable only through records (current design), or get a subtle diegetic hint?
 - [ ] Volume targets for generators: dispensing-log size over 14 months, drive-thru traffic, depot lot turnover, tip count without an appeal.
 - [ ] Calendar dates: which date Day 1 (a Monday) falls on.

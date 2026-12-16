@@ -7,7 +7,7 @@ import { makeTravelTime } from "../engine/model/travel";
 import type { Command } from "../engine/runtime/commands";
 import { fromSave, gameHash, step, toSave, type GameState } from "../engine/runtime/game";
 import { Session } from "../engine/session";
-import { bakeRaw, by, fileData, getConsent, loadErrors, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
+import { bakeRaw, by, fileData, getConsent, loadErrors, run, toyRaw, toyRuntime, V, WAIT, requests } from "./helpers";
 
 /** Phone records, location data and the ordinary phone life behind them, on the toy case. */
 
@@ -145,7 +145,7 @@ describe("numbers", () => {
     expect(s.player.knownEntities).toEqual(expect.arrayContaining([P_OWNER, P_EMPLOYEE]));
     const asked = { ...s, player: { ...s.player } };
     const denied = run(rt, [act("request_call_records", { target: P_EMPLOYEE, window: WEEK, authorization: "subpoena", citations: held(s, "phone").map((v) => v.id) }), INBOX], {}, asked);
-    expect(denied.player.inbox.at(-1)!.notes).toMatchObject([{ code: "denied" }]);
+    expect(requests(denied).at(-1)!.notes).toMatchObject([{ code: "denied" }]);
   });
 
   it("asks for a narrower number when too many match", () => {
@@ -214,7 +214,7 @@ describe("requests", () => {
     const oldest = (subtype: string) => Math.min(...held(s, "phone", subtype).map((v) => v.eventTime!));
     expect(oldest("message")).toBeGreaterThanOrEqual(asked - 10 * DAY);
     expect(oldest("text")).toBeLessThan(-15 * DAY);
-    expect(s.player.inbox.flatMap((i) => i.notes.map((n) => n.code))).toContain("overwritten");
+    expect(requests(s).flatMap((i) => i.notes.map((n) => n.code))).toContain("overwritten");
     expect(held(s, "phone", "message").every((v) => typeof v.data["wording"] === "string")).toBe(true);
   });
 

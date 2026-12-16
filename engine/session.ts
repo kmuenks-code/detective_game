@@ -393,7 +393,7 @@ export class Session {
       }
     }
     // Requests still on their way, or refused, have answered nothing.
-    const refused = player.inbox.filter((i) => i.notes.some((n) => n.code === "denied"));
+    const refused = player.inbox.filter((i) => i.kind === "request").filter((i) => i.notes.some((n) => n.code === "denied"));
     const unanswered = new Set([...player.pendingRequests, ...refused].map((r) => r.seq));
     const checks: PersonCheck[] = [];
     const name = ctx.entity(id)!.identifiers.find((i) => i.format === "name")?.value;

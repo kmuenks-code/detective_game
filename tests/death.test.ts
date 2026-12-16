@@ -29,6 +29,12 @@ const death = (extra: object = {}) => ({
 
 function rawWith(...events: object[]): RawCaseFiles {
   const raw = toyRaw();
+  // What the neighbor does later in the toy case, they won't here.
+  raw.files = raw.files.filter((f) => f.path !== "truth/online.json");
+  const rules = fileData(raw, "behaviors/rules.json");
+  rules.rules = rules.rules.filter((r: { id: string }) => r.id !== id("rule.employee_deletes_post"));
+  const schedule = fileData(raw, "behaviors/schedule.json");
+  schedule.schedule = schedule.schedule.filter((x: { id: string }) => x.id !== id("sched.neighbor_tip"));
   fileData(raw, "truth/events.json").events.push(...events);
   return raw;
 }

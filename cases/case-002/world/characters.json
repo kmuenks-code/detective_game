@@ -28,6 +28,15 @@
       "profile": { "age": 58 },
       "caseRole": "witness",
       "consentAuthority": [{ "subsystem": "cctv", "sourceIds": ["case-002:src.gas_station_camera"] }]
+    },
+    {
+      "id": "case-002:char.farmer",
+      "kind": "character",
+      "name": "Toy Farmer",
+      "links": [{ "rel": "lives_at", "to": "case-002:loc.farm_lane" }],
+      "initialLocation": "case-002:loc.farm_lane",
+      "profile": { "age": 63 },
+      "caseRole": "witness"
     }
   ]
 }

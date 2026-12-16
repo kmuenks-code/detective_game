@@ -1,6 +1,6 @@
 import type { EntityId, LocId } from "../model/ids";
 import type { Resolver } from "../runtime/resolvers";
-import { COVERS } from "./core.vocab";
+import { COVERS, OUT_OF_SIGHT } from "./core.vocab";
 import { nestedPlaces } from "./places";
 import type { SubsystemDef } from "./types";
 
@@ -10,7 +10,8 @@ import type { SubsystemDef } from "./types";
  *
  * Places nest with `part_of` (the pharmacy is part of the store). A visit also reveals the place's
  * parts, at any depth, and the places it is part of, plus the sources covering any of them: walking
- * into a store, you see its pharmacy counter and the cameras over it.
+ * into a store, you see its pharmacy counter and the cameras over it. One marked `outOfSight` takes a
+ * canvass to find.
  */
 const visit: Resolver = (input, world) => {
   const loc = input.target?.id as LocId | undefined;
@@ -21,7 +22,7 @@ const visit: Resolver = (input, world) => {
   for (const p of near) if (p !== loc) reveals.add(p);
   for (const e of world.baked.entities.values()) {
     if (e.kind === "character") continue;
-    if (e.links.some((l) => l.rel === COVERS && near.has(l.to))) reveals.add(e.id);
+    if (e.attrs[OUT_OF_SIGHT] !== true && e.links.some((l) => l.rel === COVERS && near.has(l.to))) reveals.add(e.id);
     if (world.entityLocation(e.id) === loc) {
       reveals.add(e.id);
       locates.push({ entity: e.id as EntityId, location: loc });
@@ -37,15 +38,5 @@ export const FIELD: SubsystemDef = {
   desk: "field",
   vocabulary: { owner: "field" },
   resolvers: { visit },
-  evidence: {},
-};
-
-/** Media appeals reach the public; tips arrive with the tip line (milestone 8). */
-export const MEDIA: SubsystemDef = {
-  id: "media",
-  label: "Media",
-  desk: "public",
-  vocabulary: { owner: "media" },
-  resolvers: { media_appeal: () => ({ evidence: [], reveals: [] }) },
   evidence: {},
 };

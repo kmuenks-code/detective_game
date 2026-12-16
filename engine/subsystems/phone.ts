@@ -7,7 +7,9 @@ import { parseId, type EntityId, type EvtId, type SubsystemId } from "../model/i
 import type { ResultNote } from "../model/state";
 import { digitsOf, phonePattern } from "../query/identifiers";
 import type { EvidenceDraft, Resolver, ResolverInput, ResolverOutput, ResolverWorld } from "../runtime/resolvers";
+import { TipLine, appealsIn } from "../generators/tip-line";
 import { EMERGENCY_NUMBER, SERVICE_CALL } from "./police.vocab";
+import { TIP_CALL, TIP_LINE, TIP_NUMBER } from "./tips.vocab";
 import { checkOneSource, cmpStr, relevanceOf, requestProblems, retainedWindow, sourceOfType } from "./common";
 import { CALL, CARRIER, MESSAGES_DELETED, OWNED_BY, PHONE, PHONE_NUMBER, PHONE_SERVICE, PHONE_VOCABULARY, RETENTION, TEXT, USED_BY } from "./phone.vocab";
 import type { BakeEventsContext, ProvenanceInput, SubsystemDef } from "./types";
@@ -102,6 +104,12 @@ const numbersOf: Resolver = (input, world) =>
 
 // ---------- Calls and texts ----------
 
+/** The number of whoever a call went to that has no phone in the case: the police, or the tip line. */
+function lineCalled(world: ResolverWorld, e: WorldEvent): string {
+  if (e.type !== TIP_CALL) return EMERGENCY_NUMBER;
+  return String(sourceOfType(world.baked.entities.values(), TIP_LINE)?.attrs[TIP_NUMBER] ?? "unknown");
+}
+
 /**
  * Everything a phone sent and got in what the company still held, the story's and the ordinary.
  * `proves`: the record supports its event's facts (that a text was sent doesn't say what it said).
@@ -115,12 +123,15 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
   const reveals = [carrier.id, phone.id] as EntityId[];
   if (kept.from > kept.to) return { evidence: [], reveals, notes };
   const wanted = (e: WorldEvent) => types.includes(e.type) && (e.tEnd ?? e.t) <= input.requestedAt;
-  const ordinary = PhoneLife.of(world.baked).talk(phone.id, kept.from, kept.to, storyLog(world)).filter(wanted);
+  const ordinary = [
+    ...PhoneLife.of(world.baked).talk(phone.id, kept.from, kept.to, storyLog(world)),
+    ...TipLine.of(world.baked).callsFrom(phone.id, kept.from, kept.to, appealsIn(world.events())),
+  ].filter(wanted);
   const events = [...world.events().filter((e) => wanted(e) && e.t >= kept.from && e.t <= kept.to && e.actors.includes(phone.id as EntityId)), ...ordinary];
   const evidence = events.sort((a, b) => a.t - b.t || cmpStr(a.id, b.id)).map((e): EvidenceDraft => {
-    // A call to the police has no phone at the other end, only their number.
+    // A call to the police or the tip line has no phone at the other end, only their number.
     const [from, to] = phonesIn(e) as [EntityId, EntityId | undefined];
-    const { subtype, data, because = [], proves } = draft(e, numberOf(world, from), to === undefined ? EMERGENCY_NUMBER : numberOf(world, to));
+    const { subtype, data, because = [], proves } = draft(e, numberOf(world, from), to === undefined ? lineCalled(world, e) : numberOf(world, to));
     return {
       view: {
         category: PHONE as SubsystemId,
@@ -143,7 +154,7 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
 }
 
 const callRecords: Resolver = (input, world) =>
-  traffic(input, world, RETENTION.calls, [CALL, TEXT, SERVICE_CALL], (e, from, to) => {
+  traffic(input, world, RETENTION.calls, [CALL, TEXT, SERVICE_CALL, TIP_CALL], (e, from, to) => {
     if (e.type === TEXT) return { subtype: "text", data: { from, to }, proves: false };
     const answered = e.payload["answered"] !== false;
     return { subtype: "call", data: { from, to, minutes: answered ? Math.max(1, (e.tEnd ?? e.t) - e.t) : null, result: answered ? "answered" : "no_answer" }, proves: e.type === CALL };
@@ -239,7 +250,7 @@ export const PHONE_SUBSYSTEM: SubsystemDef = {
   checkProvenance(i) {
     if (i.view.subtype === "subscriber") return i.events.filter((e) => e.type !== PHONE_SERVICE).map((e) => `${e.id} is not a phone service record`);
     const main = i.events.filter((e) => e.type !== MESSAGES_DELETED);
-    const out = main.filter((e) => ![CALL, TEXT, SERVICE_CALL].includes(e.type) || !e.actors.includes(i.request?.target as EntityId)).map((e) => `${e.id} is not a call or text of ${i.request?.target}`);
+    const out = main.filter((e) => ![CALL, TEXT, SERVICE_CALL, TIP_CALL].includes(e.type) || !e.actors.includes(i.request?.target as EntityId)).map((e) => `${e.id} is not a call or text of ${i.request?.target}`);
     const carrier = i.baked.entities.get(i.view.source)!;
     return [...out, ...carrierProblems(i, i.view.subtype === "message" ? RETENTION.wording : RETENTION.calls), ...requestProblems({ ...i, events: main }, carrier)];
   },

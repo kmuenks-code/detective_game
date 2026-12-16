@@ -25,6 +25,15 @@ export function nestedPlaces(entities: Iterable<{ id: string; kind: string; link
   return out;
 }
 
+/** A place and everything inside it (any depth). */
+export function partsOf(entities: Iterable<{ id: string; kind: string; links: readonly { rel: string; to: string }[] }>, loc: string): Set<string> {
+  const places = [...entities].filter((e) => e.kind === "location");
+  const out = new Set([loc]);
+  // A Set's iterator also visits what is added while it runs.
+  for (const id of out) for (const e of places) if (e.links.some((l) => l.rel === PART_OF && l.to === id)) out.add(e.id);
+  return out;
+}
+
 /** A place and everything inside it (any depth), leaving out private places: an area's records never mention those. */
 export function publicParts(entities: Iterable<{ id: string; kind: string; attrs: Readonly<Record<string, unknown>>; links: readonly { rel: string; to: string }[] }>, loc: string): Set<string> {
   const places = [...entities].filter((e) => e.kind === "location" && e.attrs[PRIVATE] !== true);

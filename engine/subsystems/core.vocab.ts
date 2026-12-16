@@ -23,6 +23,8 @@ export const LIVES_AT = "lives_at";
 export const PRIVATE = "private";
 export const RELOCATED = "entity_relocated";
 export const OUT_OF_AREA = "outOfArea";
+export const OUT_OF_SIGHT = "outOfSight";
+export const SPOKEN_AS = "spokenAs";
 
 /** Character attributes that describe a person in records. */
 export const PERSON_ATTR = { height: "heightCm", weight: "weightKg", build: "build", address: "homeAddress" } as const;
@@ -49,6 +51,8 @@ export const CORE_VOCABULARY: Vocabulary = {
       schema: z.enum(RELEASE),
       doc: "`open`: whoever keeps these records gives them to the police without more. `consent` (the default): someone must consent, or a court order them released. Only matters for records whose request needs a legal basis.",
     },
+    { name: SPOKEN_AS, kinds: ["location"], schema: z.string().trim().min(1), doc: 'How people say the place in the middle of a sentence ("the road by the mill"), for what ordinary callers and neighbors say they saw there. Default: its name.' },
+    { name: OUT_OF_SIGHT, kinds: ["source"], schema: z.boolean(), doc: "A visit doesn't show it (a doorbell camera across the street). Going from door to door does." },
     { name: "retention", kinds: ["source"], schema: Slug, doc: "World-rules retention key for this source (default: its sourceType). A key other than the default needs an override with an in-world reason." },
   ],
   links: {

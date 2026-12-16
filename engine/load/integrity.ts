@@ -14,6 +14,7 @@ import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 import type { ParsedCase } from "./case-package";
 import { formatPath, place, type DataPath, type LoadError, type Located } from "./errors";
 import { wordingConditions } from "./interview-check";
+import { characterNames, saidProblems } from "./names";
 
 const MANIFEST = "manifest.json";
 
@@ -170,6 +171,7 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
   const conds = (list: readonly Condition[] | undefined, file: string, path: DataPath) =>
     list?.forEach((x, i) => cond(x, file, [...path, i]));
 
+  const names = characterNames(c.characters.map((l) => l.value));
   const eventBody = (e: WorldEvent | EventTemplate, file: string, path: DataPath) => {
     e.actors.forEach((a, i) => ref(a, file, [...path, "actors", i]));
     if (e.location) ref(e.location, file, [...path, "location"], "loc");
@@ -194,14 +196,9 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     const def = vocabulary.eventType(e.type);
     if (!def) return; // unknown types are reported by the vocabulary check
     if (def.requiresLocation && !e.location) err(file, [...path, "location"], `"${e.type}" events need a location`);
-    if (def.phones !== undefined && e.actors.filter((a) => parseId(a)?.kind === "phone").length !== def.phones) {
-      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.phones === 1 ? "one phone" : `${def.phones} phones`} among the actors`);
-    }
-    if (def.accounts !== undefined && e.actors.filter((a) => parseId(a)?.kind === "acct").length !== def.accounts) {
-      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.accounts === 1 ? "one account" : `${def.accounts} accounts`} among the actors`);
-    }
-    if (def.vehicles !== undefined && e.actors.filter((a) => parseId(a)?.kind === "veh").length !== def.vehicles) {
-      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.vehicles === 1 ? "one vehicle" : `${def.vehicles} vehicles`} among the actors`);
+    for (const [kind, what, n] of [["phone", "phone", def.phones], ["acct", "account", def.accounts], ["social", "social account", def.socials], ["veh", "vehicle", def.vehicles]] as const) {
+      if (n === undefined || e.actors.filter((a) => parseId(a)?.kind === kind).length === n) continue;
+      err(file, [...path, "actors"], `"${e.type}" events need exactly ${n === 1 ? `one ${what}` : `${n} ${what}s`} among the actors`);
     }
     if (def.payload) {
       const r = def.payload.safeParse(e.payload);
@@ -211,6 +208,10 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
         }
         return;
       }
+    }
+    for (const key of def.said ?? []) {
+      const said = e.payload[key];
+      if (typeof said === "string") for (const problem of saidProblems(said, names)) err(file, [...path, "payload", key], problem);
     }
     for (const pr of def.refs?.(e.payload) ?? []) {
       ref(pr.id, file, [...path, "payload", pr.key]);
@@ -302,6 +303,9 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
   }
   for (const extra of c.generators.filter((l) => l.value.type === "phone_life").slice(1)) {
     err(extra.file, [...extra.path, "type"], "The case already has a phone_life generator: put all its contacts in one");
+  }
+  for (const extra of c.generators.filter((l) => l.value.type === "social_life").slice(1)) {
+    err(extra.file, [...extra.path, "type"], "The case already has a social_life generator: one covers every account");
   }
   if (c.generators.length > 0 && !manifest.t0Calendar) {
     err(MANIFEST, ["t0Calendar"], "Cases with generators need t0Calendar (generators follow the time of day and the day of the week)");

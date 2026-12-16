@@ -4,7 +4,7 @@ import { validateRun } from "../compiler/validate/run";
 import type { Command } from "../engine/runtime/commands";
 import { gameHash, makeRuntime, step, type GameState } from "../engine/runtime/game";
 import { readCaseDir } from "../compiler/read-case";
-import { bakeRaw, readScript, run, WORLD_RULES_PATH } from "./helpers";
+import { bakeRaw, readScript, run, WORLD_RULES_PATH, requests } from "./helpers";
 
 /** case-002: a second toy case (hit-and-run at a rural crossing), built only from existing mechanisms. */
 
@@ -19,7 +19,7 @@ function runtime(seed?: string) {
 }
 const ACT = (action: string, extra: Partial<Extract<Command, { type: "act" }>> = {}): Command => ({ type: "act", action: `campaign:act.${action}` as never, citations: [], ...extra }) as Command;
 const items = (s: GameState, seq: number) => {
-  const fromInbox = s.player.inbox.find((i) => i.seq === seq)?.evidence ?? [];
+  const fromInbox = requests(s).find((i) => i.seq === seq)?.evidence ?? [];
   return fromInbox.map((id) => s.player.evidence[id]!.item);
 };
 

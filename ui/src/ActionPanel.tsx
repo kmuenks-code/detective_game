@@ -82,8 +82,12 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   };
 
   const wait = (how: number | "inbox") => {
+    const tips = () => session.player().inbox.filter((i) => i.kind === "tip").length;
+    const before = tips();
     const r = session.wait(how);
-    setMessage(r.ok ? { ok: true, lines: [`Waited until ${session.formatTime(session.player().clock)}.`] } : { ok: false, lines: r.errors });
+    const came = tips() - before;
+    const lines = [`Waited until ${session.formatTime(session.player().clock)}.`, ...(came === 0 ? [] : [came === 1 ? "A tip came in." : `${came} tips came in.`])];
+    setMessage(r.ok ? { ok: true, lines } : { ok: false, lines: r.errors });
   };
 
   const talking = player.ended ? undefined : player.interviews.find((i) => i.endedAt === undefined);
@@ -347,5 +351,10 @@ export function noteText(session: Session, n: ResultNote): string {
     }
     case "denied":
       return DENIED[n.reason];
+    case "canvassed":
+      if (n.doors === 0) return "Nobody lives or works here.";
+      return `You asked for ${n.doors} ${n.doors === 1 ? "person" : "people"}. ${n.answered} answered, and ${n.told === 0 ? "nobody" : n.told} had something to say.${n.answered < n.doors ? " Others may be in at another time." : ""}`;
+    case "private_account":
+      return "This account shows its posts only to its own connections.";
   }
 }

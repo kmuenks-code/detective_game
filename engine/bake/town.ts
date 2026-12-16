@@ -112,7 +112,7 @@ export class Town {
   private readonly rules: WorldRules;
   private readonly plates: PlatesConfig | undefined;
   private readonly authored: readonly (Entity | Character)[];
-  private roster: Resident[] | undefined;
+  private everyone: Resident[] | undefined;
   private numbers: Map<string, string> | undefined;
   private readonly found: TownClash[] = [];
 
@@ -153,7 +153,13 @@ export class Town {
 
   /** Everyone, by slot: the classes of the fleet one after another. */
   get residents(): readonly Resident[] {
-    return (this.roster ??= this.draw());
+    return (this.everyone ??= this.draw());
+  }
+
+  /** The residents who have a name, or nobody where the town has no background people. */
+  roster(): { owner: Character }[] {
+    if (this.size === 0 || !this.plates) return [];
+    return this.residents.flatMap(({ owner }) => (owner ? [{ owner }] : []));
   }
 
   /** Authored plates and numbers that were a resident's. */

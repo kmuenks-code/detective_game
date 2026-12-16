@@ -22,6 +22,13 @@
       "about": ["case-002:veh.pickup", "case-002:loc.county_road_7"]
     },
     {
+      "id": "case-002:fact.pickup_on_farm_lane",
+      "statement": "The pickup came down the farm lane fast a few minutes after the crash.",
+      "truth": true,
+      "importance": "supporting",
+      "about": ["case-002:veh.pickup", "case-002:loc.farm_lane"]
+    },
+    {
       "id": "case-002:fact.clerk_saw_pickup",
       "statement": "The clerk saw a dark green pickup at the pumps around 21:20 and noticed part of its plate.",
       "truth": true,

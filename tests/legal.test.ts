@@ -3,7 +3,7 @@ import { validateRun } from "../compiler/validate/run";
 import type { RawCaseFiles } from "../engine/load/case-package";
 import type { Command } from "../engine/runtime/commands";
 import { availableActions, fromSave, gameHash, step, toSave, type GameState } from "../engine/runtime/game";
-import { by, fileData, getConsent, loadErrors, run, toyRaw, toyRuntime, V } from "./helpers";
+import { by, fileData, getConsent, loadErrors, run, toyRaw, toyRuntime, V, requests } from "./helpers";
 
 /** The legal process (DESIGN §6.3): consent, court decisions and emergencies, on the toy case. */
 
@@ -21,7 +21,7 @@ const books = (extra: object) => ask("request_business_records", BOOKS, extra);
 const alarm = (extra: object) => ask("request_access_log", ALARM, extra);
 const subpoena = (...citations: string[]) => ({ authorization: "subpoena", citations });
 
-const notes = (s: GameState) => s.player.inbox.map((i) => i.notes.map((n) => n.code));
+const notes = (s: GameState) => requests(s).map((i) => i.notes.map((n) => n.code));
 const held = (s: GameState, category: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.category === category);
 const rt = toyRuntime();
 const atBakery = run(rt, [V(id("loc.bakery"))]);
@@ -70,7 +70,7 @@ describe("consent", () => {
     expect(held(run(rt, [INBOX], {}, yes), "access_logs").length).toBeGreaterThan(0);
 
     const no = run(rt, [books(org), INBOX], {}, atBakery);
-    expect(no.player.inbox[0]!.notes).toEqual([{ code: "denied", by: "organization", reason: "declined" }]);
+    expect(requests(no)[0]!.notes).toEqual([{ code: "denied", by: "organization", reason: "declined" }]);
     expect(no.player.pendingRequests).toEqual([]);
   });
 });
@@ -88,7 +88,7 @@ describe("subpoenas", () => {
     const registration = held(looked, "vehicles")[0]!.id;
     for (const cited of [subpoena(), subpoena(registration)]) {
       const s = run(rt, [alarm(cited), INBOX], {}, looked);
-      expect(s.player.inbox.at(-1)!.notes).toEqual([{ code: "denied", by: "court", reason: "insufficient" }]);
+      expect(requests(s).at(-1)!.notes).toEqual([{ code: "denied", by: "court", reason: "insufficient" }]);
     }
   });
 
@@ -96,7 +96,7 @@ describe("subpoenas", () => {
     const street = run(rt, [V(id("loc.main_street")), { ...ask("request_footage", id("src.main_st_camera"), {}), window: { from: -420, to: -400 } } as never, INBOX], {}, atBakery);
     const van = held(street, "cctv").find((v) => v.data["plate"] === "TOY-001")!.id;
     const stranger = held(street, "cctv").find((v) => v.subtype === "vehicle" && v.id !== van)!.id;
-    const reason = (cited: string) => run(rt, [alarm(subpoena(cited)), INBOX], {}, street).player.inbox.at(-1)!.notes[0];
+    const reason = (cited: string) => requests(run(rt, [alarm(subpoena(cited)), INBOX], {}, street)).at(-1)!.notes[0];
     expect(reason(stranger)).toEqual({ code: "denied", by: "court", reason: "unconnected" });
     expect(reason(van)).toMatchObject({ code: "granted", by: "court" });
   });

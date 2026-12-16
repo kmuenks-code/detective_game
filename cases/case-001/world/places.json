@@ -1,7 +1,7 @@
 {
   "entities": [
-    { "id": "case-001:loc.ruth_home", "kind": "location", "attrs": { "private": true, "name": "Ruth Kessler's house", "address": "214 Orchard Rd" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
-    { "id": "case-001:src.orchard_rd_doorbell", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Doorbell camera of the neighbor across Orchard Rd", "release": "open" }, "links": [{ "rel": "covers", "to": "case-001:loc.ruth_home" }] },
+    { "id": "case-001:loc.ruth_home", "kind": "location", "attrs": { "private": true, "name": "Ruth Kessler's house", "address": "214 Orchard Rd", "doors": 8, "note": "doors: DRAFT (milestone 8e report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
+    { "id": "case-001:src.orchard_rd_doorbell", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Doorbell camera of the neighbor across Orchard Rd", "release": "open", "outOfSight": true }, "links": [{ "rel": "covers", "to": "case-001:loc.ruth_home" }] },
     { "id": "case-001:loc.erin_house", "kind": "location", "attrs": { "private": true, "name": "Erin Mercer's house" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
     { "id": "case-001:loc.daniel_apartment", "kind": "location", "attrs": { "private": true, "name": "Daniel Mercer's apartment" }, "links": [{ "rel": "part_of", "to": "campaign:loc.linden_court" }] },
     { "id": "case-001:loc.kessler_cabin", "kind": "location", "attrs": { "private": true, "name": "Kessler cabin", "county": "Harlan", "note": "nobody uses it in winter" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] }

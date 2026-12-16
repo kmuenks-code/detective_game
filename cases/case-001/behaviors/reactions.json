@@ -96,7 +96,7 @@
         {
           "type": "appendEvents",
           "events": [
-            { "id": "case-001:evt.kendra_deletes_posts", "type": "posts_deleted", "actors": ["case-001:char.kendra", "case-001:social.kendra"], "tags": ["background"] }
+            { "id": "case-001:evt.kendra_deletes_posts", "type": "posts_deleted", "actors": ["case-001:char.kendra", "case-001:social.kendra"], "payload": { "posts": ["case-001:evt.kendra_posts", "case-001:evt.kendra_posts_again"] }, "tags": ["background"] }
           ]
         }
       ]
@@ -104,7 +104,7 @@
     {
       "id": "case-001:rule.lyle_tip",
       "owner": "case-001:char.lyle",
-      "description": "If a media appeal ran before Day 2 at 18:00, Lyle calls the tip line on Day 2 about the cabin propane order (from 09:00, chosen; 3b report). Tip volume tripling waits on tip generators.",
+      "description": "If a media appeal ran before Day 2 at 18:00, Lyle calls the tip line on Day 2 about the cabin propane order (from 09:00, chosen; 3b report). He leaves out whose cabin it is: an interview gives that (words are DRAFT, milestone 8e report).",
       "trigger": {
         "all": [
           { "actionTaken": { "id": "campaign:act.media_appeal", "before": "D2 18:00" } },
@@ -121,9 +121,9 @@
               "duration": "6m",
               "type": "tip_call",
               "actors": ["case-001:char.lyle", "case-001:phone.lyle"],
-              "payload": { "claim": "Emergency propane fill ordered for a Harlan County cabin nobody uses in winter", "claims": ["case-001:fact.cabin_propane_order"] },
+              "payload": { "claim": "I deliver propane in Harlan County. We got a rush order for a cabin nobody uses in winter. Seemed odd.", "name": "Lyle Hatcher" },
               "tags": ["core"],
-              "facts": ["case-001:fact.cabin_propane_order"]
+              "conveys": ["case-001:fact.cabin_propane_order"]
             }
           ]
         }

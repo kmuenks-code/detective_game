@@ -105,6 +105,10 @@ export const ResultNote = z.discriminatedUnion("code", [
    * organization that wants a court order (`declined`).
    */
   z.strictObject({ code: z.literal("denied"), by: z.enum(["court", "organization"]), reason: z.enum(["insufficient", "unconnected", "declined"]) }),
+  /** A canvass: how many households and workplaces were tried, how many people answered, and how many had something to say. */
+  z.strictObject({ code: z.literal("canvassed"), doors: z.number().int().min(0), answered: z.number().int().min(0), told: z.number().int().min(0) }),
+  /** The account shows its posts only to people its owner has let in. */
+  z.strictObject({ code: z.literal("private_account") }),
 ]);
 export type ResultNote = z.infer<typeof ResultNote>;
 
@@ -159,17 +163,24 @@ export const PendingRequest = z.strictObject({
 });
 export type PendingRequest = z.infer<typeof PendingRequest>;
 
-/** Something that arrived for the player: for now, the results of an async records request. */
-export const InboxItem = z.strictObject({
-  /** The `seq` of the action that produced it. */
-  seq: z.number().int().min(0),
-  actionId: ActId,
-  target: EntityId.optional(),
-  at: GameTime,
-  evidence: z.array(EvId),
-  notes: z.array(ResultNote).default([]),
-});
+/** Something that arrived for the player. */
+export const InboxItem = z.discriminatedUnion("kind", [
+  /** The answer to a request, or its results. */
+  z.strictObject({
+    kind: z.literal("request"),
+    /** The `seq` of the action that produced it. */
+    seq: z.number().int().min(0),
+    actionId: ActId,
+    target: EntityId.optional(),
+    at: GameTime,
+    evidence: z.array(EvId),
+    notes: z.array(ResultNote).default([]),
+  }),
+  /** Someone phoned the tip line. Every tip looks alike, whoever called and why. */
+  z.strictObject({ kind: z.literal("tip"), at: GameTime, evidence: z.array(EvId) }),
+]);
 export type InboxItem = z.infer<typeof InboxItem>;
+export type RequestItem = Extract<InboxItem, { kind: "request" }>;
 
 /** Set once the case is over. `outcome` is absent if the clock ran out and no outcome matched. */
 export const CaseEnd = z.strictObject({
@@ -227,7 +238,7 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /**
  * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
@@ -255,6 +266,12 @@ const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Rec
     const player = s["player"] as { pendingRequests?: unknown } | undefined;
     const pending = Array.isArray(player?.pendingRequests) ? player.pendingRequests.map((r: object) => ({ ...r, stage: "records" })) : [];
     return { ...s, schemaVersion: 3, player: { ...player, pendingRequests: pending } };
+  },
+  // v4 (milestone 8e): tips arrive in the inbox too, so each item says what it is.
+  3: (s) => {
+    const player = s["player"] as { inbox?: unknown } | undefined;
+    const inbox = Array.isArray(player?.inbox) ? player.inbox.map((i: object) => ({ kind: "request", ...i })) : [];
+    return { ...s, schemaVersion: 4, player: { ...player, inbox } };
   },
 };
 

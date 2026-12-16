@@ -4,7 +4,7 @@ import type { EvidenceView } from "../engine/model/evidence";
 import type { EvId } from "../engine/model/ids";
 import { step, type GameState } from "../engine/runtime/game";
 import { PlatePattern, platePattern, plateMatches } from "../engine/subsystems/common";
-import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V } from "./helpers";
+import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V, requests } from "./helpers";
 
 /** Plate readers and registrations (vehicles subsystem), on the toy case. */
 
@@ -22,7 +22,7 @@ function withReader(): RawCaseFiles {
   return raw;
 }
 const act = (action: string, extra: Record<string, unknown> = {}) => ({ type: "act", action: `campaign:act.${action}`, citations: [], ...extra }) as never;
-const inboxItems = (s: GameState): EvidenceView[] => s.player.inbox.flatMap((i) => i.evidence.map((id) => s.player.evidence[id]!.item));
+const inboxItems = (s: GameState): EvidenceView[] => requests(s).flatMap((i) => i.evidence.map((id) => s.player.evidence[id]!.item));
 const resultItems = (s: GameState, evidence: readonly string[]) => evidence.map((id) => s.player.evidence[id as EvId]!.item);
 
 describe("plate patterns", () => {
@@ -54,7 +54,7 @@ describe("plate readers", () => {
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((v) => v.subtype === "read" && v.source === READER && v.legalBasis === "none")).toBe(true);
     expect(reads.find((v) => v.data["plate"] === "TOY-001")).toMatchObject({ eventTime: -409, data: { direction: "east" } });
-    expect(s.player.inbox[0]!.at - s.player.log[1]!.at).toBe(60); // requestTimes.plate_reader
+    expect(requests(s)[0]!.at - s.player.log[1]!.at).toBe(60); // requestTimes.plate_reader
     // Reads are in time order; a read identifies its vehicle (hidden).
     const times = reads.map((v) => v.eventTime!);
     expect(times).toEqual([...times].sort((a, b) => a - b));
@@ -70,7 +70,7 @@ describe("plate readers", () => {
 
   it("a search with no hits says so and reveals nothing", () => {
     const s = run(rt, [act("search_plate_reads", { window: { from: -1440, to: 0 }, query: { plate: "ZZZ-99*" } }), { type: "wait", until: "inbox" }]);
-    expect(s.player.inbox[0]).toMatchObject({ evidence: [], notes: [{ code: "no_records" }] });
+    expect(requests(s)[0]).toMatchObject({ evidence: [], notes: [{ code: "no_records" }] });
     expect(s.player.knownEntities).not.toContain(READER);
   });
 });

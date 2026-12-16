@@ -34,6 +34,10 @@ export interface EventTypeDef {
   phones?: number;
   /** How many accounts are among the actors (bank records). */
   accounts?: number;
+  /** Payload keys that hold what somebody is heard to say: text with entity tokens, checked like interview text. */
+  said?: readonly string[];
+  /** How many social accounts are among the actors. */
+  socials?: number;
   /** How many vehicles are among the actors. */
   vehicles?: number;
   /** Ids inside the payload, so the loader can check they resolve. */

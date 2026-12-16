@@ -68,6 +68,11 @@
     { "id": "campaign:src.harlan_er_desk", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "hospital", "name": "Harlan County ER", "note": "DRAFT (milestone 8c report)" }, "links": [] },
     { "id": "campaign:src.county_jail", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "jail", "name": "County jail", "note": "DRAFT (milestone 8c report)" }, "links": [] },
     { "id": "campaign:src.shelter", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "shelter", "name": "Bellwether shelter", "note": "DRAFT (milestone 8c report)" }, "links": [] },
-    { "id": "campaign:src.morgue", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "morgue", "name": "County morgue", "note": "DRAFT (milestone 8c report)" }, "links": [] }
+    { "id": "campaign:src.morgue", "kind": "source", "attrs": { "sourceType": "institution_records", "institution": "morgue", "name": "County morgue", "note": "DRAFT (milestone 8c report)" }, "links": [] },
+    {"id": "campaign:src.tip_line", "kind": "source", "attrs": {"sourceType": "tip_line", "name": "Police tip line", "number": "555-0100", "note": "DRAFT (milestone 8e report)"}, "links": []},
+    {"id": "campaign:src.pikto", "kind": "source", "attrs": {"sourceType": "social_platform", "name": "Pikto", "description": "Photos", "popularity": 0.5, "note": "DRAFT (milestone 8e report)"}, "links": []},
+    {"id": "campaign:src.circles", "kind": "source", "attrs": {"sourceType": "social_platform", "name": "Circles", "description": "Friends and family", "popularity": 0.6, "note": "DRAFT (milestone 8e report)"}, "links": []},
+    {"id": "campaign:src.shortwave", "kind": "source", "attrs": {"sourceType": "social_platform", "name": "Shortwave", "description": "Short public posts", "popularity": 0.3, "note": "DRAFT (milestone 8e report)"}, "links": []},
+    {"id": "campaign:src.town_board", "kind": "source", "attrs": {"sourceType": "social_platform", "name": "Town Board", "description": "Community message board", "popularity": 0.25, "note": "DRAFT (milestone 8e report)"}, "links": []}
   ]
 }

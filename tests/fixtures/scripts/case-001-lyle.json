@@ -1,0 +1,12 @@
+{
+  "description": "An appeal brings Lyle's tip. Found by his number and interviewed, he says whose cabin it is, and Daniel is found there.",
+  "commands": [
+    {"type":"act","action":"campaign:act.media_appeal","target":"case-001:char.daniel"},
+    {"type":"wait","minutes":1500},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-9837"}},
+    {"type":"wait","minutes":60},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.lyle"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.visit","target":"case-001:loc.kessler_cabin"}
+  ]
+}

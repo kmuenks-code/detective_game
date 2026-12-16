@@ -1,0 +1,20 @@
+{
+  "description": "Kendra's two angry posts are there before her interview and gone after it. Brooke's share still has the first one's wording, and the platform, under a warrant, has both.",
+  "commands": [
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.hollis_drug"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.gary"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.find_accounts","query":{"name":"Kendra Shaw"}},
+    {"type":"act","action":"campaign:act.view_posts","target":"case-001:social.kendra","window":{"from":-43200,"to":0}},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.kendra"},
+    {"type":"interview_end"},
+    {"type":"wait","minutes":120},
+    {"type":"act","action":"campaign:act.view_posts","target":"case-001:social.kendra","window":{"from":-43200,"to":0}},
+    {"type":"act","action":"campaign:act.search_posts","window":{"from":-43200,"to":0},"query":{"words":"unbelievable"}},
+    {"type":"act","action":"campaign:act.request_account_records","target":"case-001:social.kendra","window":{"from":-43200,"to":0},"authorization":"warrant","citations":["case-001:ev.r4_4","case-001:ev.r4_5"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"}
+  ]
+}

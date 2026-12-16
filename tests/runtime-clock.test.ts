@@ -77,10 +77,12 @@ describe("available actions", () => {
     // footage request waits until a camera is known, and no plate reader exists in this case.
     expect(offers.map((o) => o.id)).toEqual([
       "campaign:act.business_search",
+      "campaign:act.canvass",
       "campaign:act.check_institutions",
       "campaign:act.check_tickets",
       "campaign:act.court_search",
       "campaign:act.filing_search",
+      "campaign:act.find_accounts",
       "campaign:act.find_person",
       "campaign:act.interview",
       "campaign:act.license_lookup",
@@ -95,6 +97,7 @@ describe("available actions", () => {
       "campaign:act.registration_lookup",
       "campaign:act.request_financial_records",
       "campaign:act.search_plate_reads",
+      "campaign:act.search_posts",
       "campaign:act.vehicles_by_owner",
       "campaign:act.visit",
     ]);
@@ -134,7 +137,8 @@ describe("rejected commands leave the state unchanged", () => {
     rejects({ action: "campaign:act.visit" as never }, /needs a target/);
     rejects({ action: "campaign:act.visit" as never, target: `${NS}:loc.nowhere` as never }, /Unknown target/);
     rejects({ action: "campaign:act.interview" as never, target: loc("bakery") as never }, /can't be aimed at/);
-    rejects({ action: "campaign:act.media_appeal" as never, target: loc("bakery") as never }, /takes no target/);
+    rejects({ action: "campaign:act.media_appeal" as never }, /needs a target/);
+    rejects({ action: "campaign:act.find_accounts" as never, target: loc("bakery") as never }, /takes no target/);
     rejects({ action: "case-000:act.nope" as never }, /not an action in this case/);
   });
 

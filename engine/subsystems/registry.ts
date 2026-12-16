@@ -4,7 +4,8 @@ import { BUSINESS_RECORDS_SUBSYSTEM } from "./business-records";
 import type { CaseVocabulary } from "./case-vocabulary";
 import { CCTV_SUBSYSTEM } from "./cctv";
 import { DESKS } from "./desks";
-import { FIELD, MEDIA } from "./field";
+import { CANVASS_SUBSYSTEM } from "./canvass";
+import { FIELD } from "./field";
 import { FINANCIAL_SUBSYSTEM } from "./financial";
 import { INSTITUTIONAL_SUBSYSTEM } from "./institutional";
 import { INTERVIEWS } from "./interviews";
@@ -13,6 +14,8 @@ import { LOCATION_SUBSYSTEM } from "./location-data";
 import { PHONE_SUBSYSTEM } from "./phone";
 import { POLICE_SUBSYSTEM } from "./police";
 import { PUBLIC_SUBSYSTEM } from "./public-records";
+import { SOCIAL_SUBSYSTEM } from "./social";
+import { MEDIA, TIPS_SUBSYSTEM } from "./tips";
 import { TRAVEL_SUBSYSTEM } from "./travel";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
 import { VEHICLES_SUBSYSTEM } from "./vehicles";
@@ -23,7 +26,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, PUBLIC_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, CANVASS_SUBSYSTEM, SOCIAL_SUBSYSTEM, MEDIA, TIPS_SUBSYSTEM, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, PUBLIC_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */

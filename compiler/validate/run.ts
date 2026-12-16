@@ -7,19 +7,20 @@ import { checkKnowledge } from "./knowledge";
 import { checkPhones } from "./phones";
 import { checkPhysical } from "./physical";
 import { checkProvenance } from "./provenance";
+import { checkSocial } from "./social";
 import type { Finding } from "./types";
 
 const byTimeThenId = (a: { t: number; id: string }, b: { t: number; id: string }) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
  * Reactive events are validated like baked ones (DESIGN §4): reruns the physical, knowledge,
- * phone, death and account checks on the baked log plus everything rules and scheduled changes appended during a run.
+ * phone, death, account and post checks on the baked log plus everything rules and scheduled changes appended during a run.
  * Repeat instances (`<template>.n<k>`) are reported where their template was authored. Also
  * checks the provenance of every evidence item the player holds (`provenance.ts`).
  */
 export function validateRun(b: BakedCase, state: GameState): Finding[] {
   const merged = withRunEvents(b, state);
-  return [...checkPhysical(merged), ...checkKnowledge(merged), ...checkPhones(merged), ...checkDeaths(merged), ...checkAccounts(merged), ...checkProvenance(merged, state)];
+  return [...checkPhysical(merged), ...checkKnowledge(merged), ...checkPhones(merged), ...checkDeaths(merged), ...checkAccounts(merged), ...checkSocial(merged), ...checkProvenance(merged, state)];
 }
 
 /** The baked case with a run's appended events merged into its log (origins mapped to their templates). */

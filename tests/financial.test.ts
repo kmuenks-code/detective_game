@@ -11,7 +11,7 @@ import { moneyText } from "../engine/query/render";
 import type { Command } from "../engine/runtime/commands";
 import { fromSave, gameHash, toSave, type GameState } from "../engine/runtime/game";
 import { Session } from "../engine/session";
-import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
+import { bakeRaw, fileData, loadErrors, run, toyRaw, toyRuntime, V, WAIT, requests } from "./helpers";
 
 /** Bank records and the ordinary spending behind them, on the toy case. */
 
@@ -162,7 +162,7 @@ describe("requests", () => {
 
   it("without grounds the court refuses, and there are no records", () => {
     const s = run(rt, [ask(ready, NEIGHBOR, MONTHS, []), INBOX], {}, ready);
-    expect(s.player.inbox.at(-1)!.notes).toMatchObject([{ code: "denied" }]);
+    expect(requests(s).at(-1)!.notes).toMatchObject([{ code: "denied" }]);
     expect([held(s, "account"), held(s, "transaction")]).toEqual([[], []]);
   });
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ColumnSpec, EvidenceView, Match, PlayerState, Session } from "../../engine/public";
 import { FIXED_COLUMNS } from "../../engine/public";
+import { Feed } from "./Feed";
 import { EMPTY_FILTER, type Filter, toQuery } from "./filter";
 import { GroupTable } from "./GroupTable";
 import { RecordDetail } from "./RecordDetail";
@@ -22,6 +23,8 @@ interface Props {
 }
 
 const PAGE = 200;
+/** The kind of record that can also be read as a feed. */
+const POSTS = "social/post";
 const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
 const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
 const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", phone: "phone number", account: "account digits", name: "same name" };
@@ -37,6 +40,7 @@ const isNumber = (c: ColumnSpec) => c.format === "plate" || c.format === "phone"
 export function EvidenceBrowser({ session, player, filter, setFilter, selected, setSelected, onAddToTimeline, onOpenEntry, onOpenPerson, onShownTo }: Props) {
   const [groupKey, setGroupKey] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [asFeed, setAsFeed] = useState(true);
   const set = (patch: Partial<Filter>) => {
     setShown(PAGE);
     setFilter({ ...filter, ...patch });
@@ -221,6 +225,14 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
         ))}
         <p className="muted" aria-live="polite">
           {rows.length} of {all.length} records
+          {filter.kind === POSTS && !groupKey && (
+            <>
+              {" · "}
+              <button type="button" className="link" onClick={() => setAsFeed(!asFeed)}>
+                {asFeed ? "show as a table" : "show as a feed"}
+              </button>
+            </>
+          )}
         </p>
 
         {groupKey ? (
@@ -236,6 +248,9 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
           />
         ) : (
           <>
+            {filter.kind === POSTS && asFeed ? (
+              <Feed session={session} posts={rows.slice(0, shown).map((r) => r.v)} selected={selected} onSelect={setSelected} />
+            ) : (
             <div className="records-scroll">
               <table className="records">
                 <thead>
@@ -277,6 +292,7 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
                 </tbody>
               </table>
             </div>
+            )}
             {rows.length > shown && (
               <button type="button" className="more" onClick={() => setShown(shown + PAGE)}>
                 Show {Math.min(PAGE, rows.length - shown)} more

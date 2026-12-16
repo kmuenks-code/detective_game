@@ -13,14 +13,18 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { assignAccounts } from "./accounts";
 import { traceKnowledge } from "./knowledge";
+import { assignNeighbors } from "./neighbors";
 import { assignOwners } from "./owners";
 import { describePeople } from "./people";
 import { assignPhones } from "./phones";
+import { assignSocials } from "./socials";
 import { expandSeries } from "./series";
 import { Town, TownError } from "./town";
+import { CANVASS } from "../subsystems/canvass.vocab";
 import { FINANCIAL } from "../subsystems/financial.vocab";
 import { PHONE } from "../subsystems/phone.vocab";
 import { PUBLIC_RECORDS } from "../subsystems/public-records.vocab";
+import { SOCIAL } from "../subsystems/social.vocab";
 import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
 /**
@@ -139,6 +143,16 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     }
   }
 
+  // Who else lives where a canvass goes from door to door (see neighbors.ts).
+  if ((c.manifest.subsystems as readonly string[]).includes(CANVASS)) {
+    const { neighbors, placeOf } = assignNeighbors(town, entities, c.worldRules.background.names);
+    generated.entities.push(...neighbors);
+    for (const [who, place] of placeOf) {
+      const o = origins.get(place);
+      if (o) origins.set(who, o);
+    }
+  }
+
   // Descriptions nobody authored, for every character (see people.ts). Before subsystems derive
   // events, so records and cameras read the same values.
   const people = describePeople(entities, c.worldRules.background.people, town);
@@ -161,6 +175,16 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     generated.entities.push(...accounts);
     for (const [account, holder] of holderOf) {
       const o = origins.get(holder);
+      if (o) origins.set(account, o);
+    }
+  }
+
+  // Accounts on social platforms (see socials.ts).
+  if ((c.manifest.subsystems as readonly string[]).includes(SOCIAL)) {
+    const { accounts, ownerOf } = assignSocials(town, entities, new Set(generated.entities.map((e) => e.id)), c.worldRules.background.social);
+    generated.entities.push(...accounts);
+    for (const [account, owner] of ownerOf) {
+      const o = origins.get(owner);
       if (o) origins.set(account, o);
     }
   }

@@ -68,7 +68,10 @@
     },
     {
       "character": "case-001:char.driver_b",
-      "entries": [{ "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } }]
+      "entries": [
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } },
+        { "factId": "case-001:fact.columbus_sighting", "belief": "false", "asserts": true, "disclosure": { "default": "never" } }
+      ]
     }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "generators": [
+    { "id": "case-001:gen.social_life", "type": "social_life", "description": "What people post on ordinary days.", "window": { "from": "D-60 00:00", "to": "D4 08:00" } },
+    {
+      "id": "case-001:gen.tip_line",
+      "type": "tip_line",
+      "description": "Ordinary calls about Daniel. How many, and from when, is DRAFT (milestone 8e report).",
+      "window": { "from": "D1 12:00", "to": "D4 08:00" },
+      "about": ["case-001:char.daniel"],
+      "perDay": 4,
+      "places": ["campaign:loc.main_st", "campaign:loc.route9", "campaign:loc.depot_approach", "campaign:loc.bus_depot_lot"]
+    }
+  ]
+}

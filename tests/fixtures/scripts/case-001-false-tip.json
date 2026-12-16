@@ -1,0 +1,24 @@
+{
+  "description": "An appeal brings a Columbus sighting from somebody who gives no name. The number belongs to a Pruitt Towing driver, and Wade's call records, reached through Ruth's, show a call to him 20 minutes before the tip.",
+  "commands": [
+    {"type":"act","action":"campaign:act.media_appeal","target":"case-001:char.daniel"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.hollis_drug"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.gary"},
+    {"type":"interview_ask","topic":"campaign:topic.consent","subject":"campaign:src.hollis_alarm"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.request_access_log","target":"campaign:src.hollis_alarm","window":{"from":-7680,"to":-1560},"authorization":"consent","consentFrom":"case-001:char.gary"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.numbers_of","target":"case-001:char.ruth"},
+    {"type":"act","action":"campaign:act.request_call_records","target":"case-001:phone.ruth","window":{"from":-7680,"to":0},"authorization":"subpoena","citations":["case-001:ev.r4_61"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-5632"}},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-6072"}},
+    {"type":"act","action":"campaign:act.numbers_of","target":"case-001:char.wade"},
+    {"type":"act","action":"campaign:act.request_call_records","target":"case-001:phone.wade","window":{"from":0,"to":300},"authorization":"subpoena","citations":["case-001:ev.r6_50"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"}
+  ]
+}

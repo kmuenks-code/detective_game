@@ -32,7 +32,10 @@ describe("scheduled changes", () => {
     const s = run(toyRuntime(), [WAIT(1500)]);
     expect(s.world.scheduleDone[IMPOUND]).toBe("fired");
     expect(s.world.entityLocations[VAN]).toBe(loc("impound_lot"));
-    expect(s.world.appendedEvents.map((e) => [e.id, e.t])).toEqual([[`${NS}:evt.van_towed_to_impound`, 1440]]);
+    expect(s.world.appendedEvents.map((e) => [e.id, e.t])).toEqual([
+      [`${NS}:evt.neighbor_tip`, 600],
+      [`${NS}:evt.van_towed_to_impound`, 1440],
+    ]);
   });
 
   it("are skipped when their guard is false at that moment", () => {

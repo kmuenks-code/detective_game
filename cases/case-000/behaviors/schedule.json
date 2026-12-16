@@ -22,6 +22,27 @@
         },
         { "type": "relocateEntity", "entity": "case-000:veh.van", "to": "case-000:loc.impound_lot" }
       ]
+    },
+    {
+      "id": "case-000:sched.neighbor_tip",
+      "description": "The neighbor calls the tip line about what they saw.",
+      "at": 600,
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
+            {
+              "id": "case-000:evt.neighbor_tip",
+              "duration": 3,
+              "type": "tip_call",
+              "actors": ["case-000:char.neighbor", "case-000:phone.neighbor"],
+              "payload": { "claim": "{case-000:veh.van|The bakery's van} went down {case-000:loc.main_street|Main Street} in the middle of the night. I saw it." },
+              "tags": ["coincidental"],
+              "conveys": ["case-000:fact.neighbor_saw_van"]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

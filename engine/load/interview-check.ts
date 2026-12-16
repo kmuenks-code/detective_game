@@ -4,6 +4,7 @@ import { parseId } from "../model/ids";
 import { tokensIn, variantsOf, type InterviewRules, type TopicDef, type Wording } from "../model/interview";
 import type { ParsedCase } from "./case-package";
 import { formatPath, type DataPath, type LoadError } from "./errors";
+import { characterNames, plainNames } from "./names";
 
 /**
  * Checks on interviews that need the whole case and the effective world rules (references are
@@ -70,13 +71,7 @@ export function checkInterviews(parsed: ParsedCase, rules: InterviewRules | unde
   }
 
   // Names that must not appear as plain text: a character's full, first and last name.
-  const names: { id: string; words: RegExp; name: string }[] = [];
-  for (const ch of characters.values()) {
-    const parts = ch.name.split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}'-]/gu, ""));
-    for (const w of new Set([parts[0]!, parts.at(-1)!])) {
-      if (w.length >= 3 && /^\p{Lu}/u.test(w)) names.push({ id: ch.id, name: w, words: new RegExp(`(^|[^\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, "u") });
-    }
-  }
+  const names = characterNames(characters.values());
 
   const wording = (who: string, w: Wording, file: string, path: DataPath, opts: { when: boolean }) => {
     variantsOf(w).forEach((v, i) => {
@@ -91,9 +86,7 @@ export function checkInterviews(parsed: ParsedCase, rules: InterviewRules | unde
         else if (token.kind === "day" && !manifest.t0Calendar) err(file, at, "{day} needs the manifest's t0Calendar");
       }
       if (/[{}]/.test(plain)) err(file, at, "A { or } without its pair");
-      for (const n of names) {
-        if (n.id !== who && n.words.test(plain)) err(file, at, `"${n.name}" is a character's name: write {${n.id}|${n.name}}, so the player learns of them and the statement mentions them`);
-      }
+      for (const problem of plainNames(plain, names, who)) err(file, at, problem);
     });
   };
 

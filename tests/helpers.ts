@@ -75,6 +75,12 @@ export function bakeRaw(raw: RawCaseFiles = toyRaw(), opts: { seed?: string; rul
   return r.baked;
 }
 
+/** The player's requests that came back. The inbox also holds tips. */
+export const requests = (s: GameState) => s.player.inbox.filter((i) => i.kind === "request");
+
+/** The calls to the tip line that came in. */
+export const tips = (s: GameState) => s.player.inbox.filter((i) => i.kind === "tip");
+
 export function formatErrors(errors: readonly LoadError[]): string {
   return errors.map((e) => `${e.file}: ${e.path}: ${e.message}`).join("\n");
 }
@@ -112,7 +118,7 @@ export function readScript(name: string): Command[] {
 
 export const V = (target: string): Command => ({ type: "act", action: "campaign:act.visit" as never, target: target as never, citations: [] });
 export const I = (target: string): Command => ({ type: "act", action: "campaign:act.interview" as never, target: target as never, citations: [] });
-export const APPEAL: Command = { type: "act", action: "campaign:act.media_appeal" as never, citations: [] };
+export const APPEAL: Command = { type: "act", action: "campaign:act.media_appeal" as never, target: "case-000:veh.van" as never, citations: [] };
 export const WAIT = (minutes: number): Command => ({ type: "wait", minutes });
 
 /** Asks someone, in an interview, for consent to have a source's records. */

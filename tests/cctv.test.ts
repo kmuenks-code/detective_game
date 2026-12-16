@@ -3,7 +3,7 @@ import type { RawCaseFiles } from "../engine/load/case-package";
 import type { EvidenceView } from "../engine/model/evidence";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
-import { by, fileData, getConsent, run, toyRaw, toyRuntime, V, WAIT } from "./helpers";
+import { by, fileData, getConsent, run, toyRaw, toyRuntime, V, WAIT, requests } from "./helpers";
 
 /** The CCTV subsystem's projection, on the toy case (cameras on Main Street and at the bakery). */
 
@@ -19,7 +19,7 @@ const request = (target: string, from: number, to: number) =>
 /** Visits Main Street, requests its camera for [from, to], waits for the footage. */
 function footage(raw: RawCaseFiles, from: number, to: number): { s: GameState; items: EvidenceView[] } {
   const s = run(toyRuntime(raw), [V(MAIN), request(MAIN_CAM, from, to), { type: "wait", until: "inbox" }]);
-  return { s, items: s.player.inbox[0]!.evidence.map((id) => s.player.evidence[id]!.item) };
+  return { s, items: requests(s)[0]!.evidence.map((id) => s.player.evidence[id]!.item) };
 }
 const addEvent = (raw: RawCaseFiles, e: Record<string, unknown>) => (fileData(raw, "truth/events.json").events as unknown[]).push({ tags: ["background"], ...e });
 const camera = (raw: RawCaseFiles, id: string) => (fileData(raw, "world/entities.json").entities as { id: string; attrs: Record<string, unknown> }[]).find((e) => e.id === id)!;
@@ -129,7 +129,7 @@ describe("CCTV", () => {
     camera(raw, MAIN_CAM).attrs["quality"] = 0.6;
     const rt = toyRuntime(raw);
     const twice = run(rt, [V(MAIN), request(MAIN_CAM, -420, -400), request(MAIN_CAM, -420, -400), WAIT(300)]);
-    const plates = twice.player.inbox.map((i) => i.evidence.map((id) => twice.player.evidence[id]!.item).find((v) => v.eventTime === -409)!.data);
+    const plates = requests(twice).map((i) => i.evidence.map((id) => twice.player.evidence[id]!.item).find((v) => v.eventTime === -409)!.data);
     expect(plates[0]).toMatchObject({ plateRead: "partial" });
     expect(plates[0]!["plate"]).toMatch(/^[T?][O?][Y?]-[0?][0?][1?]$/);
     expect(plates[0]!["plate"]).toContain("?");
@@ -156,7 +156,7 @@ describe("CCTV", () => {
   it("footage older than the retention is gone: a note, not evidence", () => {
     const rt = toyRuntime();
     const s = run(rt, [V(`${NS}:loc.bakery`), ...getConsent(OWNER, BAKERY_CAM), { ...request(BAKERY_CAM, -4000, -1000), ...by(OWNER) }, { type: "wait", until: "inbox" }]);
-    const item = s.player.inbox[0]!;
+    const item = requests(s)[0]!;
     const requestedAt = s.player.log[2]!.at;
     expect(item.notes).toEqual([{ code: "overwritten", source: BAKERY_CAM, from: -4000, to: requestedAt - 2880 }]);
     for (const id of item.evidence) expect(s.player.evidence[id]!.item.eventTime!).toBeGreaterThanOrEqual(requestedAt - 2880);
@@ -166,7 +166,7 @@ describe("CCTV", () => {
     const raw = toyRaw();
     fileData(raw, "generators/traffic.json").generators = [];
     const { s } = footage(raw, -100, -90);
-    expect(s.player.inbox[0]).toMatchObject({ evidence: [], notes: [{ code: "no_records" }] });
+    expect(requests(s)[0]).toMatchObject({ evidence: [], notes: [{ code: "no_records" }] });
   });
 
   it("is found by content: hasEvidenceMatching on category, subtype, source, shows and event time", () => {

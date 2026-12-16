@@ -69,6 +69,8 @@ export interface ResolverOutput {
   locates?: { entity: EntityId; location: LocId; asOf?: GameTime }[];
   /** Ordinary background events the evidence derives from that were made for this request: they join the world log. */
   background?: WorldEvent[];
+  /** What the action itself makes happen in the world (an appeal goes out). The engine logs it, now. */
+  happens?: Pick<WorldEvent, "type" | "actors" | "payload">[];
   /** Things about the results that aren't evidence (overwritten records, a search too broad). */
   notes?: ResultNote[];
 }

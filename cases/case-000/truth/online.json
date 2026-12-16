@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "id": "case-000:evt.employee_posts",
+      "t": -300,
+      "type": "social_post",
+      "actors": ["case-000:char.employee", "case-000:social.employee"],
+      "payload": { "text": "Got wheels for the weekend. Don't ask." },
+      "tags": ["core"]
+    },
+    {
+      "id": "case-000:evt.neighbor_shares",
+      "t": -290,
+      "type": "social_post",
+      "actors": ["case-000:char.neighbor", "case-000:social.neighbor"],
+      "payload": { "text": "Now where would those have come from?", "repost_of": "case-000:evt.employee_posts" },
+      "tags": ["coincidental"]
+    },
+    {
+      "id": "case-000:evt.owner_posts",
+      "t": -2000,
+      "type": "social_post",
+      "actors": ["case-000:char.owner", "case-000:social.owner"],
+      "payload": { "photo": "A tray of rolls", "place": "case-000:loc.bakery" },
+      "tags": ["background"]
+    }
+  ]
+}

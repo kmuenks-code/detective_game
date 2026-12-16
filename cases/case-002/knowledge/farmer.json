@@ -1,0 +1,8 @@
+{
+  "knowledge": [
+    {
+      "character": "case-002:char.farmer",
+      "entries": [{ "factId": "case-002:fact.pickup_on_farm_lane", "belief": "true", "disclosure": { "default": "if_asked" } }]
+    }
+  ]
+}

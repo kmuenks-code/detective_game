@@ -106,8 +106,8 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
           <div>
             <dt>From</dt>
             <dd>
-              {session.actionLabel(delivery.actionId)}
-              {delivery.target ? `: ${labelOf(session, delivery.target)}` : ""}, arrived {session.formatTime(delivery.at)}
+              {delivery.kind === "tip" ? "A call to the tip line" : session.actionLabel(delivery.actionId)}
+              {delivery.kind === "request" && delivery.target ? `: ${labelOf(session, delivery.target)}` : ""}, arrived {session.formatTime(delivery.at)}
             </dd>
           </div>
         )}

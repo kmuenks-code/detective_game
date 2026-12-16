@@ -11,7 +11,7 @@ import type { WorldEvent } from "../model/event";
 import { parseId, type ActId, type CharId, type EntityId, type EvId, type EvtId, type LocId, type OutcomeId, type RuleId, type SchedId } from "../model/ids";
 import type { AuthorizationKind, ImproperReason } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
-import type { ActionResultCode, CampaignContext, InboxItem, PendingRequest, PlayerState, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
+import type { ActionResultCode, CampaignContext, PendingRequest, PlayerState, RequestItem, ResultNote, TimeWindow, WorldRuntime } from "../model/state";
 import type { Stance } from "../model/stance";
 import type { GameTime } from "../model/time";
 import { makeTravelTime, type TravelTime } from "../model/travel";
@@ -23,8 +23,11 @@ import type { ActCommand } from "./commands";
 import * as legal from "./legal";
 import * as conversation from "./conversation";
 import { startingStance } from "./interview";
+import { canvass } from "./canvass";
+import { deliverTips, nextTip } from "./tips";
 import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
 import { SUBSYSTEMS, evidenceSpec, querySpec } from "../subsystems/registry";
+import { CANVASS_RESOLVER } from "../subsystems/canvass";
 import { sourceRetention } from "../subsystems/common";
 import type { EvidenceSpec, QueryFieldContext } from "../subsystems/types";
 
@@ -35,8 +38,8 @@ import type { EvidenceSpec, QueryFieldContext } from "../subsystems/types";
  *
  *   1. scheduled changes that are due (id order; `when` checked now)
  *   2. delayed rule effects that are due (by due time, rule id, firing)
- *   3. answers to requests (a court's, an organization's) and records that are ready arrive in the
- *      inbox (first pass only)
+ *   3. answers to requests (a court's, an organization's), records that are ready and tips arrive
+ *      in the inbox (first pass only)
  *   4. the player's own steps: arriving on site, completing the action, an answer (first pass only)
  *   5. behavior rules (id order); 1, 2 and 5 repeat until nothing more happens (capped)
  *   6. terminal outcomes (highest priority first); at the time limit, any outcome
@@ -252,6 +255,8 @@ export class Sim {
     for (const st of this.steps) consider(st.at);
     for (const id of this.a.eventRefs) for (const t of this.eventTimes(id)) consider(t);
     for (const e of world.appendedEvents) consider(e.t);
+    const tip = nextTip(this);
+    if (tip !== undefined) consider(tip);
     for (const w of this.a.withinLast) {
       const times =
         w.kind === "event"
@@ -285,6 +290,7 @@ export class Sim {
       changed = this.runDueEffects() || changed;
       if (pass === 0) {
         changed = this.deliverInbox() || changed;
+        changed = deliverTips(this) || changed;
         changed = this.runPlayerSteps() || changed;
       }
       changed = this.runRules() || changed;
@@ -596,7 +602,10 @@ export class Sim {
         result.readyAt = readyAt;
         if (decision) result.awaiting = decision.by;
       } else {
-        const r = this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq);
+        const r =
+          f.action.resolve === CANVASS_RESOLVER && target
+            ? canvass(this, target, seq, this.now - this.timeOf(f.action.timeCost, this.b.worldRules.actionTimes))
+            : this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq);
         result.evidence = r.evidence;
         result.notes = r.notes;
         if (r.notes.some((n) => n.code === "too_many_matches")) p.log[seq]!.tooBroad = true;
@@ -619,7 +628,7 @@ export class Sim {
     p.pendingRequests = p.pendingRequests.filter((r) => r.readyAt > this.now);
     for (const r of ready) {
       const action = this.b.actions.get(r.actionId)!;
-      const item: InboxItem = { seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: [], notes: [] };
+      const item: RequestItem = { kind: "request", seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: [], notes: [] };
       p.inbox.push(item);
       if (r.stage === "authorization" && !this.allowed(r, item)) continue;
       const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq);
@@ -630,7 +639,7 @@ export class Sim {
   }
 
   /** Notes the answer to a request. Whether its records are ready now: no if it was refused, or if they take time. */
-  private allowed(r: PendingRequest, item: InboxItem): boolean {
+  private allowed(r: PendingRequest, item: RequestItem): boolean {
     const action = this.b.actions.get(r.actionId)!;
     const entry = this.s.player.log[r.seq]!;
     const denied = legal.decide(this, action, entry);
@@ -678,6 +687,10 @@ export class Sim {
       },
       this.resolverWorld(),
     );
+    (out.happens ?? []).forEach((e, i) => {
+      const id = `${this.s.caseId}:evt.gen.action.${seq}_${i + 1}` as EvtId;
+      this.appendEvent({ id, t: this.now, ...jsonClone(e), tags: ["background"], facts: [], conveys: [] });
+    });
     const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, this.grantOf(seq), seq);
     return { evidence, notes: jsonClone(out.notes ?? []) };
   }
@@ -772,7 +785,8 @@ export class Sim {
     p.knownEntities.sort(cmpStr);
   }
 
-  private resolverWorld(): ResolverWorld {
+  /** The world as resolvers see it. */
+  resolverWorld(): ResolverWorld {
     return {
       baked: this.b,
       events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now).sort(byTimeThenId),

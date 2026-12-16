@@ -166,7 +166,7 @@ describe("case 001: camera, plate-reader and registration paths (milestone 4)", 
   });
 
   it("the doorbell camera sees Ruth's car leave home on Day -1 at 22:35", () => {
-    const s = run(rt, [V(ns("loc.ruth_home")), footage(ns("src.orchard_rd_doorbell"), at(-1, 22, 30), at(-1, 22, 40)), { type: "wait", until: "inbox" }], {}, knowing(ns("loc.ruth_home")));
+    const s = run(rt, [act("canvass", { target: ns("loc.ruth_home") }), footage(ns("src.orchard_rd_doorbell"), at(-1, 22, 30), at(-1, 22, 40)), { type: "wait", until: "inbox" }], {}, knowing(ns("loc.ruth_home")));
     expect(held(s).find((v) => v.subtype === "vehicle")).toMatchObject({ eventTime: at(-1, 22, 35), data: { color: "blue", bodyType: "suv", plateRead: "partial" } });
   });
 
@@ -353,7 +353,8 @@ describe("case 001: interviews (milestone 7)", () => {
     const s = run(rt, readScript("case-001-interviews"));
     expect(validateRun(rt.baked, s)).toEqual([]);
     expect(s.player.interviews.map((i) => i.character)).toEqual([ns("char.erin"), ns("char.maya")]);
-    expect(tellsOf(s)).toEqual(["daniel_maya_breakup", "daniel_missed_dinner", "envelope_given"]);
+    // The last one is the traveler's tip, which came in meanwhile.
+    expect(tellsOf(s)).toEqual(["daniel_maya_breakup", "daniel_missed_dinner", "envelope_given", "passenger_boarded_0540"]);
   });
 
   it("Travis won't talk, and Daniel can't be reached", () => {
@@ -680,5 +681,56 @@ describe("case 001: public and police records (milestone 8d)", () => {
 
   it("the logs are valid", () => {
     expect(validateRun(rt.baked, s)).toEqual([]);
+  });
+});
+
+describe("case 001: social media, tips and the canvass (milestone 8e)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const at = (day: number, h: number) => -1920 + day * 1440 + h * 60;
+  const tellsOf = (s: GameState) => [...new Set(Object.values(s.world.evidenceProvenance).flatMap((h) => h.supports ?? []))].map((f) => f.replace("case-001:fact.", "")).sort();
+  const play = (name: string) => run(rt, readScript(`case-001-${name}`));
+  const [posts, falseTip, lyle, canvass] = [play("posts"), play("false-tip"), play("lyle"), play("canvass")];
+  const items = (s: GameState, subtype: string, seq?: number) =>
+    Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype && (seq === undefined || v.id.startsWith(ns(`ev.r${seq}_`))));
+  const ANGRY = /Unbelievable|hard work pays off/;
+  const angry = (s: GameState, seq: number) => items(s, "post", seq).filter((v) => ANGRY.test(String(v.data["text"])));
+
+  it("a canvass of Linden Court finds the neighbor: a company jacket, and a truck she calls red", () => {
+    const said = items(canvass, "statement").filter((v) => v.source === ns("char.neighbor")).map((v) => String(v.data["statement"]));
+    expect(said).toHaveLength(2);
+    expect(said.join(" ")).toMatch(/tow-company jackets.*Red, I think/s);
+    expect(tellsOf(canvass)).toEqual(["tow_jacket_man", "tow_truck_on_linden"]);
+  });
+
+  it("Kendra deletes two posts after her interview; Brooke's share and the platform still have them", () => {
+    expect(angry(posts, 4)).toHaveLength(2);
+    expect(angry(posts, 6)).toEqual([]);
+    expect(items(posts, "post", 7).map((v) => [v.data["postedAs"], v.data["sharedText"]])).toEqual([["Brooke Ellison", "Guess who didn't get it. Guess who did. Unbelievable."]]);
+    expect(angry(posts, 8).map((v) => v.data["state"])).toEqual(["deleted", "deleted"]);
+    expect(items(posts, "holder").map((v) => v.data["holder"])).toEqual([ns("char.kendra")]);
+  });
+
+  it("the Columbus tip leads to a Pruitt Towing driver, whom Wade called 20 minutes before", () => {
+    const tip = items(falseTip, "tip").find((v) => /Columbus/.test(String(v.data["tip"])))!;
+    expect(tip.data["name"]).toBeNull();
+    expect(items(falseTip, "subscriber").find((v) => v.data["number"] === tip.data["from"])!.data["subscriber"]).toBe(ns("char.driver_b"));
+    const calls = items(falseTip, "call").filter((v) => v.data["to"] === tip.data["from"] && v.data["result"] === "answered");
+    expect(calls.map((v) => tip.eventTime! - v.eventTime!)).toEqual([20]);
+  });
+
+  it("Lyle's tip names neither Ruth nor the cabin; he does, and Daniel is found", () => {
+    const tip = items(lyle, "tip").find((v) => v.data["name"] === "Lyle Hatcher")!;
+    expect(String(tip.data["tip"])).not.toMatch(/Ruth|Kessler/);
+    expect(lyle.player.ended?.outcome).toBe(ns("outcome.rescued_ring_intact"));
+  });
+
+  it("the traveler calls on Day 1 without an appeal, and no other tip says where Daniel is", () => {
+    const s = run(rt, [{ type: "wait", minutes: at(1, 19) } as never]);
+    expect(items(s, "tip").filter((v) => /5:40/.test(String(v.data["tip"]))).map((v) => v.eventTime)).toEqual([at(1, 18) + 30]);
+    expect(items(s, "tip").some((v) => /Columbus|cabin/.test(String(v.data["tip"])))).toBe(false);
+  });
+
+  it("the logs are valid", () => {
+    for (const s of [posts, falseTip, lyle, canvass]) expect(validateRun(rt.baked, s).filter((f) => f.severity === "error")).toEqual([]);
   });
 });

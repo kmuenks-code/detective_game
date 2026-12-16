@@ -10,6 +10,10 @@
       ]
     },
     {
+      "character": "case-002:char.farmer",
+      "statements": [{ "factId": "case-002:fact.pickup_on_farm_lane", "text": "A pickup came down {case-002:loc.farm_lane|the lane} like its tail was on fire. Around {time}. Dark, green maybe." }]
+    },
+    {
       "character": "case-002:char.driver",
       "opening": "What's this about?",
       "statements": [

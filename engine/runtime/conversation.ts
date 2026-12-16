@@ -62,11 +62,16 @@ export function subjectsFor(sim: Sim, t: TopicDef): EntityId[] {
   });
 }
 
-/** Whether a thing is their own phone: the one they use, or that is in their name. */
-const ownPhone = (sim: Sim, who: string, id: string) => {
+/** Whether a thing is their own phone or social account: the one they use, or that is in their name. */
+const isTheirs = (sim: Sim, who: string, id: string) => {
   const e = sim.b.entities.get(id);
-  return e?.kind === "phone" && e.links.some((l) => l.to === who);
+  return (e?.kind === "phone" || e?.kind === "social_account") && e.links.some((l) => l.to === who);
 };
+
+/** Nobody can reach them now, whatever the player does. */
+export const isAway = (sim: Sim, ch: Character): boolean => applies(sim, ch.interview?.unreachable);
+/** They won't talk to the police now. */
+export const isUnwilling = (sim: Sim, ch: Character): boolean => applies(sim, ch.interview?.refuses);
 
 const applies = (sim: Sim, when: AlwaysOrWhen | undefined) => when === true || (when !== undefined && when.some((c) => sim.holds(c)));
 
@@ -100,8 +105,8 @@ export function begin(sim: Sim, cmd: ActCommand): void {
   const start = sim.now;
   const opening = sim.timeOf(action.timeCost, sim.b.worldRules.actionTimes);
 
-  const away = applies(sim, ch.interview?.unreachable) || busyBetween(sim, ch.id, start, start + opening);
-  if (away || applies(sim, ch.interview?.refuses)) {
+  const away = isAway(sim, ch) || busyBetween(sim, ch.id, start, start + opening);
+  if (away || isUnwilling(sim, ch)) {
     const code = away ? "unreachable" : "refused";
     const run = () => {
       const entry = log(sim, action.id, ch.id, start, code);
@@ -118,10 +123,10 @@ export function begin(sim: Sim, cmd: ActCommand): void {
   sim.appendEvent({ id: eventId(sim, seq), t: start, type: INTERVIEW, actors: [ch.id], payload: {}, tags: ["background"], facts: [], conveys: [] });
   const run = () => {
     if (leaves(sim, rec, start)) return;
-    const t = new Talk(sim, rec);
+    const t = talkIn(sim, rec);
     const greeting = t.own(t.speaker.text?.opening) ?? t.generic("opening");
     const said = t.file(talk.volunteer(t.speaker).tell, null);
-    t.record({ kind: "opening" }, [greeting, ...said.lines], said.ids);
+    record(t, rec, { kind: "opening" }, [greeting, ...said.lines], said.ids);
   };
   sim.runSteps([{ at: start + opening, run }]);
 }
@@ -181,7 +186,7 @@ export function converse(sim: Sim, cmd: InterviewCommand): void {
 }
 
 function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { type: "interview_ask" }>): void {
-  const t = new Talk(sim, rec);
+  const t = talkIn(sim, rec);
   const topic = sim.b.topics.find((x) => x.id === cmd.topic)!;
   const words = t.question(topic, cmd.subject, cmd.window);
   const kind = cmd.press ? "press" : "ask";
@@ -193,13 +198,13 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
 
   if (topic.consent) {
     const source = cmd.subject!;
-    const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press, ownPhone(sim, rec.character, source));
+    const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press, isTheirs(sim, rec.character, source));
     if (what === "agrees") giveConsent(sim, rec.character, source);
     const own = what === "agrees" ? t.own(t.speaker.text?.consents?.find((c) => c.source === source)?.text) : undefined;
-    t.record({ kind, question: words, topic: cmd.topic, subject: source }, [own ?? t.generic(what)], []);
+    record(t, rec, { kind, question: words, topic: cmd.topic, subject: source }, [own ?? t.generic(what)], []);
     if (cmd.press) t.move(stance.press);
     if (asked && what !== "agrees") t.move(stance.repeat);
-    return t.finishIfFedUp();
+    return finishIfFedUp(t, rec);
   }
 
   const a = talk.answer(t.speaker, { topic, subject: cmd.subject, window: cmd.window, press: cmd.press });
@@ -208,18 +213,20 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
   if (lines.length === 0 && a.repeat.length > 0) lines.push(t.generic("repeat"), ...t.earlier(a.repeat));
   if (a.evasive) lines.push(t.generic("evasive"));
   if (lines.length === 0) lines.push(t.generic("unknown"));
-  t.record(
+  record(
+    t,
+    rec,
     { kind, question: words, topic: cmd.topic, ...(cmd.subject ? { subject: cmd.subject } : {}), ...(cmd.window ? { window: cmd.window } : {}) },
     lines,
     said.ids,
   );
   if (cmd.press) t.move(stance.press);
   if (asked && a.tell.length === 0) t.move(stance.repeat);
-  t.finishIfFedUp();
+  finishIfFedUp(t, rec);
 }
 
 function show(sim: Sim, rec: InterviewRecord, id: EvId): void {
-  const t = new Talk(sim, rec);
+  const t = talkIn(sim, rec);
   const item = sim.s.player.evidence[id]!.item;
   const words = `Shown: ${evidenceSpec(sim.b.vocabulary, item.category, item.subtype)?.label ?? item.subtype}`;
   const before = talk.unlockedFacts(t.speaker);
@@ -228,9 +235,9 @@ function show(sim: Sim, rec: InterviewRecord, id: EvId): void {
   const a = talk.confront(t.speaker, before);
   const said = t.file(a.tell, words);
   const lines = said.lines.length ? said.lines : [t.generic(a.moved ? "moved" : "unmoved")];
-  t.record({ kind: "show", question: words, shown: id }, lines, said.ids);
+  record(t, rec, { kind: "show", question: words, shown: id }, lines, said.ids);
   if (a.lieExposed) t.move(t.speaker.rules.stance.lieExposed);
-  t.finishIfFedUp();
+  finishIfFedUp(t, rec);
 }
 
 // ---------- Ending ----------
@@ -269,8 +276,8 @@ function leaves(sim: Sim, rec: InterviewRecord, since: GameTime): boolean {
 }
 
 function leave(sim: Sim, rec: InterviewRecord): void {
-  const t = new Talk(sim, rec);
-  t.record({ kind: "close" }, [t.generic("left")], []);
+  const t = talkIn(sim, rec);
+  record(t, rec, { kind: "close" }, [t.generic("left")], []);
   close(sim, rec, "left");
 }
 
@@ -284,20 +291,54 @@ function log(sim: Sim, actionId: ActId, target: EntityId, startedAt: GameTime, r
 
 const byTimeThenId = (a: WorldEvent, b: WorldEvent) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** The person interviewed, answering now. */
+function talkIn(sim: Sim, rec: InterviewRecord): Talk {
+  const before = rec.exchanges.reduce((n, x) => n + x.evidence.length, 0);
+  return new Talk(sim, { seq: rec.seq, character: rec.character, event: eventId(sim, rec.seq), slug: (i) => `r${rec.seq}_${before + i}`, turn: rec.seq + rec.exchanges.length });
+}
+
+function record(t: Talk, rec: InterviewRecord, what: Omit<InterviewExchange, "at" | "answer" | "evidence">, answer: string[], evidence: EvId[]): void {
+  rec.exchanges.push({ at: t.sim.now, ...what, answer, evidence });
+  t.sim.lastResult = { seq: rec.seq, code: "ok", evidence, notes: [] };
+}
+
+/** Out of patience: they end it. */
+function finishIfFedUp(t: Talk, rec: InterviewRecord): void {
+  if (t.speaker.memory.stance.cooperation > 0) return;
+  // Not `record`: the result the player gets is the answer's.
+  rec.exchanges.push({ at: t.sim.now, kind: "close", answer: [talkIn(t.sim, rec).generic("done")], evidence: [] });
+  close(t.sim, rec, "character");
+}
+
+/** Who is answering, and how what they say is filed. */
+export interface Occasion {
+  /** The `seq` of the action. */
+  seq: number;
+  character: CharId;
+  /** The interview or canvass in the log. */
+  event: EvtId;
+  /** Evidence id slug of the n-th statement taken now, from 1. */
+  slug: (n: number) => string;
+  /** Picks a generic line, so people don't repeat themselves. */
+  turn: number;
+}
+
 /** One person answering at one moment. */
-class Talk {
+export class Talk {
   readonly speaker: talk.Speaker;
 
   constructor(
     readonly sim: Sim,
-    readonly rec: InterviewRecord,
+    readonly at: Occasion,
   ) {
-    const memory: InterviewMemory = sim.s.world.interviews[rec.character]!;
+    const ch = sim.b.entities.get(at.character) as Character;
+    // At a canvass nobody has met them yet.
+    const memory: InterviewMemory = (sim.s.world.interviews[at.character] ??= { stance: talk.startingStance(ch, rulesOf(sim)), shown: [], told: {} });
     const shown = new Set<string>(memory.shown);
     const happened = [...sim.b.events, ...sim.s.world.appendedEvents].filter((e) => e.t <= sim.now && (e.facts.length > 0 || e.conveys.length > 0)).sort(byTimeThenId);
     this.speaker = {
-      ch: sim.b.entities.get(rec.character) as Character,
-      text: sim.b.interviewText.get(rec.character),
+      ch,
+      text: sim.b.interviewText.get(at.character),
       memory,
       rules: rulesOf(sim),
       facts: sim.b.facts,
@@ -321,7 +362,7 @@ class Talk {
   }
 
   generic(pool: Parameters<typeof talk.genericLine>[1]): string {
-    return this.render(talk.genericLine(this.speaker, pool, this.rec.seq + this.rec.exchanges.length)).text;
+    return this.render(talk.genericLine(this.speaker, pool, this.at.turn)).text;
   }
 
   own(w: Parameters<typeof talk.wordingNow>[0] | undefined): string | undefined {
@@ -340,57 +381,57 @@ class Talk {
 
   /** Takes down what they tell as statements, and gives the lines as said. */
   file(tell: readonly talk.Telling[], question: string | null): { lines: string[]; ids: EvId[] } {
-    const { sim, rec } = this;
+    const { sim } = this;
     const lines: string[] = [];
     const drafts: EvidenceDraft[] = [];
-    const ofKind = (ids: readonly EntityId[], kind: string) => ids.filter((id) => sim.b.entities.get(id)?.kind === kind);
     for (const t of tell) {
       const source = t.learnedFrom === undefined ? undefined : sim.eventById(t.learnedFrom);
-      const { text, mentions, claimedTime } = this.render(t.text, source, t.distortion);
-      lines.push(text);
+      const said = this.render(t.text, source, t.distortion);
+      lines.push(said.text);
       // Every statement looks alike, whether it is true, mistaken or a lie: what it is worth is for
       // the player to work out. Only the hidden side knows what it supports.
       const isTrue = !t.lie && sim.b.facts.get(t.factId)?.truth !== false;
-      drafts.push({
-        view: {
-          category: INTERVIEWS_ID as SubsystemId,
-          subtype: STATEMENT,
-          source: rec.character,
-          ...(claimedTime === undefined ? {} : { eventTime: claimedTime }),
-          characters: ofKind(mentions, "character") as CharId[],
-          locations: ofKind(mentions, "location") as LocId[],
-          data: { speaker: rec.character, question, statement: text, mentions },
-          reliability: sim.b.worldRules.reliability["witness"] ?? 0.7,
-        },
-        derivedFrom: [eventId(sim, rec.seq), ...(source ? [source.id] : [])],
-        relevance: t.lie ? "misleading" : relevanceOf(source ? [source] : []),
-        identifies: mentions,
-        supports: isTrue ? [t.factId as FactId] : [],
-      });
+      drafts.push({ ...this.statement(said, question, source), ...(t.lie ? { relevance: "misleading" as const } : {}), supports: isTrue ? [t.factId as FactId] : [] });
     }
-    const before = rec.exchanges.reduce((n, x) => n + x.evidence.length, 0);
-    const ids = sim.store({ evidence: drafts, reveals: [] }, "An interview", (i) => `r${rec.seq}_${before + i}`, undefined, rec.seq);
+    const ids = this.store(drafts);
     tell.forEach((t, i) => {
       this.speaker.memory.told[t.factId as FactId] = ids[i]!;
     });
     return { lines, ids };
   }
 
-  record(what: Omit<InterviewExchange, "at" | "answer" | "evidence">, answer: string[], evidence: EvId[]): void {
-    this.rec.exchanges.push({ at: this.sim.now, ...what, answer, evidence });
-    this.sim.lastResult = { seq: this.rec.seq, code: "ok", evidence, notes: [] };
+  /** Takes down something they saw that has nothing to do with the case. */
+  fileSighting(text: string, saw: WorldEvent, question: string): EvId[] {
+    return this.store([{ ...this.statement(this.render(text, saw), question, saw), supports: [] }]);
+  }
+
+  private statement({ text, mentions, claimedTime }: talk.StatementText, question: string | null, source: WorldEvent | undefined): EvidenceDraft {
+    const { sim, at } = this;
+    const ofKind = (kind: string) => mentions.filter((id) => sim.b.entities.get(id)?.kind === kind);
+    return {
+      view: {
+        category: INTERVIEWS_ID as SubsystemId,
+        subtype: STATEMENT,
+        source: at.character,
+        ...(claimedTime === undefined ? {} : { eventTime: claimedTime }),
+        characters: ofKind("character") as CharId[],
+        locations: ofKind("location") as LocId[],
+        data: { speaker: at.character, question, statement: text, mentions },
+        reliability: sim.b.worldRules.reliability["witness"] ?? 0.7,
+      },
+      derivedFrom: [at.event, ...(source ? [source.id] : [])],
+      relevance: relevanceOf(source ? [source] : []),
+      identifies: mentions,
+    };
+  }
+
+  /** Whoever says something, the player now knows. */
+  private store(drafts: EvidenceDraft[]): EvId[] {
+    return this.sim.store({ evidence: drafts, reveals: drafts.length ? [this.at.character] : [] }, "A conversation", this.at.slug, undefined, this.at.seq);
   }
 
   move(d: StanceChange): void {
     this.speaker.memory.stance = changeStance(this.speaker.memory.stance, d);
-  }
-
-  /** Out of patience: they end it. */
-  finishIfFedUp(): void {
-    if (this.speaker.memory.stance.cooperation > 0) return;
-    // Not `record`: the result the player gets is the answer's.
-    this.rec.exchanges.push({ at: this.sim.now, kind: "close", answer: [this.generic("done")], evidence: [] });
-    close(this.sim, this.rec, "character");
   }
 
   /** Fills in a text. Whatever it names, the player now knows of. */

@@ -9,6 +9,7 @@ import { PART_OF } from "../subsystems/core.vocab";
 import { accountText } from "../query/render";
 import { ACCOUNT_TYPE, ENDING, HELD_BY } from "../subsystems/financial.vocab";
 import { OWNED_BY, PHONE_NUMBER, USED_BY } from "../subsystems/phone.vocab";
+import { HANDLE, ON_PLATFORM } from "../subsystems/social.vocab";
 import { evidenceSpec } from "../subsystems/registry";
 import type { CaseVocabulary } from "../subsystems/case-vocabulary";
 
@@ -112,6 +113,11 @@ export function entityLabel(e: Entity | Character, knownOwner: Lookup = () => un
   if (e.kind === "account" && typeof ending === "string") {
     const holder = e.links.filter((l) => l.rel === HELD_BY).map((l) => knownOwner(l.to)).find((x) => x !== undefined);
     return `${String(e.attrs[ACCOUNT_TYPE] ?? "account").replace(/_/g, " ")} ${accountText(ending)}${holder ? ` (${entityLabel(holder)})` : ""}`;
+  }
+  const handle = e.attrs[HANDLE];
+  if (e.kind === "social_account" && typeof handle === "string") {
+    const platform = e.links.filter((l) => l.rel === ON_PLATFORM).map((l) => knownOwner(l.to)).find((x) => x !== undefined);
+    return `@${handle}${platform ? ` (${entityLabel(platform)})` : ""}`;
   }
   const slug = e.id.slice(e.id.indexOf(".") + 1);
   return slug.replace(/[._]/g, " ");
