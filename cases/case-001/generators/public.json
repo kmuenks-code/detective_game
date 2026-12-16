@@ -1,0 +1,62 @@
+{
+  "generators": [
+    {
+      "id": "case-001:gen.police_calls",
+      "type": "police_activity",
+      "description": "The town's ordinary calls, reports and parking tickets. DRAFT volumes (milestone 8d report).",
+      "window": { "from": "D-92 00:00", "to": "D4 08:00" },
+      "places": [
+        { "location": "campaign:loc.the_lantern", "calls": 0.8 },
+        { "location": "campaign:loc.main_st_grocery", "calls": 0.5, "tickets": 1.5 },
+        { "location": "campaign:loc.main_st_diner", "calls": 0.3, "tickets": 1.5 },
+        { "location": "campaign:loc.route9_gas", "calls": 0.5, "tickets": 0.5 },
+        { "location": "campaign:loc.voss_clinic", "calls": 0.1, "tickets": 0.3 }
+      ],
+      "elsewhere": 22,
+      "callers": 120
+    },
+    {
+      "id": "case-001:gen.liens",
+      "type": "record_log",
+      "description": "Ordinary liens. DRAFT (milestone 8d report).",
+      "kind": "lien",
+      "window": { "from": "D-730 00:00", "to": "D4 08:00" },
+      "hours": [{ "days": [1, 2, 3, 4, 5], "from": "09:00", "to": "16:00" }],
+      "perDay": 0.15,
+      "fields": {
+        "debtor": { "people": 90 },
+        "creditor": { "pick": ["State tax office", "County tax office", "Roofing contractor", "Plumbing contractor", "Regional Credit Union", "County Medical Billing"] },
+        "amount": { "range": [350, 14000] },
+        "about": { "pick": ["Unpaid taxes", "Unpaid work", "Unpaid loan"], "share": 0.5 }
+      }
+    },
+    {
+      "id": "case-001:gen.building_permits",
+      "type": "record_log",
+      "description": "Ordinary building permits. DRAFT (milestone 8d report).",
+      "kind": "building_permit",
+      "window": { "from": "D-730 00:00", "to": "D4 08:00" },
+      "hours": [{ "days": [1, 2, 3, 4, 5], "from": "09:00", "to": "16:00" }],
+      "perDay": 0.2,
+      "fields": {
+        "holder": { "people": 120 },
+        "work": { "pick": ["New roof", "New roof", "Deck", "Garage", "Fence", "Electrical work", "Water heater", "Kitchen", "Furnace", "Shed"] },
+        "value": { "range": [600, 42000], "share": 0.9 }
+      }
+    },
+    {
+      "id": "case-001:gen.council_minutes",
+      "type": "record_log",
+      "description": "What the council takes up on Tuesday evenings. DRAFT (milestone 8d report).",
+      "kind": "council_minutes",
+      "window": { "from": "D-730 00:00", "to": "D4 08:00" },
+      "hours": [{ "days": [2], "from": "19:00", "to": "21:00" }],
+      "perDay": 3,
+      "fields": {
+        "topic": { "pick": ["Snow removal", "Street lighting", "Park hours", "Trash pickup", "Water rates", "Road repairs", "Summer festival", "Zoning request", "School crossing", "Library budget"] },
+        "speaker": { "people": 30, "share": 0.6 },
+        "decision": { "pick": ["Approved", "Approved", "Put off", "Sent to committee", "Turned down"], "share": 0.9 }
+      }
+    }
+  ]
+}

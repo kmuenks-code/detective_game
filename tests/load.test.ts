@@ -48,12 +48,12 @@ describe("case-000 loads", () => {
   it("indexes everything", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
-    expect(c.entities.size).toBe(44); // 41 entities + 3 characters
+    expect(c.entities.size).toBe(45); // 42 entities + 3 characters
     expect(c.facts.size).toBe(6);
-    expect(c.events).toHaveLength(16);
+    expect(c.events).toHaveLength(21);
     expect(c.behaviorRules).toHaveLength(7);
     expect(c.schedule).toHaveLength(1);
-    expect(c.actions.size).toBe(24); // the standard actions of its fourteen subsystems
+    expect(c.actions.size).toBe(31); // the standard actions of its fifteen subsystems
   });
 
   it("sorts events by time and outcomes by priority (highest first)", () => {
@@ -274,7 +274,7 @@ describe("standard actions and milestone 3 load checks", () => {
   it("standard actions are offered only for the case's subsystems", () => {
     const raw = toyRaw();
     // Its generators need the subsystems taken out here.
-    raw.files = raw.files.filter((f) => f.path !== "generators/money.json");
+    raw.files = raw.files.filter((f) => !["generators/money.json", "generators/public.json"].includes(f.path));
     fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media", "business_records", "access_logs", "phone"];
     expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.number_lookup", "campaign:act.numbers_of", "campaign:act.request_access_log", "campaign:act.request_business_records", "campaign:act.request_call_records", "campaign:act.request_footage", "campaign:act.request_texts"]);
   });
@@ -361,6 +361,13 @@ describe("parseStandardActions", () => {
       "campaign:act.license_lookup",
       "campaign:act.find_person",
       "campaign:act.police_check",
+      "campaign:act.police_vehicle_check",
+      "campaign:act.police_log",
+      "campaign:act.property_search",
+      "campaign:act.business_search",
+      "campaign:act.professional_license",
+      "campaign:act.court_search",
+      "campaign:act.filing_search",
       "campaign:act.request_business_records",
       "campaign:act.request_access_log",
       "campaign:act.number_lookup",

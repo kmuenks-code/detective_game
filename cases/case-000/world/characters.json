@@ -39,6 +39,7 @@
       "id": "case-000:char.neighbor",
       "kind": "character",
       "name": "Toy Neighbor",
+      "attrs": { "profession": "Real estate agent", "housing": "owns" },
       "initialLocation": "case-000:loc.main_street",
       "profile": { "age": 67 },
       "caseRole": "witness"

@@ -8,7 +8,7 @@
     {"type":"interview_ask","topic":"campaign:topic.consent","subject":"campaign:src.hollis_alarm"},
     {"type":"interview_end"},
     {"type":"act","action":"campaign:act.request_access_log","target":"campaign:src.hollis_alarm","window":{"from":-7680,"to":-1560},"authorization":"consent","consentFrom":"case-001:char.gary"},
-    {"type":"wait","minutes":720},
+    {"type":"wait","minutes":732},
     {"type":"act","action":"campaign:act.request_financial_records","target":"case-001:char.ruth","window":{"from":-12000,"to":800},"authorization":"subpoena","citations":["case-001:ev.r3_61"]},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},

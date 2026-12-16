@@ -15,7 +15,7 @@
               "type": "entity_relocated",
               "actors": ["case-000:veh.van"],
               "location": "case-000:loc.impound_lot",
-              "payload": { "entity": "case-000:veh.van", "from": "case-000:loc.river_lot" },
+              "payload": { "entity": "case-000:veh.van", "from": "case-000:loc.river_lot", "orderedBy": "police" },
               "tags": ["background"]
             }
           ]

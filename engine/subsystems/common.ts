@@ -105,8 +105,8 @@ export function gapDrafts(
 }
 
 /**
- * Writes the people in an event's payload (`Party`) as names, and remembers which of them are
- * characters: the record's hidden `identifies`.
+ * Writes the people and businesses in an event's payload (`Party`) as names, and remembers which of
+ * them are in the case: the record's hidden `identifies`.
  */
 export function partiesIn(world: ResolverWorld): { name: (party: unknown) => string | null; people: () => string[] } {
   const found = new Set<string>();
@@ -114,6 +114,10 @@ export function partiesIn(world: ResolverWorld): { name: (party: unknown) => str
     name: (party) => {
       if (typeof party !== "string") return null;
       const who = world.entity(party);
+      if (who?.kind === "organization") {
+        found.add(who.id);
+        return String(who.attrs["name"] ?? "A company");
+      }
       if (who?.kind !== "character") return party;
       found.add(who.id);
       return (who as Character).name;
@@ -164,6 +168,26 @@ export function description(ch: Character): { age: number; heightCm: number | nu
     weightKg: num(ch.attrs[PERSON_ATTR.weight]),
     build: BUILDS.find((b) => b === build) ?? null,
     address: typeof address === "string" ? address : null,
+  };
+}
+
+/** Letters and digits only, in lower case: `Dr. Ann O'Neil` → `dr ann oneil`. `*` stays: it is any run of letters. */
+const nameWords = (s: string) => s.toLowerCase().replace(/['’]/g, "").split(/[^\p{L}\p{N}*]+/u).filter(Boolean);
+
+/** What the player types to search a register by words: a name, an address. */
+export const SearchWords = z
+  .string()
+  .trim()
+  .refine((s) => nameWords(s).some((w) => w.replace(/\*/g, "").length >= 2), "Give a name, or at least two letters of one");
+
+export const NAME_HINT = "Any part of the name; * = any run of letters (e.g. Al* Smith)";
+
+/** Whether something written has every word the player typed (`*` ends a word early), in any order. */
+export function wordSearch(typed: string): (written: string) => boolean {
+  const words = nameWords(typed).map((w) => new RegExp(`^${w.replace(/\*/g, ".*")}$`, "u"));
+  return (written) => {
+    const have = nameWords(written);
+    return words.every((w) => have.some((n) => w.test(n)));
   };
 }
 

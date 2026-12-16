@@ -60,6 +60,28 @@
       "facts": ["case-002:fact.pickup_struck_cyclist"]
     },
     {
+      "id": "case-002:evt.motorist_calls",
+      "t": "D-1 22:01",
+      "tEnd": "D-1 22:05",
+      "type": "service_call",
+      "location": "case-002:loc.crossing",
+      "payload": { "nature": "Cyclist hurt on the road", "caller": "Toy Motorist", "outcome": "Ambulance sent" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-002:evt.crash_reported",
+      "t": "D-1 23:10",
+      "type": "report_filed",
+      "location": "case-002:loc.crossing",
+      "payload": {
+        "offense": "Hit and run",
+        "reportedBy": "Toy Motorist",
+        "victims": ["case-002:char.cyclist"],
+        "summary": "A cyclist was struck at the crossing. The vehicle did not stop. No description of it."
+      },
+      "tags": ["background"]
+    },
+    {
       "id": "case-002:evt.cyclist_in_hospital",
       "t": "D-1 22:35",
       "type": "institution_stay",

@@ -17,6 +17,7 @@ import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./play
 import { personPage, type PersonCheck, type PersonPage } from "./player/person";
 import type { PersonFieldId } from "./model/person";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
+import { identifierMatch } from "./query/identifiers";
 import { playerTimeFormatter, entityLabel, knownContext, playerLabel } from "./runtime/known";
 import type { CaseVocabulary } from "./subsystems/case-vocabulary";
 import { DESKS } from "./subsystems/desks";
@@ -395,10 +396,16 @@ export class Session {
     const refused = player.inbox.filter((i) => i.notes.some((n) => n.code === "denied"));
     const unanswered = new Set([...player.pendingRequests, ...refused].map((r) => r.seq));
     const checks: PersonCheck[] = [];
+    const name = ctx.entity(id)!.identifiers.find((i) => i.format === "name")?.value;
+    const sameName = (typed: string) => name !== undefined && !typed.includes("*") && identifierMatch("name", typed, name) !== undefined;
     for (const e of player.log) {
       const action = this.#rt.baked.actions.get(e.actionId);
       const answers = action && subsystemDef(action.subsystem)?.personChecks?.[action.resolve];
       if (answers && e.target && e.result === "ok" && !unanswered.has(e.seq)) checks.push({ person: e.target, at: e.at, fields: answers });
+      // A search by exactly this name, and nothing else, answers for them too.
+      const named = action && subsystemDef(action.subsystem)?.nameChecks?.[action.resolve];
+      const searched = Object.entries(e.query ?? {});
+      if (named && !e.tooBroad && searched.length === 1 && searched[0]![0] === "name" && sameName(String(searched[0]![1]))) checks.push({ person: id, at: e.at, fields: named });
     }
     return personPage(id, { records: this.#records(), ctx, fields, checks, notes: player.entityNotes[id as keyof typeof player.entityNotes] ?? "" });
   }

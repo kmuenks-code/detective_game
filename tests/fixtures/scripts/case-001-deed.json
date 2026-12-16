@@ -1,0 +1,9 @@
+{
+  "description": "Voss's license went inactive three years before the prescriptions. Pruitt Towing's registration names Wade. The property records have two places under Kessler: the house, and a cabin in Harlan County that the player can then go to.",
+  "commands": [
+    {"type":"act","action":"campaign:act.professional_license","query":{"name":"Voss"}},
+    {"type":"act","action":"campaign:act.business_search","query":{"name":"Pruitt"}},
+    {"type":"act","action":"campaign:act.property_search","query":{"name":"Kessler"}},
+    {"type":"act","action":"campaign:act.visit","target":"case-001:loc.kessler_cabin"}
+  ]
+}

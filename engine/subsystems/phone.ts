@@ -7,6 +7,7 @@ import { parseId, type EntityId, type EvtId, type SubsystemId } from "../model/i
 import type { ResultNote } from "../model/state";
 import { digitsOf, phonePattern } from "../query/identifiers";
 import type { EvidenceDraft, Resolver, ResolverInput, ResolverOutput, ResolverWorld } from "../runtime/resolvers";
+import { EMERGENCY_NUMBER, SERVICE_CALL } from "./police.vocab";
 import { checkOneSource, cmpStr, relevanceOf, requestProblems, retainedWindow, sourceOfType } from "./common";
 import { CALL, CARRIER, MESSAGES_DELETED, OWNED_BY, PHONE, PHONE_NUMBER, PHONE_SERVICE, PHONE_VOCABULARY, RETENTION, TEXT, USED_BY } from "./phone.vocab";
 import type { BakeEventsContext, ProvenanceInput, SubsystemDef } from "./types";
@@ -117,8 +118,9 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
   const ordinary = PhoneLife.of(world.baked).talk(phone.id, kept.from, kept.to, storyLog(world)).filter(wanted);
   const events = [...world.events().filter((e) => wanted(e) && e.t >= kept.from && e.t <= kept.to && e.actors.includes(phone.id as EntityId)), ...ordinary];
   const evidence = events.sort((a, b) => a.t - b.t || cmpStr(a.id, b.id)).map((e): EvidenceDraft => {
-    const [from, to] = phonesIn(e) as [EntityId, EntityId];
-    const { subtype, data, because = [], proves } = draft(e, numberOf(world, from), numberOf(world, to));
+    // A call to the police has no phone at the other end, only their number.
+    const [from, to] = phonesIn(e) as [EntityId, EntityId | undefined];
+    const { subtype, data, because = [], proves } = draft(e, numberOf(world, from), to === undefined ? EMERGENCY_NUMBER : numberOf(world, to));
     return {
       view: {
         category: PHONE as SubsystemId,
@@ -132,7 +134,7 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
       },
       derivedFrom: [e, ...because].map((x) => x.id) as EvtId[],
       relevance: relevanceOf([e, ...because]),
-      identifies: [from, to],
+      identifies: to === undefined ? [from] : [from, to],
       ...(proves ? {} : { supports: [] }),
     };
   });
@@ -141,10 +143,10 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
 }
 
 const callRecords: Resolver = (input, world) =>
-  traffic(input, world, RETENTION.calls, [CALL, TEXT], (e, from, to) => {
+  traffic(input, world, RETENTION.calls, [CALL, TEXT, SERVICE_CALL], (e, from, to) => {
     if (e.type === TEXT) return { subtype: "text", data: { from, to }, proves: false };
     const answered = e.payload["answered"] !== false;
-    return { subtype: "call", data: { from, to, minutes: answered ? Math.max(1, (e.tEnd ?? e.t) - e.t) : null, result: answered ? "answered" : "no_answer" }, proves: true };
+    return { subtype: "call", data: { from, to, minutes: answered ? Math.max(1, (e.tEnd ?? e.t) - e.t) : null, result: answered ? "answered" : "no_answer" }, proves: e.type === CALL };
   });
 
 const textWording: Resolver = (input, world) => {
@@ -237,7 +239,7 @@ export const PHONE_SUBSYSTEM: SubsystemDef = {
   checkProvenance(i) {
     if (i.view.subtype === "subscriber") return i.events.filter((e) => e.type !== PHONE_SERVICE).map((e) => `${e.id} is not a phone service record`);
     const main = i.events.filter((e) => e.type !== MESSAGES_DELETED);
-    const out = main.filter((e) => (e.type !== CALL && e.type !== TEXT) || !e.actors.includes(i.request?.target as EntityId)).map((e) => `${e.id} is not a call or text of ${i.request?.target}`);
+    const out = main.filter((e) => ![CALL, TEXT, SERVICE_CALL].includes(e.type) || !e.actors.includes(i.request?.target as EntityId)).map((e) => `${e.id} is not a call or text of ${i.request?.target}`);
     const carrier = i.baked.entities.get(i.view.source)!;
     return [...out, ...carrierProblems(i, i.view.subtype === "message" ? RETENTION.wording : RETENTION.calls), ...requestProblems({ ...i, events: main }, carrier)];
   },

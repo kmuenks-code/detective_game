@@ -19,6 +19,7 @@
     { "id": "campaign:loc.harlan_feed", "kind": "location", "attrs": { "name": "Harlan Farm and Feed", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
     { "id": "campaign:loc.harlan_er", "kind": "location", "attrs": { "name": "Harlan County ER", "county": "Harlan" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
 
+    { "id": "campaign:loc.police_station", "kind": "location", "attrs": { "name": "Bellwether police station", "note": "DRAFT (milestone 8d report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
     { "id": "campaign:loc.main_st_grocery", "kind": "location", "attrs": { "name": "Main Street Grocery", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
     { "id": "campaign:loc.main_st_diner", "kind": "location", "attrs": { "name": "Main Street Diner", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },
     { "id": "campaign:loc.main_st_hardware", "kind": "location", "attrs": { "name": "Main Street Hardware", "note": "DRAFT (milestone 8c report)" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_center" }] },

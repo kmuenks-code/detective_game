@@ -1,0 +1,8 @@
+{
+  "eventTypes": [
+    { "name": "stall_permit", "presence": "remote", "payload": { "holder": { "type": "person" }, "goods": { "type": "text" }, "fee": { "type": "number", "optional": true } }, "doc": "The town lets someone have a market stall." }
+  ],
+  "recordKinds": [
+    { "name": "stall_permit", "event": "stall_permit", "keptBy": "public", "reference": true, "label": "Market stall permit", "columns": [{ "from": "holder", "label": "Holder" }, { "from": "goods", "label": "Sells" }, { "from": "fee", "label": "Dollars" }], "doc": "Who may have a stall at the market." }
+  ]
+}

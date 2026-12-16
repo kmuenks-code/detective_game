@@ -76,8 +76,11 @@ describe("available actions", () => {
     // Untargeted records actions (plate searches, registration lookups) are always on offer; the
     // footage request waits until a camera is known, and no plate reader exists in this case.
     expect(offers.map((o) => o.id)).toEqual([
+      "campaign:act.business_search",
       "campaign:act.check_institutions",
       "campaign:act.check_tickets",
+      "campaign:act.court_search",
+      "campaign:act.filing_search",
       "campaign:act.find_person",
       "campaign:act.interview",
       "campaign:act.license_lookup",
@@ -85,6 +88,10 @@ describe("available actions", () => {
       "campaign:act.number_lookup",
       "campaign:act.numbers_of",
       "campaign:act.police_check",
+      "campaign:act.police_log",
+      "campaign:act.police_vehicle_check",
+      "campaign:act.professional_license",
+      "campaign:act.property_search",
       "campaign:act.registration_lookup",
       "campaign:act.request_financial_records",
       "campaign:act.search_plate_reads",

@@ -15,7 +15,7 @@
     {"type":"wait","until":"inbox"},
     {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-5632"}},
     {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-4632"}},
-    {"type":"act","action":"campaign:act.request_phone_locations","target":"case-001:phone.cody","window":{"from":-2280,"to":-1200},"authorization":"subpoena","citations":["case-001:ev.r5_35"]},
+    {"type":"act","action":"campaign:act.request_phone_locations","target":"case-001:phone.cody","window":{"from":-2280,"to":-1200},"authorization":"subpoena","citations":["case-001:ev.r5_39"]},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},
     {"type":"act","action":"campaign:act.interview","target":"case-001:char.cody"},

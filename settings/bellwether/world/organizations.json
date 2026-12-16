@@ -13,7 +13,7 @@
     {
       "id": "campaign:org.hollis_corporate",
       "kind": "organization",
-      "attrs": { "name": "Hollis Drug corporate" },
+      "attrs": { "name": "Hollis Drug corporate", "registeredAs": "corporation" },
       "consentAuthority": [
         { "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_store_records", "campaign:src.hollis_schedules"] },
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
@@ -23,7 +23,7 @@
     {
       "id": "campaign:org.pruitt_towing",
       "kind": "organization",
-      "attrs": { "name": "Pruitt Towing and Recovery LLC", "description": "Towing company with a dark maroon fleet; holds the city towing contract" },
+      "attrs": { "name": "Pruitt Towing and Recovery LLC", "description": "Towing company with a dark maroon fleet; holds the city towing contract", "registeredAs": "llc" },
       "links": [{ "rel": "located_at", "to": "campaign:loc.pruitt_towing" }]
     },
     { "id": "campaign:org.the_lantern", "kind": "organization", "attrs": { "name": "The Lantern", "sells": "bar" }, "links": [{ "rel": "located_at", "to": "campaign:loc.the_lantern" }] },

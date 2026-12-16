@@ -21,6 +21,7 @@ export const COVERS = "covers";
 export const PART_OF = "part_of";
 export const LIVES_AT = "lives_at";
 export const PRIVATE = "private";
+export const RELOCATED = "entity_relocated";
 export const OUT_OF_AREA = "outOfArea";
 
 /** Character attributes that describe a person in records. */
@@ -83,12 +84,12 @@ export const CORE_VOCABULARY: Vocabulary = {
       refs: (p) => refIf("deceased", p["deceased"], true),
       doc: "Someone dies (`payload.deceased`, one of the actors). Whoever else is an actor was there. From then on they do, learn and answer nothing: interviews can't reach them, and their phone lies where it was unless the log moves it. `cause` is the author's note.",
     },
-    entity_relocated: {
+    [RELOCATED]: {
       presence: "movement",
       requiresLocation: true,
-      payload: z.strictObject({ entity: EntityId, from: LocId.optional() }),
+      payload: z.strictObject({ entity: EntityId, from: LocId.optional(), orderedBy: z.enum(["police"]).optional() }),
       refs: (p) => [...refIf("entity", p["entity"], true), ...refIf("from", p["from"])],
-      doc: "An entity is moved (towed, carried) to `location`, optionally from `payload.from`.",
+      doc: "An entity is moved (towed, carried) to `location`, optionally from `payload.from`. A vehicle moved with `orderedBy: \"police\"` was towed: the police have a record of it.",
     },
     source_outage: {
       presence: "remote",

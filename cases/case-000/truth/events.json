@@ -89,6 +89,12 @@
       "type": "report_filed",
       "actors": ["case-000:char.owner", "case-000:phone.owner"],
       "location": "case-000:loc.bakery",
+      "payload": {
+        "offense": "Vehicle theft",
+        "victims": ["case-000:char.owner"],
+        "vehicle": "case-000:veh.van",
+        "summary": "The bakery's delivery van was gone from its lot in the morning."
+      },
       "tags": ["core"]
     }
   ]

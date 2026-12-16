@@ -479,7 +479,7 @@ Each milestone should end with something runnable and with tests.
      - A process for new cases: `case:new`, `case:vocab`, a walkthrough in the authoring guide, and tests and CI that find every case by its folder.
    - **8c (built).** Bank records, bus tickets and institutional checks, with accounts for everyone, ordinary spending made on request, and ordinary passengers. Decided 2026-12-16: one subpoena covers all of a person's or business's accounts; ticket and institutional checks need no legal basis; every ticket has a name.
      - Open for milestone 10: how a finding counts something that isn't there (no ticket, no card use), since every record comes from an event.
-   - **8d.** Public and court records, the rest of police records.
+   - **8d (built).** Deeds, business registrations, professional licenses, court filings, and public filings declared as data; police reports, calls, tickets, tows and warrants, searched by person, vehicle or place. Decided 2026-12-16: public registers need no legal basis but cost time; deeds, registrations and licenses can't be cited to a court; everyone in town has ordinary ones.
    - **8e.** Social, tip line, canvass, media appeals.
    - **8f.** Physical and lab, searches, emergency entry, and a generic arrest action. Ends with a walk through the whole evidence map of Case 001 and a scripted run from T0 to the rescue.
 9. **Board and notebook.**

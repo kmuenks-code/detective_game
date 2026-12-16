@@ -12,6 +12,7 @@ import { LICENSES_SUBSYSTEM } from "./licenses";
 import { LOCATION_SUBSYSTEM } from "./location-data";
 import { PHONE_SUBSYSTEM } from "./phone";
 import { POLICE_SUBSYSTEM } from "./police";
+import { PUBLIC_SUBSYSTEM } from "./public-records";
 import { TRAVEL_SUBSYSTEM } from "./travel";
 import type { EvidenceSpec, QuerySpec, SubsystemDef } from "./types";
 import { VEHICLES_SUBSYSTEM } from "./vehicles";
@@ -22,7 +23,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, MEDIA, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, PUBLIC_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */
@@ -32,8 +33,8 @@ for (const id of IMPLEMENTED_SUBSYSTEMS) if (!SUBSYSTEMS[id]) throw new Error(`S
 
 for (const s of Object.values(SUBSYSTEMS)) {
   if (!DESKS.some((d) => d.id === s.desk)) throw new Error(`Subsystem "${s.id}" names unknown desk "${s.desk}"`);
-  for (const key of Object.keys(s.personChecks ?? {})) {
-    if (!s.resolvers[key]) throw new Error(`${s.id}: personChecks names resolver "${key}", which it doesn't have`);
+  for (const key of Object.keys({ ...s.personChecks, ...s.nameChecks })) {
+    if (!s.resolvers[key]) throw new Error(`${s.id}: personChecks or nameChecks names resolver "${key}", which it doesn't have`);
   }
   for (const [subtype, spec] of Object.entries(s.evidence)) {
     for (const a of spec.about ?? []) {

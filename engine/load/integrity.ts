@@ -200,6 +200,9 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     if (def.accounts !== undefined && e.actors.filter((a) => parseId(a)?.kind === "acct").length !== def.accounts) {
       err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.accounts === 1 ? "one account" : `${def.accounts} accounts`} among the actors`);
     }
+    if (def.vehicles !== undefined && e.actors.filter((a) => parseId(a)?.kind === "veh").length !== def.vehicles) {
+      err(file, [...path, "actors"], `"${e.type}" events need exactly ${def.vehicles === 1 ? "one vehicle" : `${def.vehicles} vehicles`} among the actors`);
+    }
     if (def.payload) {
       const r = def.payload.safeParse(e.payload);
       if (!r.success) {

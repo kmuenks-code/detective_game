@@ -3,6 +3,7 @@ import type { WorldEvent } from "../model/event";
 import { RECORD_DOER, RECORD_END, type DeclaredField, type EventTypeDecl, type RecordKindDecl } from "../model/vocabulary";
 import { GameTime } from "../model/time";
 import type { EvidenceDraft } from "../runtime/resolvers";
+import type { CaseVocabulary } from "./case-vocabulary";
 import type { ColumnSpec, EvidenceSpec } from "./types";
 
 /**
@@ -44,6 +45,7 @@ export function declaredRecord(kind: RecordKindDecl, event: EventTypeDecl): Reco
     event: kind.event,
     spec: {
       label: kind.label,
+      ...(kind.reference ? { reference: true } : {}),
       data: z.strictObject(Object.fromEntries(columns.map((c) => [c.from, c.schema]))),
       columns: columns.map((c) => c.column),
     },
@@ -56,4 +58,17 @@ export function declaredRecord(kind: RecordKindDecl, event: EventTypeDecl): Reco
         }),
       ) as EvidenceDraft["view"]["data"],
   };
+}
+
+const caches = { business: new WeakMap<CaseVocabulary, ReadonlyMap<string, RecordSpec>>(), public: new WeakMap<CaseVocabulary, ReadonlyMap<string, RecordSpec>>() };
+
+/** The kinds of record a case declares that a business, or the public registers, keep. */
+export function declaredKinds(vocabulary: CaseVocabulary, keptBy: "business" | "public"): ReadonlyMap<string, RecordSpec> {
+  let out = caches[keptBy].get(vocabulary);
+  if (!out) {
+    const events = new Map(vocabulary.declared.eventTypes.map((e) => [e.name, e]));
+    out = new Map([...vocabulary.recordKinds.values()].filter((d) => d.keptBy === keptBy).map((d) => [d.name, declaredRecord(d, events.get(d.event)!)]));
+    caches[keptBy].set(vocabulary, out);
+  }
+  return out;
 }

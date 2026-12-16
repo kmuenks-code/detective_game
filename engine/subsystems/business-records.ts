@@ -10,7 +10,7 @@ import { BUSINESS_RECORDS, BUSINESS_RECORDS_VOCABULARY, KEEPS, RECORD_KINDS, typ
 import { suggest } from "./vocabulary";
 import { cmpStr, coveredLocations, partiesIn, relevanceOf, requestProblems, retainedWindow } from "./common";
 import type { CaseVocabulary } from "./case-vocabulary";
-import { declaredRecord, doerOf as doer, WrittenName as Name, type RecordSpec } from "./record-kinds";
+import { declaredKinds, doerOf as doer, WrittenName as Name, type RecordSpec } from "./record-kinds";
 import type { ColumnSpec, ProvenanceInput, SubsystemDef } from "./types";
 
 /**
@@ -138,9 +138,7 @@ const cache = new WeakMap<CaseVocabulary, Records>();
 function recordsIn(vocabulary: CaseVocabulary): Records {
   let r = cache.get(vocabulary);
   if (!r) {
-    const events = new Map(vocabulary.declared.eventTypes.map((e) => [e.name, e]));
-    const byKind = new Map<string, RecordSpec>(RECORD_KINDS.map((k) => [k, RECORDS[k]]));
-    for (const d of vocabulary.recordKinds.values()) byKind.set(d.name, declaredRecord(d, events.get(d.event)!));
+    const byKind = new Map<string, RecordSpec>([...RECORD_KINDS.map((k) => [k, RECORDS[k]] as const), ...declaredKinds(vocabulary, "business")]);
     cache.set(vocabulary, (r = { byKind, kindOfEvent: new Map([...byKind].map(([k, x]) => [x.event, k])) }));
   }
   return r;
@@ -237,13 +235,14 @@ export const BUSINESS_RECORDS_SUBSYSTEM: SubsystemDef = {
     },
   },
   evidence: Object.fromEntries(RECORD_KINDS.map((k) => [k, RECORDS[k].spec])),
-  declaredEvidence: (vocabulary) => Object.fromEntries([...vocabulary.recordKinds.keys()].map((k) => [k, recordsIn(vocabulary).byKind.get(k)!.spec])),
+  declaredEvidence: (vocabulary) => Object.fromEntries([...declaredKinds(vocabulary, "business")].map(([k, r]) => [k, r.spec])),
   checkEntity(e, _rules, err, vocabulary) {
     if (e.kind !== "source" || e.attrs["sourceType"] !== BUSINESS_RECORDS) return;
     const kinds = recordKindsIn(vocabulary);
     if (keptBy(e).size === 0) err(["attrs"], `A business_records source needs attrs.${KEEPS}: the kinds of record it keeps (${kinds.join(", ")})`);
     strings(e.attrs[KEEPS]).forEach((k, i) => {
-      if (!kinds.includes(k)) err(["attrs", KEEPS, i], `Unknown kind of record "${k}"${suggest(k, kinds)}`);
+      if (declaredKinds(vocabulary, "public").has(k)) err(["attrs", KEEPS, i], `"${k}" is kept by the public registers (keptBy: "public"), not by a business`);
+      else if (!kinds.includes(k)) err(["attrs", KEEPS, i], `Unknown kind of record "${k}"${suggest(k, kinds)}`);
     });
     if (coveredLocations(e).size === 0 && !e.links.some((l) => l.rel === "owned_by")) err(["links"], `A business_records source needs a "covers" link to a place, or an "owned_by" link to the business`);
   },

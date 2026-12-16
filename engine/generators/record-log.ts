@@ -5,6 +5,9 @@ import { GameTime } from "../model/time";
 import { FieldName } from "../model/vocabulary";
 import { eventOfRecord, recordKindsIn } from "../subsystems/business-records";
 import { BUSINESS_RECORDS } from "../subsystems/business-records.vocab";
+import type { CaseVocabulary } from "../subsystems/case-vocabulary";
+import { eventOfFiling, filingKindsIn } from "../subsystems/public-records";
+import { PUBLIC_RECORDS } from "../subsystems/public-records.vocab";
 import { suggest } from "../subsystems/vocabulary";
 import type { Rng } from "../rng/rng";
 import type { GeneratorContext, GeneratorDef, GeneratorOutput } from "./types";
@@ -13,8 +16,8 @@ import { daysOf, endsAfterItStarts, hoursOn, hoursShape } from "./workplace";
 
 /**
  * `record_log`: the ordinary entries of any kind of business record, the engine's or a declared one
- * (a hotel's guest register, a library's loans), so that the few entries that matter don't stand
- * out for being the only ones.
+ * (a hotel's guest register, a library's loans), or of a declared public filing (liens, permits), so
+ * that the few entries that matter don't stand out for being the only ones.
  *
  * Each entry is an event of the type the record is made from. It must be one that places nobody
  * (`presence: "remote"`): a page of writing, not a claim about where hundreds of people were. Its
@@ -40,8 +43,11 @@ export const RecordLogConfig = z.strictObject({
   description: z.string().optional(),
   /** The kind of record, as a source's `keeps` names it. */
   kind: Slug,
-  /** Where it is kept: a place covered by a source that keeps this kind. */
-  location: LocId,
+  /**
+   * Where it is kept: a place covered by a source that keeps this kind. For a public filing
+   * (`keptBy: "public"`), the place it is about, if it is about one.
+   */
+  location: LocId.optional(),
   window: z.strictObject({ from: GameTime, to: GameTime }).refine((w) => w.to > w.from, { message: "window.to must be after window.from", path: ["to"] }),
   /** When entries are made. */
   hours: z.array(z.strictObject(hoursShape).refine(endsAfterItStarts, { message: "to must be after from", path: ["to"] })).min(1),
@@ -57,10 +63,10 @@ export type RecordLogConfig = z.infer<typeof RecordLogConfig>;
 
 function generate(configs: readonly RecordLogConfig[], ctx: GeneratorContext): GeneratorOutput {
   const out: GeneratorOutput = { entities: [], events: [], producedBy: new Map(), stats: {} };
-  const volume = ctx.noise.backgroundVolume?.[BUSINESS_RECORDS as never] ?? 1;
 
   for (const c of [...configs].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const type = eventOfRecord(ctx.vocabulary, c.kind)!;
+    const { type, owner } = madeFrom(ctx.vocabulary, c.kind)!;
+    const volume = ctx.noise.backgroundVolume?.[owner as never] ?? 1;
     const people = ctx.rng.fork(`gen:${c.id}:people`);
     const town = new Townspeople(ctx, out, c.id, new Set());
     const pool = (n: number) => Array.from({ length: n }, () => town.draw(people));
@@ -95,7 +101,7 @@ function generate(configs: readonly RecordLogConfig[], ctx: GeneratorContext): G
           ...(length === undefined ? {} : { tEnd: t + length }),
           type,
           actors,
-          location: c.location,
+          ...(c.location === undefined ? {} : { location: c.location }),
           payload,
           tags: ["background"],
           facts: [],
@@ -108,6 +114,12 @@ function generate(configs: readonly RecordLogConfig[], ctx: GeneratorContext): G
     out.stats[c.id] = { events: n, minutes: c.window.to - c.window.from };
   }
   return out;
+}
+
+/** The event type a kind of record is made from, and the subsystem that shows it. */
+function madeFrom(vocabulary: CaseVocabulary, kind: string): { type: string; owner: string } | undefined {
+  const [business, filing] = [eventOfRecord(vocabulary, kind), eventOfFiling(vocabulary, kind)];
+  return business !== undefined ? { type: business, owner: BUSINESS_RECORDS } : filing !== undefined ? { type: filing, owner: PUBLIC_RECORDS } : undefined;
 }
 
 function drawerOf(f: Fill, pool: (n: number) => string[]): (rng: Rng) => string | number {
@@ -124,11 +136,13 @@ export const recordLog: GeneratorDef<RecordLogConfig> = {
   type: "record_log",
   schema: RecordLogConfig,
   check(config, h) {
-    h.ref(config.location, ["location"], "loc");
-    h.subsystem(BUSINESS_RECORDS, ["type"]);
-    const type = eventOfRecord(h.vocabulary, config.kind);
-    const def = type === undefined ? undefined : h.vocabulary.eventType(type);
-    if (!def) return h.err(["kind"], `Unknown kind of record "${config.kind}"${suggest(config.kind, recordKindsIn(h.vocabulary))}`);
+    if (config.location !== undefined) h.ref(config.location, ["location"], "loc");
+    const made = madeFrom(h.vocabulary, config.kind);
+    const def = made && h.vocabulary.eventType(made.type);
+    if (!made || !def) return h.err(["kind"], `Unknown kind of record "${config.kind}"${suggest(config.kind, [...recordKindsIn(h.vocabulary), ...filingKindsIn(h.vocabulary)])}`);
+    const { type, owner } = made;
+    h.subsystem(owner, ["type"]);
+    if (owner === BUSINESS_RECORDS && config.location === undefined) h.err(["location"], `A business keeps its records somewhere: give the place`);
     if (def.presence !== "remote") return h.err(["kind"], `"${type}" events put people at the place. record_log makes written entries only: it needs a kind whose event type has presence "remote"`);
     if (!def.payload) return;
     // Every value has to fit the event's payload, whatever the others are.

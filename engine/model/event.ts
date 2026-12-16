@@ -24,7 +24,7 @@ const eventBodyShape = {
   conveys: z.array(FactId).default([]),
   /**
    * Characters who were at this event's location during it but whom the actors didn't meet
-   * (Daniel inside the cabin while the propane is delivered outside). Records a reviewed
+   * (someone inside while a delivery is made outside). Records a reviewed
    * co-presence (`case:check --copresence`): the pair is no longer listed. Teaches nothing.
    */
   unseen: z.array(CharId).optional(),

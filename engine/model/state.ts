@@ -123,6 +123,8 @@ export const ActionLogEntry = z.strictObject({
   /** Who consented, or the organization asked to. */
   consentFrom: EntityId.optional(),
   result: ActionResultCode,
+  /** A search that matched too much to show: it answered nothing. */
+  tooBroad: z.literal(true).optional(),
 });
 export type ActionLogEntry = z.infer<typeof ActionLogEntry>;
 

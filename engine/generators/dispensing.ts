@@ -3,6 +3,7 @@ import type { WorldEvent } from "../model/event";
 import { GenId, LocId, parseId, type CharId } from "../model/ids";
 import { GameTime } from "../model/time";
 import { BUSINESS_RECORDS } from "../subsystems/business-records.vocab";
+import { PROFESSION } from "../subsystems/public-records.vocab";
 import { nestedPlaces } from "../subsystems/places";
 import type { GeneratorContext, GeneratorDef, GeneratorOutput } from "./types";
 import { Townspeople } from "./townspeople";
@@ -53,7 +54,7 @@ function generate(configs: readonly DispensingConfig[], ctx: GeneratorContext): 
   for (const c of [...configs].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const people = ctx.rng.fork(`gen:${c.id}:people`);
     const town = new Townspeople(ctx, out, c.id, drawn);
-    const prescribers = Array.from({ length: c.prescribers }, (_, i) => town.ofPlace(c.location, "prescriber", i, "Dr. ", PRESCRIBER_AGES));
+    const prescribers = Array.from({ length: c.prescribers }, (_, i) => town.ofPlace(c.location, "prescriber", i, "Dr. ", PRESCRIBER_AGES, { [PROFESSION]: "Physician" }));
     const pickup = (rng: typeof people) => rng.weighted(rules.pickups.map((p) => [p.value, p.weight] as const));
     const patients = Array.from({ length: c.patients }, () => {
       const drug = people.weighted(rules.drugs.map((d) => [d, d.weight] as const));

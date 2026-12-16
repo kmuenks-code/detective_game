@@ -81,9 +81,9 @@ An engine change is made once, for every case, and never mentions the case that 
 
 - `case:check` with `--seeds 20` and `--copresence` (§12). `npm test` and the checks on GitHub run every case on its own seed and three others.
 - A script per way the case can go (`case:run`, §12.3): a competent detective's, one that alarms the culprit, and one that runs out of time.
-- **By hand until the engine can** (milestones 8d–8f and 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
+- **By hand until the engine can** (milestones 8e–8f and 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
 
-**Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); a burglary or homicide report held at the start (8d); more than one police department, phone company or bank; a record of something that **isn't** there ("no ticket in this name" is an answer on the person's page, and can't be cited, §22.5); plates from outside the US.
+**Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); more than one police department, phone company, bank or set of public registers; a record of something that **isn't** there ("no ticket in this name" is an answer on the person's page, and can't be cited, §22.5); plates from outside the US.
 
 ---
 
@@ -359,7 +359,7 @@ The loader sorts events by `t`, then by `id`.
 | Presence | Means | Examples |
 |---|---|---|
 | colocated | every actor is at `location` during `[t, tEnd]` (if the event has a location) | `vehicle_pass` (payload `{ vehicle, direction? }`; `vehicle` must also be an actor), `vehicle_parked`, `sighting` (these three need a `location`), `meeting`, `conversation`, `strike`, `delivery`... |
-| movement | actors are at `payload.from` at `t` and at `location` at `tEnd` | `trip` (`{ from, mode? }`), `entity_relocated` (`{ entity, from? }`; `entity` must also be an actor) |
+| movement | actors are at `payload.from` at `t` and at `location` at `tEnd` | `trip` (`{ from, mode? }`), `entity_relocated` (`{ entity, from?, orderedBy? }`; `entity` must also be an actor) |
 | remote | actors aren't placed (they may be anywhere) | `call`, `text`, `source_outage`, `vehicle_registration`, `tip_call` |
 
 The full list, with each type's payload and owner, is in `engine/subsystems/*.vocab.ts`. `npm run case:vocab` prints it. If no type fits, declare one (§14.7), unless it has to move people or things: that is an engine change (see "From idea to case").
@@ -672,6 +672,9 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `background.names` | weighted `first` and `last` names for background people (vehicle owners). **Placeholder catalog** |
 | `background.vehicles` | the town's background fleet: `bodyTypes` and `colors` (`{ value, weight }`), `platePattern` (`L` = letter, `D` = digit, e.g. `LLL-DDDD`), `fleet` classes (`{ count, weight }`: each vehicle's relative chance of being the one that passes) and `minRepassMinutes`. **Placeholder catalog** until milestone 11 |
 | `background.spending` | accounts and ordinary spending (§11.6, §22.1): `minAge`, `creditCards` (share of people with one), `onCredit` (share of their purchases on it), `balances` per account type, `shops` (per kind: `perWeek`, `amount`, `open`, `close`), `online`, `pay`, `pension`, `bills` (`{ payee, amount, share }`), and a `business`'s takings, cash and bills. **Placeholder catalog** |
+| `background.police` | what ordinary calls and parking tickets are about (§11.8): `anonymous` (share of nameless calls), `calls` (`{ nature, outcomes, weight, report? }`) and `tickets` (`{ violation, fine, weight }`). **Placeholder catalog** |
+| `background.publicRecords` | what the public registers have on everyone (§23.5): `homes` (share of owners, when bought, price), `businesses` (forms, agents, when registered), `licensedRoles` (role on a work schedule → profession) and `court` (old cases of a share of background people). **Placeholder catalog** |
+| `publicRecords` | `maxResults`: a search of a register matching more returns none of them (§23) |
 | `background.phones` | ordinary phone life (§11.4): `minAge`, `numberPattern` (`D` = digit), `contacts` (texts and calls on an average day with a close, a middling and a distant contact), `business` (`customers`, `calls` from each), `missed` (share of calls nobody answers), `employed`, `outings`, and the `texts` people send. **Placeholder catalog** |
 | `phones` | `maxResults` (a number lookup), `maxDump` (phones in one tower dump), `since` (when phone service dates from) |
 
@@ -749,7 +752,7 @@ Background activity is world events too (DESIGN §4), generated from a few lines
 - **Descriptions.** After the generators, every character, authored or generated, gets any height, weight, build and home address it lacks (§17.1).
 - **Generated ids** use the reserved `gen.` prefix: events `case-000:evt.gen.<generator slug>.NNNNNN`, vehicles `case-000:veh.gen.NNNN`, their owners `case-000:char.gen.NNNN`. In a setting, its residents and their vehicles have `campaign:` ids (§5.5). Errors in generated data point at the generator's config.
 - Generated events are tagged `background` and establish no facts.
-- **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4), a `driver_license_issued` for each person old enough (§17.2), and a `criminal_offense` for some background people (§17.3). `case:check` counts them as "events (derived)".
+- **Derived events.** Subsystems also derive events from entity data at bake: a `vehicle_registration` for each vehicle with a `registered_to` link (§14.4), a `driver_license_issued` for each person old enough (§17.2), and a `criminal_offense` for some background people (§17.3), and deeds, business registrations, professional licenses and court cases (§23.5). `case:check` counts them as "events (derived)".
 
 ### 11.1 `vehicle_traffic`
 
@@ -852,7 +855,7 @@ Months of calls for every phone in town would be far too much to bake, so **this
 
 ### 11.5 `record_log` (milestone 8b.5)
 
-The ordinary entries of any kind of business record, the engine's (§20.1) or a declared one (§14.7). Without it, a guest register would hold only the suspects.
+The ordinary entries of any kind of business record, the engine's (§20.1) or a declared one (§14.7), or of a declared public filing (§23.4). Without it, a guest register would hold only the suspects.
 
 ```json
 {
@@ -876,8 +879,8 @@ The ordinary entries of any kind of business record, the engine's (§20.1) or a 
 | Field | Notes |
 |---|---|
 | `kind` | as a source's `keeps` names it. Its event type must have presence `remote`: an entry is writing, and puts nobody anywhere |
-| `location` | where it is kept, covered by a source that keeps this kind. `case:check` warns if none does |
-| `hours`, `perDay` | when entries are made, and how many on an average open day (× `noise.backgroundVolume.business_records`) |
+| `location` | where it is kept, covered by a source that keeps this kind. `case:check` warns if none does. For a public filing, leave it out, or give the place it is about |
+| `hours`, `perDay` | when entries are made, and how many on an average open day (× `noise.backgroundVolume.business_records`, or `.public_records` for a public filing) |
 | `lasts` | `[from, to]` minutes, for records of something with an end (a stay) |
 | `doers` | entries are made by one of this many townspeople: the record's `doer` |
 | `fields` | the event's payload. `pick` one of these (list one twice to make it likelier), a whole number in `range`, or one of this many `people` of the town, the same ones throughout. `share` is how often an optional field is there |
@@ -925,6 +928,31 @@ A station's timetable, and the people who ordinarily travel.
 | `online`, `cash` | share of tickets bought online (default 0.6), and share of counter tickets paid in cash (0.3) |
 
 Every passenger has a ticket, gets on, and stays at the other end with their phone until they return. Write a departure that matters as your own `bus_departure`, with the same route, time and place: the generator then adds none. Others may still get on.
+
+### 11.8 `police_activity` (milestone 8d)
+
+The calls, reports and parking tickets of an ordinary week, so that the ones that matter aren't the only ones.
+
+```json
+{
+  "id": "case-000:gen.police_calls",
+  "type": "police_activity",
+  "window": { "from": "D-20 00:00", "to": "D2 07:00" },
+  "places": [{ "location": "case-000:loc.river_lot", "calls": 1, "tickets": 5 }],
+  "elsewhere": 7,
+  "callers": 12
+}
+```
+
+| Field | Notes |
+|---|---|
+| `places` | `calls` and `tickets` in an average week (× `noise.backgroundVolume.police_records`). **Not a place a camera covers**: its footage would show none of it, so the bake stops with an error |
+| `elsewhere` | calls in an average week to street addresses anywhere else in town |
+| `callers` | how many townspeople ever call. They come back |
+
+- A call is made from somebody's own phone, so it is on their call records too. Some calls lead to a report a little later.
+- A ticket goes to a background car that a camera or plate reader had in the three hours before, if it could have got there. With no traffic generator there are no tickets.
+- The story wins: nobody calls while an event has them busy or has them elsewhere.
 
 **Known gaps, planned:** named characters' vehicles in background traffic (routine-driven; otherwise a named car on camera is itself a tell), parking-lot turnover and drive-thru traffic.
 
@@ -997,6 +1025,11 @@ Every passenger has a ticket, gets on, and stays at the other end with their pho
   - An account has a `type` and a `held_by`, and nobody has two of one type. An event about money lists exactly one account.
   - `sells` is a kind of shop the world rules have; `without` names a bill they have.
   - Every place has a tower or is `outOfArea` (§22.3).
+- Milestone 8d (§17.3, §23):
+  - A case that lists `public_records` has exactly one source of that type.
+  - A `deed_recorded` says what changed hands, and whoever or whatever it names exists.
+  - A `parking_ticket` lists exactly one vehicle among its actors.
+  - A kind of record with `keptBy: "public"` isn't in a business's `keeps`.
 - Milestone 8a (§19, §20):
   - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
   - The answer times an action's `authorization` needs are in world rules.
@@ -1071,7 +1104,7 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (the records about people, §17.3), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`public_records`, `social`, `tips`, `search_ops`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (§17.3), `public_records` (§23), `business_records`, `access_logs` (§20), `field`, `interviews`, `media`. The others (`social`, `tips`, `search_ops`, `physical`) register their vocabulary already, so a case can author their events and entities now; their records come with the later slices of milestone 8. `case:check` lists what a case uses from them under "awaiting subsystem". The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
 **Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. An account's `ending` is marked `identifier: "account"`: its last four digits, as other records show them. Two accounts can end in the same four, as in life.
 
@@ -1119,7 +1152,7 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 | `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
 | `phones` | Phones & Digital | `phone`, `location_data`; later `social` |
-| `records` | Records | `police_records`, `institutional`; later `public_records` |
+| `records` | Records | `police_records`, `public_records`, `institutional` |
 | `business` | Business & Financial | `business_records`, `access_logs`, `financial`, `travel` |
 | `public` | Public | `media`; later `tips` |
 
@@ -1151,8 +1184,8 @@ A case, a setting (`vocabulary/` folders) or the campaign (`rules/vocabulary.jso
 - **Event types.** `presence` is `colocated` (default: everyone in it is at its location) or `remote` (it places nobody). `requiresLocation`, `observable` (default true: cameras there see it) and `living` (only the living can take part, §6.5) are the same switches built-in types have. Payload fields are `text`, `number`, `enum` (with `options`), `person` (a character's id, or plain text for someone not in the case) and `entity` (with `kinds`), each required unless `optional`.
 - **Links.** `relation` is what a report calls each of the two to the other (§17.3). `single`: a thing has at most one. `connects`: whoever it leads to is who the linked thing concerns, for legal process (§19).
 - **Attributes** are hidden from the player unless `public`.
-- **Kinds of record** are business records (§20.1): a source with the kind in its `keeps` has one for every such event at the places it covers. A column shows a payload field, `doer` (the first person among the actors) or `end`. Records can't show an `entity` field. The player is offered a kind only once they know of a source that keeps it, so its existence gives nothing away.
-- **Put a name where it belongs.** One case: the case. Everywhere in town: the setting. Any case anywhere: `rules/vocabulary.json`, which has `break_in`, `theft`, `arson`, `vandalism`, `threat`, the relationships `spouse_of`, `partner_of`, `relative_of`, `neighbor_of`, `coworker_of` and `business_partner_of`, and an object's `serialNumber` and `value`.
+- **Kinds of record** are business records (§20.1), or with `"keptBy": "public"` public filings (§23.4). `"reference": true` makes a kind a plain lookup, which no court takes as grounds (§19.3). For a business's: a source with the kind in its `keeps` has one for every such event at the places it covers. A column shows a payload field, `doer` (the first person among the actors) or `end`. Records can't show an `entity` field. The player is offered a kind only once they know of a source that keeps it, so its existence gives nothing away.
+- **Put a name where it belongs.** One case: the case. Everywhere in town: the setting. Any case anywhere: `rules/vocabulary.json`, which has `break_in`, `theft`, `arson`, `vandalism`, `threat`, the relationships `spouse_of`, `partner_of`, `relative_of`, `neighbor_of`, `coworker_of` and `business_partner_of`, an object's `serialNumber` and `value`, and the public filings `lien`, `building_permit` and `council_minutes`.
 - **What can't be declared:** events that move things, source types, and records with a request of their own.
 
 ---
@@ -1263,7 +1296,13 @@ Licenses derive from `driver_license_issued` events, one made at bake for everyo
 
 ### 17.3 Police records (`police_records`)
 
-Needs exactly one source with `"sourceType": "police_records"`. "Check police records" on a known person returns every offense of theirs and every field contact they were part of, up to that moment.
+Needs exactly one source with `"sourceType": "police_records"`. The department's own files, so asking takes no legal basis. Three actions:
+
+| Action | Returns |
+|---|---|
+| Check police records for a person | their offenses, field contacts and warrants, the reports that name them, the calls they made |
+| Check police records for a vehicle | its parking tickets, the tows the police ordered, reports about it. The last ticket or tow also says where it was, unless the player has been to either place since |
+| Search the police log by place | calls, reports, tickets and tows at a known place and its parts, in a time window. Private places inside it aren't mentioned |
 
 | Event type | Actors | Payload | Record |
 |---|---|---|---|
@@ -1271,16 +1310,26 @@ Needs exactly one source with `"sourceType": "police_records"`. "Check police re
 | `police_field_contact` | everyone present | `{ reason?, outcome? }` | `field_contact`: names everyone present and **reveals** them, so one person's check can lead to another |
 | `missing_person_report` | the reporter | `{ subject }`, the missing person | `missing_person`: the subject's description and employer, who reported them, and what the two are to each other (from the links between them that have `relation` words: `sibling_of`, `parent_of`, `spouse_of`, `friend_of`, any you declare...). It comes from `recordsAtStart`, not from a records check |
 
+| `report_filed` | nobody, or whoever is at the place | `{ offense, reportedBy?, victims?, vehicle?, occurred?, address?, summary?, status? }`. `occurred` is a time (notation allowed). `status`: `open` (default) `closed` `unfounded` | `incident` |
+| `service_call` | the caller and their phone, if it matters | `{ nature, caller?, outcome?, address? }`. Places nobody; its `location` is where help was sent. With a phone among the actors, that phone's records show a call to 911 | `service_call` |
+| `parking_ticket` | the vehicle | `{ violation, fine? }`. Needs a `location` | `parking_ticket` |
+| `arrest_warrant` | whoever it is for | `{ charge }`. `tEnd`: when it was cleared | `arrest_warrant`: outstanding or cleared |
+| `entity_relocated` | as always (§6.2) | `"orderedBy": "police"` puts a tow on file | `tow`: from and to |
+
+**Who is who.** Offenses, contacts and warrants are about someone the police identified, and reveal them. Reports and calls only hold names, as written down: a character's id, or plain text for someone who isn't in the case. Nobody becomes known from one.
+
+**Open with a report.** `recordsAtStart` (§4) takes `report_filed` and `service_call` as well as `missing_person_report`, so a case can start from a burglary, a body or a crash. `case-002` opens with a hit-and-run report and the 911 call before it.
+
 Date old events with the day notation (`"D-2204 23:40"`). Tag an offense that has nothing to do with the case `background`. About one background person in twelve has an old minor offense (`background.offenses`), so having a record says little by itself. Authored characters have only the offenses the case gives them.
 
-`parking_ticket` and `report_filed` are registered, but make no records until milestone 8.
+Give the case a `police_activity` generator (§11.8), or your reports and tickets are the only ones in the log.
 
 ### 17.4 The page
 
-- Fields: age, height, weight, build, home address; job, relationships; vehicles, criminal record, police contacts; bank accounts, tickets, institutions; the player's notes.
+- Fields: age, height, weight, build, home address; job, relationships; vehicles, criminal record, warrants, police contacts, reports and calls; property, businesses, professional licenses, court filings; bank accounts, tickets, institutions; the player's notes.
 - **Everyone has the same fields.** A field appears if one of the case's subsystems can fill it for anyone. A blank field stays blank, with no prompt.
 - Each value links to its records. Records that agree share one value; records that differ each show theirs.
-- A check that found nothing shows as "Nothing on file (checked D1 09:10)" while the field is empty.
+- A check that found nothing shows as "Nothing on file (checked D1 09:10)" while the field is empty. A search of a public register counts too, if the player typed exactly their name and nothing else.
 - Notes are the player's own, take no game time and are kept in the save. In a script: `{ "type": "set_note", "entity": "case-000:char.owner", "text": "…" }`.
 
 ---
@@ -1616,3 +1665,62 @@ Most answers are no. In `case-002`, the cyclist is found this way.
 ### 22.5 When nothing is found
 
 Records come from events, so a check that finds nothing makes **no record**. The person's page says "Nothing on file (checked …)", and the player can't cite it or put it on the timeline. Two things around an absence can be cited: an account record (`last used`), and the list of departures. Don't write an outcome or a condition that needs a player to hold proof of an absence. How a solution counts one is decided at milestone 10.
+
+## 23. Public records (milestone 8d)
+
+The registers anyone may look in: deeds, businesses, professional licenses, courts, and any other public filing. No legal basis is needed, only time: 15 to 30 minutes a search (`actionTimes`).
+
+A case that lists `public_records` needs exactly one source with `"sourceType": "public_records"`, in the case or its setting. Its `county` and `state` are those of places and addresses that have none of their own. One set of registers covers every county.
+
+| Action | Searches by | Record |
+|---|---|---|
+| Search property records | owner (now or before) or address; county | `deed` |
+| Search business registrations | business or owner | `business_registration` |
+| Check professional licenses | name | `professional_license` |
+| Search court filings | name | `court_filing` |
+| Search other public filings | kind, words, time window | the declared kinds (§23.4) |
+
+Searches go by whole words in any order, and `*` is any run of letters. More than `publicRecords.maxResults` matches return none of them.
+
+**Names are names.** Records show people as text, and a search makes nobody known: people share names, and the player finds someone with "Find a person by name". A business is revealed with its place.
+
+**What counts in court.** A deed, a registration and a license are plain lookups: they can't be cited. A court filing can.
+
+### 23.1 Deeds
+
+`deed_recorded`, no actors:
+
+| Payload | Notes |
+|---|---|
+| `from?`, `to` | a character, an organization, or text as the deed has it (`"Estate of ..."`) |
+| `how` | `sale` `inheritance` `gift` `transfer` |
+| `price?` | dollars |
+| what changed hands | a `property` (its `address`, `county`, `state`), a `place`, or an `address`. At least one |
+
+- **A deed leads to the place.** With `place`, or a `property` with a `parcel_of` link to one, the player learns of the place and can go there. That can end a case early, so check what it skips.
+- The latest deed is the owner's. Write the older ones too if the history matters.
+- **Write the deeds of the people your story is about.** Otherwise they are drawn (§23.5), and a house bought by chance a few months before the crime looks like a clue.
+
+### 23.2 Businesses and professions
+
+- `business_filing`: actor, the organization, or a `name` for one that exists only on paper. `form` (`sole_proprietorship` `partnership` `llc` `corporation` `nonprofit`), `owners`, `agent` (who takes its legal mail), `status` (`active` `dissolved`). A later filing changes only what it says.
+- An `owns` link from a character to an organization puts them on its registration. `registeredAs` sets the form: give it when the business's name already says it ("... LLC"), and `none` for an office that isn't registered.
+- **Recurring owners belong in the setting.** If one case writes the owner of a shared shop and another doesn't, the two name different people.
+- `license_status_change`: actor, the holder. `{ status, reason?, profession? }`, `status` one of `active` `inactive` `expired` `suspended` `revoked`. Give the character a `profession` attribute, and an active license from long before is added by itself.
+
+### 23.3 Courts
+
+`court_filing`, no actors: `{ kind, filedBy, against?, about?, outcome? }`, `kind` one of `small_claims` `civil` `eviction` `divorce` `protective_order` `probate` `bankruptcy`. It is open until its `tEnd`, and only then shows its outcome. Criminal cases come from `criminal_offense` events (§17.3) by themselves.
+
+### 23.4 Other filings
+
+Declare the kind (§14.7) with `"keptBy": "public"`, and fill in the ordinary ones with `record_log` (§11.5). Every case already has `lien`, `building_permit` and `council_minutes`. Those three are `reference` kinds.
+
+### 23.5 What is there by itself
+
+Made at bake from each person's own stream, so residents of a setting have the same in every case:
+
+- **Homes.** A share of adults own theirs and have a deed. `housing` (`owns`, `rents`) decides it for a character; a deed you write to them replaces it.
+- **Businesses.** Every organization that isn't `part_of` another is registered. Where nobody `owns` it, someone from town is made to.
+- **Professions.** Whoever has a `profession`, or a role in `licensedRoles` on a work schedule. The `dispensing` generator's prescribers have one.
+- **Courts.** Old cases for a share of background people. The case's own people have only what you write.

@@ -19,6 +19,7 @@
     "case-002:char.cyclist",
     "case-002:char.clerk"
   ],
+  "recordsAtStart": ["case-002:evt.motorist_calls", "case-002:evt.crash_reported"],
   "noise": {
     "witnessInaccuracies": 1,
     "deliberateLies": 1,

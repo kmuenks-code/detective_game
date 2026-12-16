@@ -599,6 +599,7 @@ export class Sim {
         const r = this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq);
         result.evidence = r.evidence;
         result.notes = r.notes;
+        if (r.notes.some((n) => n.code === "too_many_matches")) p.log[seq]!.tooBroad = true;
       }
     }
     this.lastResult = result;
@@ -757,7 +758,10 @@ export class Sim {
       ids.push(id);
     });
     this.learnOf([...out.reveals, ...placesShown]);
-    for (const { entity, location } of out.locates ?? []) p.knownLocations[entity] = location;
+    for (const { entity, location, asOf } of out.locates ?? []) {
+      const places = [location, p.knownLocations[entity]];
+      if (asOf === undefined || !p.log.some((x) => x.at >= asOf && x.target !== undefined && places.includes(x.target as never) && this.b.actions.get(x.actionId)?.onSite)) p.knownLocations[entity] = location;
+    }
     return ids;
   }
 

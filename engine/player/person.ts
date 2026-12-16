@@ -90,7 +90,7 @@ function valueText(id: string, v: EvidenceView, subject: string, field: { column
 /** Whether a record is in this person's name: all it can say is the name. */
 function inName(written: unknown, id: string, ctx: QueryContext): boolean {
   const name = ctx.entity(id)?.identifiers.find((i) => i.format === "name")?.value;
-  return typeof written === "string" && name !== undefined && identifierMatch("name", written, name) !== undefined;
+  return name !== undefined && (Array.isArray(written) ? written : [written]).some((w) => typeof w === "string" && identifierMatch("name", w, name) !== undefined);
 }
 
 export function personPage(id: string, input: PersonInput): PersonPage {

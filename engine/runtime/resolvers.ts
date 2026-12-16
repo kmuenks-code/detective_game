@@ -62,8 +62,11 @@ export interface ResolverOutput {
   evidence: EvidenceDraft[];
   /** Entities the player now knows exist. */
   reveals: EntityId[];
-  /** Where the player has now seen things (on-site actions at a thing go to its last known place). */
-  locates?: { entity: EntityId; location: LocId }[];
+  /**
+   * Where the player has now seen things (on-site actions at a thing go to its last known place).
+   * `asOf`: a record only says where it was then, which is no news to someone who has been there since.
+   */
+  locates?: { entity: EntityId; location: LocId; asOf?: GameTime }[];
   /** Ordinary background events the evidence derives from that were made for this request: they join the world log. */
   background?: WorldEvent[];
   /** Things about the results that aren't evidence (overwritten records, a search too broad). */

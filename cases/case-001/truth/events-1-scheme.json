@@ -1,7 +1,11 @@
 {
   "events": [
-    { "id": "case-001:evt.voss_license_inactive", "t": "D-1095 09:00", "type": "license_status_change", "actors": ["case-001:char.voss"], "payload": { "status": "inactive", "reason": "retired" }, "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
-    { "id": "case-001:evt.voss_florida_purchase", "t": "D-1090 10:00", "type": "property_purchase", "actors": ["case-001:char.voss", "case-001:prop.voss_florida"], "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
+    { "id": "case-001:evt.voss_license_inactive", "t": "D-1095 09:00", "type": "license_status_change", "actors": ["case-001:char.voss"], "payload": { "status": "inactive", "reason": "Retired" }, "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
+    { "id": "case-001:evt.voss_florida_purchase", "t": "D-1090 10:00", "type": "deed_recorded", "actors": ["case-001:char.voss"], "payload": { "property": "case-001:prop.voss_florida", "from": "Linda Murphy", "to": "case-001:char.voss", "how": "sale", "price": 289000 }, "tags": ["background"], "facts": ["case-001:fact.voss_retired", "case-001:fact.voss_innocent"] },
+
+    { "id": "case-001:evt.cabin_purchase", "t": "D-5567 10:20", "type": "deed_recorded", "actors": [], "payload": { "property": "case-001:prop.kessler_cabin_parcel", "from": "Harold Peterson", "to": "Martin Kessler", "how": "sale", "price": 38500 }, "tags": ["background"] },
+    { "id": "case-001:evt.ruth_home_purchase", "t": "D-6936 11:15", "type": "deed_recorded", "actors": [], "payload": { "place": "case-001:loc.ruth_home", "from": "Carol Baker", "to": "case-001:char.ruth", "how": "sale", "price": 84000 }, "tags": ["background"] },
+    { "id": "case-001:evt.cabin_into_estate", "t": "D-1475 14:05", "type": "deed_recorded", "actors": [], "payload": { "property": "case-001:prop.kessler_cabin_parcel", "from": "Martin Kessler", "to": "Estate of Martin Kessler", "how": "inheritance" }, "tags": ["background"], "facts": ["case-001:fact.cabin_in_estate"] },
 
     { "id": "case-001:evt.lyle_offense", "t": "D-4052 07:30", "type": "criminal_offense", "actors": ["case-001:char.lyle"], "payload": { "charge": "Hunting without a license", "level": "misdemeanor", "disposition": "fined" }, "tags": ["background"] },
     { "id": "case-001:evt.travis_offense", "t": "D-2204 23:40", "type": "criminal_offense", "actors": ["case-001:char.travis"], "payload": { "charge": "Assault", "level": "misdemeanor", "disposition": "convicted" }, "tags": ["background"] },

@@ -68,6 +68,11 @@ export class Whereabouts {
     return t > (this.died.get(who) ?? t);
   }
 
+  /** Whether the log has someone somewhere at that very moment, or they are dead. */
+  occupied(who: string, t: GameTime): boolean {
+    return this.dead(who, t) || (this.of.get(who) ?? []).some((p) => p.from <= t && t <= p.to);
+  }
+
   add(e: WorldEvent): void {
     for (const p of placementsOf(this.ctx.vocabulary, e)) {
       const list = this.of.get(p.entity) ?? [];

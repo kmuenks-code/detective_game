@@ -57,7 +57,19 @@ export const PERSON_SECTIONS = [
     fields: [
       { id: "vehicles", label: "Vehicles" },
       { id: "offenses", label: "Criminal record" },
+      { id: "warrants", label: "Warrants" },
       { id: "contacts", label: "Police contacts" },
+      { id: "incidents", label: "Reports and calls to the police" },
+    ],
+  },
+  {
+    id: "public",
+    label: "Public records in this name",
+    fields: [
+      { id: "properties", label: "Property" },
+      { id: "businesses", label: "Businesses" },
+      { id: "credentials", label: "Professional licenses" },
+      { id: "court", label: "Court filings" },
     ],
   },
   {

@@ -43,7 +43,7 @@
     { "id": "case-001:obj.daniel_papers", "kind": "object", "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }] },
     { "id": "case-001:obj.daniel_backup_drive", "kind": "object", "links": [{ "rel": "owned_by", "to": "case-001:char.daniel" }] },
 
-    { "id": "case-001:prop.kessler_cabin_parcel", "kind": "property", "attrs": { "county": "Harlan", "titleHolder": "estate of Ruth Kessler's late husband" }, "links": [{ "rel": "parcel_of", "to": "case-001:loc.kessler_cabin" }] },
+    { "id": "case-001:prop.kessler_cabin_parcel", "kind": "property", "attrs": { "county": "Harlan", "state": "Ohio", "address": "Lot off County Road 14", "note": "Address DRAFT (milestone 8d report)" }, "links": [{ "rel": "parcel_of", "to": "case-001:loc.kessler_cabin" }] },
     { "id": "case-001:prop.voss_florida", "kind": "property", "attrs": { "state": "Florida" }, "links": [{ "rel": "owned_by", "to": "case-001:char.voss" }] }
   ]
 }

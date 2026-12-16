@@ -11,7 +11,7 @@ import { formatPath, type DataPath, type LoadError } from "./errors";
  *   durations   "30m", "2h", "1d 6h", "1h30m"   (a leading "-" where a negative is allowed, e.g. `by`)
  *
  * Only the keys below are converted, and never inside free-form objects (payload, attrs...), except
- * a payload's own `departs`.
+ * a payload's own `departs` or a report's `occurred`.
  * Plain numbers keep working everywhere.
  */
 
@@ -32,7 +32,7 @@ const DURATION_KEYS = new Set(["offset", "duration", "delay", "withinLast", "tim
 const OPAQUE_KEYS = new Set(["payload", "attrs", "distortion", "routine"]);
 
 /** Keys of a payload itself that hold a GameTime (a ticket's departure). */
-const PAYLOAD_TIME_KEYS = new Set(["departs"]);
+const PAYLOAD_TIME_KEYS = new Set(["departs", "occurred"]);
 
 const DAY_FORM = /^D(-?\d+) (\d{2}):(\d{2})$/;
 const OFFSET_FORM = /^T([+-])(\d+)d (\d{2}):(\d{2})$/;

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DispensingConfig, dispensing } from "./dispensing";
 import { StaffActivityConfig, staffActivity } from "./staff-activity";
 import { PhoneLifeConfig, phoneLife } from "./phone-life";
+import { PoliceActivityConfig, policeActivity } from "./police-activity";
 import { RecordLogConfig, recordLog } from "./record-log";
 import { SpendingConfig, spending } from "./spending";
 import { TicketSalesConfig, ticketSales } from "./ticket-sales";
@@ -12,7 +13,7 @@ import { VehicleTrafficConfig, vehicleTraffic } from "./vehicle-traffic";
  * Every background generator the engine knows. A case's `generators/` files hold configs, one per
  * generator instance, told apart by `type`. Add a generator here once and every case can use it.
  */
-export const GeneratorConfig = z.discriminatedUnion("type", [VehicleTrafficConfig, StaffActivityConfig, DispensingConfig, RecordLogConfig, TicketSalesConfig, PhoneLifeConfig, SpendingConfig]);
+export const GeneratorConfig = z.discriminatedUnion("type", [VehicleTrafficConfig, StaffActivityConfig, DispensingConfig, RecordLogConfig, TicketSalesConfig, PoliceActivityConfig, PhoneLifeConfig, SpendingConfig]);
 export type GeneratorConfig = z.infer<typeof GeneratorConfig>;
 export type GeneratorType = GeneratorConfig["type"];
 
@@ -24,12 +25,13 @@ export const GENERATORS: { readonly [T in GeneratorType]: GeneratorDef<ConfigOf<
   dispensing,
   record_log: recordLog,
   ticket_sales: ticketSales,
+  police_activity: policeActivity,
   phone_life: phoneLife,
   spending,
 };
 
 /** Generator types in the fixed order the bake runs them. */
-export const GENERATOR_ORDER: readonly GeneratorType[] = ["vehicle_traffic", "staff_activity", "dispensing", "record_log", "ticket_sales", "phone_life", "spending"];
+export const GENERATOR_ORDER: readonly GeneratorType[] = ["vehicle_traffic", "staff_activity", "dispensing", "record_log", "ticket_sales", "police_activity", "phone_life", "spending"];
 
 export function generatorDef(type: GeneratorType): GeneratorDef<GeneratorConfig> {
   return GENERATORS[type] as unknown as GeneratorDef<GeneratorConfig>;

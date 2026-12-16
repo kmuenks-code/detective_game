@@ -1,5 +1,6 @@
 import { NO_DECLARATIONS, type CaseVocabulary } from "../engine/subsystems/case-vocabulary";
 import { recordKindsIn } from "../engine/subsystems/business-records";
+import { filingKindsIn } from "../engine/subsystems/public-records";
 import { RECORD_KINDS } from "../engine/subsystems/business-records.vocab";
 import { SOURCE_TYPE_REGISTRY, isImplemented } from "../engine/subsystems/vocabulary";
 
@@ -30,6 +31,7 @@ export function listVocabulary(v: CaseVocabulary): string {
   for (const [name, { def, owner }] of v.links) add(isDeclared.link.has(name) ? DECLARED : owner, "Links", `${name} (${def.from.join("/")} → ${def.to.join("/")}${def.single ? ", one at most" : ""}): ${def.doc}`);
   for (const { def, owner } of v.attrs) add(isDeclared.attr.has(def.name) ? DECLARED : owner, "Attributes", `${def.name} (${def.sourceTypes ? `${def.sourceTypes.join("/")} source` : def.kinds.join("/")}): ${def.doc}`);
   for (const [name, { def, owner }] of SOURCE_TYPE_REGISTRY) add(owner, "Source types", `${name}: ${def.doc}`);
+  for (const name of filingKindsIn(v)) add(DECLARED, "Kinds of public filing", `${name} (from ${v.recordKinds.get(name)!.event}): ${v.recordKinds.get(name)!.doc}`);
   for (const name of recordKindsIn(v)) {
     const own = v.recordKinds.get(name);
     if (own) add(DECLARED, "Kinds of business record", `${name} (from ${own.event}): ${own.doc}`);

@@ -627,3 +627,58 @@ describe("case 001: money, buses and institutions (milestone 8c)", () => {
     expect([...new Set(named)].filter((x) => !b.entities.has(x as string))).toEqual([]);
   });
 });
+
+describe("case 001: public and police records (milestone 8d)", () => {
+  const rt = makeRuntime(loadAndBake(CASE_DIR));
+  const rows = (s: GameState, subtype: string) => Object.values(s.player.evidence).map((e) => e.item).filter((v) => v.subtype === subtype);
+  const find = (action: string, name: string) => ({ type: "act", action: `campaign:act.${action}`, query: { name }, citations: [] }) as never as Command;
+  const CABIN = ns("loc.kessler_cabin");
+  const s = run(rt, readScript("case-001-deed"));
+  const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
+
+  it("\"Kessler\" has the house and the cabin on file, and the cabin can be visited", () => {
+    const deeds = rows(s, "deed").map((v) => [v.data["to"], v.locations[0], v.data["county"]]);
+    expect(deeds).toHaveLength(3);
+    expect(deeds).toEqual(expect.arrayContaining([["Martin Kessler", CABIN, "Harlan"], ["Estate of Martin Kessler", CABIN, "Harlan"], ["Ruth Kessler", ns("loc.ruth_home"), null]]));
+    // Like everyone else's, a deed of sale names the seller and the price; the estate paid nothing.
+    for (const { data } of rows(s, "deed")) expect([typeof data["from"], typeof data["price"]]).toEqual(["string", data["how"] === "sale" ? "number" : "object"]);
+    expect(run(rt, []).player.knownEntities).not.toContain(CABIN);
+    expect(s.player.ended).toMatchObject({ outcome: ns("outcome.rescued_ring_intact") });
+    // The case starts at the police station, 55 minutes from the cabin (bible, Travel).
+    // Arriving ends the case, so the visit itself isn't in the log.
+    expect(s.player.clock - s.player.log.at(-1)!.at).toBe(55);
+  });
+
+  it("of everyone who writes or fills prescriptions, only Voss has an inactive license, and he has a home in Florida", () => {
+    expect(rows(s, "professional_license")).toMatchObject([{ data: { holder: "Dr. Alan Voss", profession: "Physician", status: "inactive", reason: "Retired" } }]);
+    const last = new Map(rt.baked.events.filter((e) => e.type === "license_status_change").map((e) => [e.actors[0] as string, e.payload["status"]]));
+    const prescribers = new Set(rt.baked.events.flatMap((e) => (typeof e.payload["prescriber"] === "string" ? [e.payload["prescriber"]] : [])));
+    expect(prescribers.size).toBeGreaterThan(10);
+    for (const p of prescribers) expect([p, last.get(p)]).toEqual([p, p === ns("char.voss") ? "inactive" : "active"]);
+    const pharmacists = new Set(rt.baked.events.filter((e) => e.type === "shift" && e.payload["role"] === "pharmacist").map((e) => e.payload["employee"] as string));
+    expect(pharmacists.size).toBeGreaterThan(1);
+    for (const p of pharmacists) expect([p, last.get(p)]).toEqual([p, "active"]);
+    expect(rows(run(rt, [find("property_search", "Voss")]), "deed").filter((v) => v.data["state"] === "Florida")).toHaveLength(1);
+  });
+
+  it("the towing company is registered to Wade", () => {
+    const reg = rows(s, "business_registration").find((v) => v.data["business"] === "campaign:org.pruitt_towing")!;
+    expect(reg.data).toMatchObject({ form: "llc", owners: ["Wade Pruitt"], status: "active" });
+  });
+
+  it("the police have the ticket on Daniel's car from Day 1, 10:00, and the tow from Day 2", () => {
+    const check = { type: "act", action: "campaign:act.police_vehicle_check", target: ns("veh.daniel_car"), citations: [] } as never as Command;
+    const by = (t: number) => run(rt, [{ type: "wait", minutes: t - 10 }, check]);
+    expect(Object.values(by(at(1, 9, 50)).player.evidence).filter((e) => e.item.category === "police_records" && e.item.subtype !== "missing_person")).toEqual([]);
+    const ticketed = by(at(1, 10, 30));
+    expect(rows(ticketed, "parking_ticket")).toMatchObject([{ eventTime: at(1, 10), data: { plate: "HKM-3082" }, locations: ["campaign:loc.bus_depot_lot"] }]);
+    expect(rows(ticketed, "tow")).toEqual([]);
+    const towed = by(at(2, 12));
+    expect(rows(towed, "tow")).toHaveLength(1);
+    expect(towed.player.knownLocations[ns("veh.daniel_car")]).toBe(rows(towed, "tow")[0]!.data["to"]);
+  });
+
+  it("the logs are valid", () => {
+    expect(validateRun(rt.baked, s)).toEqual([]);
+  });
+});

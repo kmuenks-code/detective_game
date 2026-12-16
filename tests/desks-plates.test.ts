@@ -131,8 +131,9 @@ describe("plate states: records and queries", () => {
     const raw = rawOf("cases/case-002");
     const rt = toyRuntime(raw);
     const search = (state: string) => run(rt, [ACT("search_plate_reads", { window: { from: -700, to: -600 }, query: { plate: "KTR-4471", state } }), { type: "wait", until: "inbox" }]);
-    expect(evidence(search("MN"))).toHaveLength(1);
-    expect(evidence(search("OH"))).toHaveLength(0);
+    const reads = (state: string) => evidence(search(state)).filter((v) => v.subtype === "read");
+    expect(reads("MN")).toHaveLength(1);
+    expect(reads("OH")).toHaveLength(0);
   });
 
   it("cameras show the state only on a full plate read", () => {

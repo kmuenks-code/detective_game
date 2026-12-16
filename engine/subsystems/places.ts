@@ -1,4 +1,4 @@
-import { PART_OF } from "./core.vocab";
+import { PART_OF, PRIVATE } from "./core.vocab";
 
 /** The place, everything `part_of` it (any depth) and everything it is `part_of`. */
 export function nestedPlaces(entities: Iterable<{ id: string; kind: string; links: readonly { rel: string; to: string }[] }>, loc: string): Set<string> {
@@ -22,5 +22,14 @@ export function nestedPlaces(entities: Iterable<{ id: string; kind: string; link
   };
   walk(loc, childrenOf);
   walk(loc, parentOf);
+  return out;
+}
+
+/** A place and everything inside it (any depth), leaving out private places: an area's records never mention those. */
+export function publicParts(entities: Iterable<{ id: string; kind: string; attrs: Readonly<Record<string, unknown>>; links: readonly { rel: string; to: string }[] }>, loc: string): Set<string> {
+  const places = [...entities].filter((e) => e.kind === "location" && e.attrs[PRIVATE] !== true);
+  const out = new Set([loc]);
+  // A Set's iterator also visits what is added while it runs.
+  for (const id of out) for (const e of places) if (e.links.some((l) => l.rel === PART_OF && l.to === id)) out.add(e.id);
   return out;
 }

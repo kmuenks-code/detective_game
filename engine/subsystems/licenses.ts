@@ -5,7 +5,7 @@ import type { CharId, EntityId, EvtId, SubsystemId } from "../model/ids";
 import { parseId } from "../model/ids";
 import { BUILDS } from "../model/person";
 import type { EvidenceDraft, Resolver, ResolverInput, ResolverOutput, ResolverWorld } from "../runtime/resolvers";
-import { checkOneSource, cmpStr, description, relevanceOf, sourceOfType } from "./common";
+import { NAME_HINT, SearchWords, checkOneSource, cmpStr, description, relevanceOf, sourceOfType, wordSearch } from "./common";
 import { DRIVER_LICENSES, LICENSES_VOCABULARY, LICENSE_ISSUED, LICENSE_REGISTRY } from "./licenses.vocab";
 import type { BakeEventsContext, SubsystemDef } from "./types";
 
@@ -57,24 +57,16 @@ function licensesOf(people: readonly Character[], input: ResolverInput, world: R
 const licenseLookup: Resolver = (input, world) =>
   licensesOf(input.target?.kind === "character" ? [input.target as Character] : [], input, world);
 
-/** Letters and digits only, in lower case: `Dr. Ann O'Neil` → `dr ann oneil`. */
-const nameWords = (s: string) => s.toLowerCase().replace(/['’]/g, "").split(/[^\p{L}\p{N}*]+/u).filter(Boolean);
-
-const NameQuery = z.strictObject({
-  name: z
-    .string()
-    .trim()
-    .refine((s) => nameWords(s).some((w) => w.replace(/\*/g, "").length >= 2), "Give a name, or at least two letters of one"),
-});
+const NameQuery = z.strictObject({ name: SearchWords });
 
 /**
  * Everyone licensed under a name: each word given is one of theirs (`*` ends a word early). People
  * share names, so this can bring up several; the records tell them apart.
  */
 const licenseByName: Resolver = (input, world) => {
-  const words = nameWords(NameQuery.parse(input.query ?? {}).name).map((w) => new RegExp(`^${w.replace(/\*/g, ".*")}$`, "u"));
+  const fits = wordSearch(NameQuery.parse(input.query ?? {}).name);
   const found = [...world.baked.entities.values()]
-    .filter((e): e is Character => e.kind === "character" && words.every((w) => nameWords((e as Character).name).some((n) => w.test(n))))
+    .filter((e): e is Character => e.kind === "character" && fits((e as Character).name))
     .sort((a, b) => cmpStr(a.name, b.name) || cmpStr(a.id, b.id));
   const max = world.baked.worldRules.licenses.maxResults;
   if (found.length > max) return { evidence: [], reveals: [], notes: [{ code: "too_many_matches", count: found.length, limit: max }] };
@@ -106,7 +98,7 @@ export const LICENSES_SUBSYSTEM: SubsystemDef = {
   queries: {
     person_name: {
       schema: NameQuery,
-      fields: () => [{ name: "name", label: "Name", kind: "text", optional: false, hint: "Any part of the name; * = any run of letters (e.g. Al* Smith)" }],
+      fields: () => [{ name: "name", label: "Name", kind: "text", optional: false, hint: NAME_HINT }],
     },
   },
   evidence: {

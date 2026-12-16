@@ -10,6 +10,7 @@ import { LOCATION_VOCABULARY } from "./location-data.vocab";
 import { PHONE_VOCABULARY } from "./phone.vocab";
 import { PLANNED_VOCABULARIES } from "./planned.vocab";
 import { POLICE_VOCABULARY } from "./police.vocab";
+import { PUBLIC_VOCABULARY } from "./public-records.vocab";
 import { TRAVEL_VOCABULARY } from "./travel.vocab";
 import { VEHICLES_VOCABULARY } from "./vehicles.vocab";
 import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
@@ -21,7 +22,7 @@ import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
  * their vocabulary until they are built (milestone 8).
  */
 
-export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "field", "interviews", "media"] as const;
+export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "public_records", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "field", "interviews", "media"] as const;
 
 export const VOCABULARIES: readonly Vocabulary[] = [
   CORE_VOCABULARY,
@@ -29,6 +30,7 @@ export const VOCABULARIES: readonly Vocabulary[] = [
   VEHICLES_VOCABULARY,
   LICENSES_VOCABULARY,
   POLICE_VOCABULARY,
+  PUBLIC_VOCABULARY,
   BUSINESS_RECORDS_VOCABULARY,
   ACCESS_LOGS_VOCABULARY,
   PHONE_VOCABULARY,

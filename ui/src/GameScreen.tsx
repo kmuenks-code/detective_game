@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Session } from "../../engine/public";
 import { ActionPanel } from "./ActionPanel";
 import { EvidenceBrowser } from "./EvidenceBrowser";
@@ -31,9 +31,12 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   // Starting an interview, or coming back to one, brings it up.
   const talkingSeq = player.interviews.find((i) => i.endedAt === undefined)?.seq;
   const [view, setView] = useState<Workspace>(talkingSeq === undefined ? "evidence" : "interviews");
-  useEffect(() => {
+  // While rendering, not in an effect: one would run after the first paint, over a tab just clicked.
+  const [shownSeq, setShownSeq] = useState(talkingSeq);
+  if (talkingSeq !== shownSeq) {
+    setShownSeq(talkingSeq);
     if (talkingSeq !== undefined) setView("interviews");
-  }, [talkingSeq]);
+  }
   const openPerson = (id: string) => {
     setPerson(id);
     setView("people");

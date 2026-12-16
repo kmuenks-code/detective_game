@@ -54,6 +54,7 @@
     { "id": "campaign:src.vehicle_registry", "kind": "source", "attrs": { "sourceType": "vehicle_registry", "name": "Motor vehicle registry" }, "links": [] },
     { "id": "campaign:src.license_registry", "kind": "source", "attrs": { "sourceType": "license_registry", "name": "Driver's license registry" }, "links": [] },
     { "id": "campaign:src.police_records", "kind": "source", "attrs": { "sourceType": "police_records", "name": "Police records" }, "links": [] },
+    { "id": "campaign:src.public_records", "kind": "source", "attrs": { "sourceType": "public_records", "name": "Public records", "state": "Ohio" }, "links": [] },
     { "id": "campaign:src.phone_company", "kind": "source", "attrs": { "sourceType": "phone_carrier", "name": "Phone company" }, "links": [] },
     { "id": "campaign:src.tower_center", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Town center", "description": "Cell tower area: Main St and the streets around it", "homes": 4, "jobs": 8, "note": "DRAFT (milestone 8b report)" }, "links": [] },
     { "id": "campaign:src.tower_depot", "kind": "source", "attrs": { "sourceType": "cell_tower", "name": "Bus depot area", "description": "Cell tower area: the bus depot and the streets around it", "homes": 0.2, "jobs": 1, "note": "DRAFT (milestone 8b report)" }, "links": [] },

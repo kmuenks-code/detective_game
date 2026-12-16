@@ -83,11 +83,68 @@
     },
     {
       "id": "campaign:act.police_check",
-      "label": "Check police records",
+      "label": "Check police records for a person",
       "subsystem": "police_records",
       "timeCost": { "rule": "police_check" },
       "target": { "kinds": ["character"] },
       "resolve": "police_check"
+    },
+    {
+      "id": "campaign:act.police_vehicle_check",
+      "label": "Check police records for a vehicle",
+      "subsystem": "police_records",
+      "timeCost": { "rule": "police_check" },
+      "target": { "kinds": ["vehicle"] },
+      "resolve": "police_vehicle_check"
+    },
+    {
+      "id": "campaign:act.police_log",
+      "label": "Search the police log by place",
+      "subsystem": "police_records",
+      "timeCost": { "rule": "police_log" },
+      "target": { "kinds": ["location"] },
+      "params": { "window": true },
+      "resolve": "police_log"
+    },
+    {
+      "id": "campaign:act.property_search",
+      "label": "Search property records",
+      "subsystem": "public_records",
+      "timeCost": { "rule": "property_search" },
+      "params": { "query": "property" },
+      "resolve": "property_search"
+    },
+    {
+      "id": "campaign:act.business_search",
+      "label": "Search business registrations",
+      "subsystem": "public_records",
+      "timeCost": { "rule": "business_search" },
+      "params": { "query": "business" },
+      "resolve": "business_search"
+    },
+    {
+      "id": "campaign:act.professional_license",
+      "label": "Check professional licenses",
+      "subsystem": "public_records",
+      "timeCost": { "rule": "professional_license" },
+      "params": { "query": "professional" },
+      "resolve": "professional_license"
+    },
+    {
+      "id": "campaign:act.court_search",
+      "label": "Search court filings",
+      "subsystem": "public_records",
+      "timeCost": { "rule": "court_search" },
+      "params": { "query": "court" },
+      "resolve": "court_search"
+    },
+    {
+      "id": "campaign:act.filing_search",
+      "label": "Search other public filings",
+      "subsystem": "public_records",
+      "timeCost": { "rule": "filing_search" },
+      "params": { "window": true, "query": "filing" },
+      "resolve": "filing_search"
     },
     {
       "id": "campaign:act.request_business_records",

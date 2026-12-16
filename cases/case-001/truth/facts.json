@@ -29,6 +29,7 @@
     { "id": "case-001:fact.tow_truck_on_linden", "statement": "A dark maroon tow truck was parked on Linden Court on Sunday afternoon", "truth": true, "importance": "minor", "about": ["campaign:loc.linden_court", "case-001:veh.travis_truck"] },
     { "id": "case-001:fact.passenger_boarded_0540", "statement": "A young man with a duffel boarded the 05:40 bus on Sunday", "truth": true, "importance": "minor", "about": ["campaign:loc.bus_depot"] },
     { "id": "case-001:fact.cabin_propane_order", "statement": "Ruth ordered an emergency propane fill for a Harlan County cabin nobody uses in winter", "truth": true, "importance": "minor", "about": ["case-001:char.ruth", "case-001:loc.kessler_cabin"] },
+    { "id": "case-001:fact.cabin_in_estate", "statement": "A cabin in Harlan County belongs to the estate of Martin Kessler", "truth": true, "importance": "minor", "about": ["case-001:loc.kessler_cabin", "case-001:prop.kessler_cabin_parcel"] },
     { "id": "case-001:fact.voss_retired", "statement": "Dr. Voss retired three years ago and moved to Florida", "truth": true, "importance": "minor", "about": ["case-001:char.voss"] },
     { "id": "case-001:fact.gary_fudges_shrink", "statement": "Gary has been fudging shrink reports to hit corporate targets", "truth": true, "importance": "minor", "about": ["case-001:char.gary"] },
     { "id": "case-001:fact.inventory_gaps", "statement": "The store's inventory numbers have real gaps", "truth": true, "importance": "minor", "about": ["campaign:org.hollis_drug", "campaign:loc.hollis_drug"] },

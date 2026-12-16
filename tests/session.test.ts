@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readCaseDir, readJsonFile } from "../compiler/read-case";
 import { openCase, type CaseFiles, type Session } from "../engine/public";
-import { STANDARD_ACTIONS_PATH, WORLD_RULES_PATH } from "./helpers";
+import { STANDARD_ACTIONS_PATH, VOCABULARY_PATH, WORLD_RULES_PATH } from "./helpers";
 
 const NS = "case-000";
 const MAIN_CAM = `${NS}:src.main_st_camera`;
@@ -9,7 +9,7 @@ const MAIN_CAM = `${NS}:src.main_st_camera`;
 export function caseFiles(dir: string): CaseFiles {
   const { raw, errors } = readCaseDir(dir);
   if (!raw || errors.length) throw new Error(JSON.stringify(errors));
-  return { case: raw, worldRules: readJsonFile(WORLD_RULES_PATH, WORLD_RULES_PATH).file!, actions: readJsonFile(STANDARD_ACTIONS_PATH, STANDARD_ACTIONS_PATH).file! };
+  return { case: raw, worldRules: readJsonFile(WORLD_RULES_PATH, WORLD_RULES_PATH).file!, actions: readJsonFile(STANDARD_ACTIONS_PATH, STANDARD_ACTIONS_PATH).file!, vocabulary: readJsonFile(VOCABULARY_PATH, VOCABULARY_PATH).file! };
 }
 
 function open(dir = "cases/case-000"): Session {

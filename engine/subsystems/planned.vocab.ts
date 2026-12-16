@@ -13,21 +13,6 @@ const text = z.string().min(1);
 
 export const PLANNED_VOCABULARIES: readonly Vocabulary[] = [
   {
-    owner: "public_records",
-    attrs: [
-      { name: "county", kinds: ["location", "property"], schema: text, public: true, doc: "County, for deeds and permits." },
-      { name: "state", kinds: ["property"], schema: text, public: true, doc: "State, for deeds." },
-      { name: "titleHolder", kinds: ["property"], schema: text, doc: "Who holds title (as the deed records it)." },
-    ],
-    links: {
-      parcel_of: { from: ["property"], to: ["location"], doc: "The land parcel a place stands on." },
-    },
-    eventTypes: {
-      license_status_change: remote("A professional license changes status."),
-      property_purchase: remote("A property is bought (a deed is recorded)."),
-    },
-  },
-  {
     owner: "social",
     eventTypes: {
       social_post: remote("A post on a social platform."),

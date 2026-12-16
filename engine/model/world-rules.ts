@@ -3,6 +3,7 @@ import { PAYMENTS, PICKUPS } from "./pharmacy";
 import { Slug, SubsystemId } from "./ids";
 import { InterviewRules } from "./interview";
 import { AuthorizationKind } from "./legal";
+import { BUSINESS_FORMS, COURT_KINDS } from "./public-record";
 import { OffenseDisposition, OffenseLevel } from "./offense";
 import { ClockTime, Duration, GameTime } from "./time";
 
@@ -91,6 +92,63 @@ export const BackgroundOffenses = z.strictObject({
 });
 export type BackgroundOffenses = z.infer<typeof BackgroundOffenses>;
 
+/** What people ordinarily call the police about, and get parking tickets for (the `police_activity` generator). */
+export const BackgroundPolice = z.strictObject({
+  /** Share of callers who don't give a name. */
+  anonymous: z.number().min(0).max(1),
+  calls: z
+    .array(
+      z.strictObject({
+        nature: z.string().trim().min(1),
+        outcomes: z.array(z.string().trim().min(1)).min(1),
+        weight: z.number().min(0),
+        /** The offense a report is taken for, and how often a call leads to one. */
+        report: z.strictObject({ offense: z.string().trim().min(1), share: z.number().min(0).max(1) }).optional(),
+      }),
+    )
+    .min(1),
+  tickets: z.array(z.strictObject({ violation: z.string().trim().min(1), fine: z.number().min(0), weight: z.number().min(0) })).min(1),
+});
+export type BackgroundPolice = z.infer<typeof BackgroundPolice>;
+
+/** How long ago, in years: from the first to the second. */
+const YearsAgo = z.tuple([z.number().min(0), z.number().min(0)]).refine(([from, to]) => to >= from, { message: "The second number must not be below the first" });
+
+/** What the public registers have on people and businesses a case says nothing about (subsystems/public-records.ts). */
+export const BackgroundPublicRecords = z.strictObject({
+  /** Share of people this old or older who own their home. */
+  homes: z.strictObject({ share: z.number().min(0).max(1), minAge: z.number().int().min(18), bought: YearsAgo, price: z.tuple([z.number().min(1), z.number().min(1)]) }),
+  businesses: z.strictObject({
+    forms: z.array(z.strictObject({ value: z.enum(BUSINESS_FORMS), weight: z.number().min(0) })).min(1),
+    /** Companies that take legal mail for others, and the share of businesses that use one. */
+    agents: z.array(z.string().trim().min(1)).min(1),
+    withAgent: z.number().min(0).max(1),
+    registered: YearsAgo,
+  }),
+  /** Roles on a work schedule that take a license, and the profession on it. */
+  licensedRoles: z.record(z.string().trim().min(1), z.string().trim().min(1)).default({}),
+  /** Old court cases of a share of background people. */
+  court: z.strictObject({
+    share: z.number().min(0).max(1),
+    maxYearsAgo: z.number().int().min(1),
+    catalog: z
+      .array(
+        z.strictObject({
+          kind: z.enum(COURT_KINDS),
+          about: z.string().trim().min(1).optional(),
+          outcomes: z.array(z.string().trim().min(1)).min(1),
+          /** Who filed it: the person (the default), or the other side. */
+          filed: z.enum(["person", "other"]).default("person"),
+          /** The other side: somebody from the name catalog, one of these, or nobody. */
+          other: z.union([z.enum(["someone", "nobody"]), z.array(z.string().trim().min(1)).min(1)]),
+          weight: z.number().min(0),
+        }).refine((c) => c.filed === "person" || c.other !== "nobody", { message: "Somebody has to file it", path: ["other"] }),
+      )
+      .min(1),
+  }),
+});
+export type BackgroundPublicRecords = z.infer<typeof BackgroundPublicRecords>;
+
 /** What an ordinary prescription looks like (the `dispensing` generator). */
 export const BackgroundDispensing = z.strictObject({
   drugs: z.array(z.strictObject({ drug: z.string().trim().min(1), quantities: z.array(z.number().int().min(1)).min(1), weight: z.number().min(0) })).min(1),
@@ -164,6 +222,8 @@ export const BackgroundRules = z.strictObject({
   names: BackgroundNames.optional(),
   people: BackgroundPeople.optional(),
   offenses: BackgroundOffenses.optional(),
+  police: BackgroundPolice.optional(),
+  publicRecords: BackgroundPublicRecords.optional(),
   dispensing: BackgroundDispensing.optional(),
   phones: BackgroundPhones.optional(),
   spending: BackgroundSpending.optional(),
@@ -207,6 +267,12 @@ export const LicenseRules = z.strictObject({
   maxResults: z.number().int().min(1).default(10),
 });
 export type LicenseRules = z.infer<typeof LicenseRules>;
+
+export const PublicRecordRules = z.strictObject({
+  /** A search matching more records than this returns none: narrow the search. */
+  maxResults: z.number().int().min(1),
+});
+export type PublicRecordRules = z.infer<typeof PublicRecordRules>;
 
 export const PhoneRules = z.strictObject({
   /** A number lookup matching more phones than this returns none: narrow the search. */
@@ -252,6 +318,7 @@ export const WorldRules = z.strictObject({
   cctv: CctvRules.default({ defaultQuality: 0.7, plateFullMin: 0.8, platePartialMin: 0.5, makeMinQuality: 0.75, identifyMinQuality: 0.75, mergeWithinMinutes: 5 }),
   registration: RegistrationRules.default({ maxResults: 25, defaultSince: -525600 }),
   licenses: LicenseRules.default({ minAge: 16, issuedAt: -525600, maxResults: 10 }),
+  publicRecords: PublicRecordRules.default({ maxResults: 25 }),
   phones: PhoneRules.default({ maxResults: 10, maxDump: 3000, since: -525600 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),

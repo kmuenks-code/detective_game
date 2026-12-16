@@ -145,7 +145,7 @@ describe("UI smoke test", () => {
     select("Target", new RegExp(name));
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     tab("Records");
-    action(/^Check police records/);
+    action(/^Check police records for a person/);
     select("Target", new RegExp(name));
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     tab(/^People \(/);

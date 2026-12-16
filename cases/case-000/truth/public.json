@@ -1,0 +1,42 @@
+{
+  "events": [
+    {
+      "id": "case-000:evt.bakery_building_sold",
+      "t": "D-900 11:00",
+      "type": "deed_recorded",
+      "payload": { "place": "case-000:loc.bakery", "address": "1 Main Street", "from": "Toy Builder", "to": "Main Street Holdings", "how": "sale", "price": 210000 },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.rent_lawsuit",
+      "t": "D-3 10:00",
+      "type": "court_filing",
+      "payload": { "kind": "eviction", "filedBy": "Main Street Holdings", "against": "case-000:char.owner", "about": "Two months of unpaid rent" },
+      "tags": ["background"],
+      "facts": ["case-000:fact.owner_behind_on_rent"]
+    },
+    {
+      "id": "case-000:evt.neighbor_license_expired",
+      "t": "D-700 09:00",
+      "type": "license_status_change",
+      "actors": ["case-000:char.neighbor"],
+      "payload": { "status": "expired", "reason": "Not renewed" },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.owner_stall",
+      "t": "D-20 14:00",
+      "type": "stall_permit",
+      "payload": { "holder": "case-000:char.owner", "goods": "Bread", "fee": 40 },
+      "tags": ["background"]
+    },
+    {
+      "id": "case-000:evt.employee_warrant",
+      "t": "D-120 09:00",
+      "type": "arrest_warrant",
+      "actors": ["case-000:char.employee"],
+      "payload": { "charge": "Failure to appear" },
+      "tags": ["background"]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import type { CalendarAnchor } from "../model/calendar";
 import type { z } from "zod";
 import type { BakedCase } from "../bake/bake";
 import type { Town } from "../bake/town";
@@ -136,6 +137,8 @@ export interface BakeEventsContext {
   events: readonly WorldEvent[];
   /** The town: the streams for what people and things are, and when its old records date from. */
   town: Town;
+  /** The calendar: what day of the week and hour a game time is. */
+  anchor: CalendarAnchor;
 }
 
 export interface SubsystemDef {
@@ -177,4 +180,6 @@ export interface SubsystemDef {
    * page can say so ("nothing on file") instead of leaving them blank.
    */
   personChecks?: Readonly<Record<string, readonly PersonFieldId[]>>;
+  /** The same for searches by name (the query's `name`, and nothing else): they answer for anyone with exactly that name. */
+  nameChecks?: Readonly<Record<string, readonly PersonFieldId[]>>;
 }

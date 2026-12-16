@@ -137,7 +137,7 @@ The bible doesn't state these. All are in the data with a note, and any of them 
 | G7. No way to mark a co-presence pair as reviewed | F5, F6 | **Built:** `unseen` on events and templates (CASE_AUTHORING §6.2, §12.4) | Done in 3b |
 | G8. A belief that is the character's own inference | F3 | Interview layer (theories are text, sourced from true facts) | M7 |
 | G9. Run validation and knowledge that arrives later | A run that ends before the Day 1 propane call reports "Lyle has no source" | The run check should ignore entries whose source comes after the run ends (the character doesn't know yet); this goes with runtime `knownFrom` | M7 |
-| G10. Public-record events | The cabin deed in Ruth's late husband's estate has no dated event | A dated probate/deed event once public records exist; *needs a date from you* | M8 |
+| G10. Public-record events | The cabin deed in Ruth's late husband's estate has no dated event | **Built in 8d:** two dated deeds, DRAFT (see the milestone 8d report) | Done in 8d |
 
 ## Waiting on later milestones (not translated)
 

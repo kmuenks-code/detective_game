@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy.",
+  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases.",
   "retention": {
     "cctv": 43200,
     "plate_reader": 43200,
@@ -40,6 +40,12 @@
     "license_lookup": 10,
     "number_lookup": 10,
     "police_check": 10,
+    "police_log": 15,
+    "property_search": 30,
+    "business_search": 20,
+    "professional_license": 15,
+    "court_search": 30,
+    "filing_search": 30,
     "ticket_check": 10,
     "institution_check": 20
   },
@@ -58,6 +64,7 @@
     "registration": 0.99,
     "driver_licenses": 0.98,
     "police_records": 0.95,
+    "public_records": 0.98,
     "business_records": 0.95,
     "access_log": 0.98,
     "phone": 0.99,
@@ -84,6 +91,9 @@
   "registration": {
     "maxResults": 25,
     "defaultSince": -525600
+  },
+  "publicRecords": {
+    "maxResults": 25
   },
   "interviews": {
     "timeRounding": 15,
@@ -363,6 +373,55 @@
         { "charge": "Hunting without a license", "level": "misdemeanor", "disposition": "fined", "weight": 5 },
         { "charge": "Passing a bad check", "level": "misdemeanor", "disposition": "convicted", "weight": 5 }
       ]
+    },
+    "police": {
+      "anonymous": 0.2,
+      "calls": [
+        { "nature": "Noise complaint", "outcomes": ["Asked to keep it down", "Quiet on arrival"], "weight": 16 },
+        { "nature": "Suspicious person", "outcomes": ["Nobody found", "Spoken to, moved on"], "weight": 14 },
+        { "nature": "Suspicious vehicle", "outcomes": ["Gone on arrival", "Checked, no problem"], "weight": 12 },
+        { "nature": "Minor traffic accident", "outcomes": ["Parties exchanged details"], "weight": 12, "report": { "offense": "Traffic accident, no injuries", "share": 0.5 } },
+        { "nature": "Welfare check", "outcomes": ["Everything in order", "No answer at the door"], "weight": 10 },
+        { "nature": "Lost or stray animal", "outcomes": ["Passed to animal control"], "weight": 8 },
+        { "nature": "Medical emergency", "outcomes": ["Ambulance sent"], "weight": 8 },
+        { "nature": "Argument in the street", "outcomes": ["Parties separated", "Over on arrival"], "weight": 8 },
+        { "nature": "Theft", "outcomes": ["No report wanted"], "weight": 7, "report": { "offense": "Theft", "share": 0.8 } },
+        { "nature": "Vandalism", "outcomes": ["No report wanted"], "weight": 5, "report": { "offense": "Criminal damage", "share": 0.7 } }
+      ],
+      "tickets": [
+        { "violation": "Parked over the time limit", "fine": 15, "weight": 50 },
+        { "violation": "Expired meter", "fine": 10, "weight": 30 },
+        { "violation": "Parked in a no-parking zone", "fine": 25, "weight": 14 },
+        { "violation": "Blocking a fire hydrant", "fine": 50, "weight": 6 }
+      ]
+    },
+    "publicRecords": {
+      "homes": { "share": 0.6, "minAge": 25, "bought": [0.5, 30], "price": [48000, 265000] },
+      "businesses": {
+        "forms": [
+          { "value": "llc", "weight": 60 },
+          { "value": "sole_proprietorship", "weight": 22 },
+          { "value": "corporation", "weight": 13 },
+          { "value": "partnership", "weight": 5 }
+        ],
+        "agents": ["Statewide Registered Agents", "Corporate Filing Services", "Main Street Law Office"],
+        "withAgent": 0.35,
+        "registered": [1, 35]
+      },
+      "licensedRoles": { "pharmacist": "Pharmacist" },
+      "court": {
+        "share": 0.12,
+        "maxYearsAgo": 15,
+        "catalog": [
+          { "kind": "divorce", "outcomes": ["Granted"], "other": "someone", "weight": 30 },
+          { "kind": "small_claims", "about": "Unpaid bill", "outcomes": ["Judgment for the filer", "Settled", "Dismissed"], "filed": "other", "other": ["Regional Credit Union", "County Medical Billing", "Appliance Finance Company"], "weight": 24 },
+          { "kind": "small_claims", "about": "Unreturned deposit", "outcomes": ["Judgment for the filer", "Settled", "Dismissed"], "other": "someone", "weight": 12 },
+          { "kind": "eviction", "about": "Unpaid rent", "outcomes": ["Judgment for the filer", "Paid and withdrawn"], "filed": "other", "other": "someone", "weight": 12 },
+          { "kind": "civil", "about": "Car accident", "outcomes": ["Settled", "Dismissed"], "other": "someone", "weight": 10 },
+          { "kind": "bankruptcy", "outcomes": ["Debts discharged"], "other": "nobody", "weight": 8 },
+          { "kind": "protective_order", "outcomes": ["Granted", "Withdrawn"], "other": "someone", "weight": 4 }
+        ]
+      }
     },
     "trafficProfiles": {
       "town_main_road": {

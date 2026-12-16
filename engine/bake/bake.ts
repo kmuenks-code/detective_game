@@ -13,12 +13,14 @@ import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { assignAccounts } from "./accounts";
 import { traceKnowledge } from "./knowledge";
+import { assignOwners } from "./owners";
 import { describePeople } from "./people";
 import { assignPhones } from "./phones";
 import { expandSeries } from "./series";
 import { Town, TownError } from "./town";
 import { FINANCIAL } from "../subsystems/financial.vocab";
 import { PHONE } from "../subsystems/phone.vocab";
+import { PUBLIC_RECORDS } from "../subsystems/public-records.vocab";
 import { SUBSYSTEMS, SUBSYSTEM_ORDER } from "../subsystems/registry";
 
 /**
@@ -127,6 +129,16 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
     Object.assign(stats, out.stats);
   }
 
+  // Somebody owns every business, whether the case says who or not (see owners.ts).
+  if ((c.manifest.subsystems as readonly string[]).includes(PUBLIC_RECORDS)) {
+    const { owners, ownerOf } = assignOwners(town, entities, c.worldRules.background.names);
+    generated.entities.push(...owners);
+    for (const [owner, org] of ownerOf) {
+      const o = origins.get(org);
+      if (o) origins.set(owner, o);
+    }
+  }
+
   // Descriptions nobody authored, for every character (see people.ts). Before subsystems derive
   // events, so records and cameras read the same values.
   const people = describePeople(entities, c.worldRules.background.people, town);
@@ -135,7 +147,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
 
   // Phones and numbers nobody authored, for everyone alike (see phones.ts).
   if ((c.manifest.subsystems as readonly string[]).includes(PHONE)) {
-    const { phones, ownerOf } = assignPhones(town, entities, new Set(generatedBy.keys()), c.worldRules.background.phones);
+    const { phones, ownerOf } = assignPhones(town, entities, new Set(generated.entities.map((e) => e.id)), c.worldRules.background.phones);
     generated.entities.push(...phones);
     for (const [phone, owner] of ownerOf) {
       const o = origins.get(owner);
@@ -160,7 +172,7 @@ export function bakeCase(c: LoadedCase, opts: { seed?: string } = {}): BakeResul
   for (const id of SUBSYSTEM_ORDER) {
     const def = SUBSYSTEMS[id]!;
     if (!def.bakeEvents || !(c.manifest.subsystems as readonly string[]).includes(id)) continue;
-    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events], town });
+    const out = def.bakeEvents({ namespace: c.manifest.id, rules: c.worldRules, entities, events: [...c.events, ...series.events, ...generated.events], town, anchor });
     derived.push(...out.events);
     for (const e of out.events) derivedBy.set(e.id, id);
     for (const [evtId, entityId] of out.origin) {

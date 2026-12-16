@@ -34,6 +34,8 @@ export interface EventTypeDef {
   phones?: number;
   /** How many accounts are among the actors (bank records). */
   accounts?: number;
+  /** How many vehicles are among the actors. */
+  vehicles?: number;
   /** Ids inside the payload, so the loader can check they resolve. */
   refs?: (payload: Record<string, unknown>) => PayloadRef[];
   /**

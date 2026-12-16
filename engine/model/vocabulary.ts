@@ -81,6 +81,10 @@ export const RecordKindDecl = z.strictObject({
   doc: text,
   /** The event type it is a record of. One kind of record per event type. */
   event: Slug,
+  /** Who keeps it: a business (a source that `keeps` it), or the public registers (public_records). */
+  keptBy: z.enum(["business", "public"]).default("business"),
+  /** A plain lookup, which a court takes no grounds from (EvidenceSpec.reference). */
+  reference: z.boolean().default(false),
   /** What one record is called ("Guest register entry"). */
   label: text,
   /** In order. `from` is a payload field, `doer` (the first person among the actors) or `end` (tEnd). */

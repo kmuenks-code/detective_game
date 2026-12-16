@@ -2,7 +2,7 @@
   "schedule": [
     {
       "id": "case-001:sched.parking_ticket",
-      "description": "Daniel's car gets a parking ticket in the depot lot (police records).",
+      "description": "Daniel's car gets a parking ticket in the depot lot (police records). The violation and the fine are DRAFT (milestone 8d report).",
       "at": "D1 10:00",
       "when": {
         "entityAt": [
@@ -21,6 +21,7 @@
                 "case-001:veh.daniel_car"
               ],
               "location": "campaign:loc.bus_depot_lot",
+              "payload": { "violation": "Parked overnight in a short-stay lot", "fine": 25 },
               "tags": [
                 "background"
               ]
@@ -53,7 +54,8 @@
               "location": "campaign:loc.pruitt_towing",
               "payload": {
                 "entity": "case-001:veh.daniel_car",
-                "from": "campaign:loc.bus_depot_lot"
+                "from": "campaign:loc.bus_depot_lot",
+                "orderedBy": "police"
               },
               "tags": [
                 "background"

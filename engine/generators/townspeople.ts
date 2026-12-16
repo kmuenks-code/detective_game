@@ -70,13 +70,13 @@ export class Townspeople {
    * One of the people a place brings with it, who aren't among the residents: a pharmacy's
    * prescribers. The same person in every case that uses the place, if it is the town's.
    */
-  ofPlace(place: string, role: string, index: number, title: string, ages: readonly [number, number]): string {
+  ofPlace(place: string, role: string, index: number, title: string, ages: readonly [number, number], attrs: Character["attrs"] = {}): string {
     const p = parseId(place)!;
     const id = `${p.namespace}:char.gen.${role}.${p.slug}.${String(index + 1).padStart(3, "0")}`;
     if (this.ctx.entities.has(id) || this.out.producedBy.has(id)) return id;
     const rng = this.ctx.town.rngFor(id).fork(`of_place:${id}`);
     const name = title + drawName(this.ctx.rules.background.names!, rng);
-    this.add(backgroundPerson(id, name, rng.int(ages[0], ages[1]) + this.ctx.town.birthdays(id)));
+    this.add({ ...backgroundPerson(id, name, rng.int(ages[0], ages[1]) + this.ctx.town.birthdays(id)), attrs });
     return id;
   }
 

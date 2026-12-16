@@ -4,7 +4,10 @@
     { "name": "theft", "payload": { "item": { "type": "text", "optional": true }, "value": { "type": "number", "optional": true } }, "doc": "Someone steals something." },
     { "name": "arson", "requiresLocation": true, "doc": "Someone sets fire to a place." },
     { "name": "vandalism", "requiresLocation": true, "payload": { "damage": { "type": "text", "optional": true } }, "doc": "Someone damages property on purpose." },
-    { "name": "threat", "living": true, "payload": { "words": { "type": "text", "optional": true } }, "doc": "Someone threatens someone to their face. A threat by phone is a call or a text." }
+    { "name": "threat", "living": true, "payload": { "words": { "type": "text", "optional": true } }, "doc": "Someone threatens someone to their face. A threat by phone is a call or a text." },
+    { "name": "lien_recorded", "presence": "remote", "payload": { "debtor": { "type": "person" }, "creditor": { "type": "person" }, "amount": { "type": "number", "optional": true }, "about": { "type": "text", "optional": true } }, "doc": "Someone records a claim on somebody's property for money they are owed." },
+    { "name": "permit_issued", "presence": "remote", "payload": { "holder": { "type": "person" }, "work": { "type": "text" }, "address": { "type": "text", "optional": true }, "value": { "type": "number", "optional": true } }, "doc": "Someone is given a permit to build or change something." },
+    { "name": "council_item", "presence": "remote", "payload": { "topic": { "type": "text" }, "speaker": { "type": "person", "optional": true }, "decision": { "type": "text", "optional": true } }, "doc": "A public meeting takes something up, as its minutes have it." }
   ],
   "linkTypes": [
     { "name": "spouse_of", "from": ["character"], "to": ["character"], "relation": { "forward": "spouse", "back": "spouse" }, "doc": "Married to." },
@@ -17,5 +20,10 @@
   "attributes": [
     { "name": "serialNumber", "kinds": ["object"], "type": "text", "doc": "The maker's serial number." },
     { "name": "value", "kinds": ["object"], "type": "number", "doc": "What it is worth, in dollars." }
+  ],
+  "recordKinds": [
+    { "name": "lien", "event": "lien_recorded", "keptBy": "public", "reference": true, "label": "Lien", "columns": [{ "from": "debtor", "label": "Owed by" }, { "from": "creditor", "label": "Owed to" }, { "from": "amount", "label": "Dollars" }, { "from": "about", "label": "For" }], "doc": "Claims on somebody's property for money they owe." },
+    { "name": "building_permit", "event": "permit_issued", "keptBy": "public", "reference": true, "label": "Building permit", "columns": [{ "from": "holder", "label": "Holder" }, { "from": "work", "label": "Work" }, { "from": "address", "label": "Address" }, { "from": "value", "label": "Dollars" }], "doc": "Permits to build or change something." },
+    { "name": "council_minutes", "event": "council_item", "keptBy": "public", "reference": true, "label": "Council minutes", "columns": [{ "from": "topic", "label": "Topic" }, { "from": "speaker", "label": "Spoke" }, { "from": "decision", "label": "Decision" }], "doc": "What public meetings took up." }
   ]
 }

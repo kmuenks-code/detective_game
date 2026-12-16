@@ -47,7 +47,7 @@ export function checkGenerated(b: BakedCase): Finding[] {
 
   // A log no source keeps would be work for nothing, and an empty pull the author doesn't expect.
   for (const g of b.generators) {
-    if (g.type !== "record_log") continue;
+    if (g.type !== "record_log" || b.vocabulary.recordKinds.get(g.kind)?.keptBy === "public") continue;
     const made = b.events.find((e) => b.generatedBy.get(e.id) === g.id);
     if (made && !isRecorded(b.vocabulary, b.entities.values(), made)) {
       findings.push(findingAt(b, "generated", g.id, `No source keeps "${g.kind}" records at ${g.location}: add the kind to the \`keeps\` of a business_records source that covers it`, { severity: "warning" }));

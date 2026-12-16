@@ -65,7 +65,7 @@ describe("checked vocabulary", () => {
 
   it("rejects unknown subsystems in the manifest", () => {
     const errs = errorsOf((raw) => fileData(raw, "manifest.json").subsystems.push("phones"));
-    expectError(errs, "manifest.json", "subsystems[14]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
+    expectError(errs, "manifest.json", "subsystems[15]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
   });
 
   it("warns when the case uses names of a built subsystem the manifest doesn't list", () => {

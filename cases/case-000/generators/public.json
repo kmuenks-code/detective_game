@@ -1,0 +1,25 @@
+{
+  "generators": [
+    {
+      "id": "case-000:gen.police_calls",
+      "type": "police_activity",
+      "description": "Ordinary calls, reports and tickets. Not at the places a camera covers.",
+      "window": { "from": "D-20 00:00", "to": "D2 07:00" },
+      "places": [
+        { "location": "case-000:loc.river_lot", "calls": 1, "tickets": 5 },
+        { "location": "case-000:loc.hill_diner", "calls": 2 }
+      ],
+      "elsewhere": 7,
+      "callers": 12
+    },
+    {
+      "id": "case-000:gen.stall_permits",
+      "type": "record_log",
+      "kind": "stall_permit",
+      "window": { "from": "D-200 00:00", "to": "D2 07:00" },
+      "hours": [{ "days": [1, 2, 3, 4, 5], "from": "09:00", "to": "16:00" }],
+      "perDay": 0.2,
+      "fields": { "holder": { "people": 10 }, "goods": { "pick": ["Bread", "Cheese", "Flowers"] }, "fee": { "range": [20, 60] } }
+    }
+  ]
+}

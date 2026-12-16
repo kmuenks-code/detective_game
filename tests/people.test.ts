@@ -6,7 +6,7 @@ import { openCase, type PersonPage, type Session } from "../engine/public";
 import type { RawCaseFiles } from "../engine/load/case-package";
 import { makeRuntime, startGame } from "../engine/runtime/game";
 import { readCaseDir } from "../compiler/read-case";
-import { STANDARD_ACTIONS_PATH, WORLD_RULES_PATH, bakeRaw, fileData, loadErrors, rulesCopy, toyRaw, toyRuntime } from "./helpers";
+import { STANDARD_ACTIONS_PATH, VOCABULARY_PATH, WORLD_RULES_PATH, bakeRaw, fileData, loadErrors, rulesCopy, toyRaw, toyRuntime } from "./helpers";
 
 /** People pages and the records that fill them (milestone 6.5). */
 
@@ -27,7 +27,7 @@ function policedRaw(): RawCaseFiles {
 }
 
 function open(raw: RawCaseFiles, save?: string): Session {
-  const files = { case: raw, worldRules: readJsonFile(WORLD_RULES_PATH, WORLD_RULES_PATH).file!, actions: readJsonFile(STANDARD_ACTIONS_PATH, STANDARD_ACTIONS_PATH).file! };
+  const files = { case: raw, worldRules: readJsonFile(WORLD_RULES_PATH, WORLD_RULES_PATH).file!, actions: readJsonFile(STANDARD_ACTIONS_PATH, STANDARD_ACTIONS_PATH).file!, vocabulary: readJsonFile(VOCABULARY_PATH, VOCABULARY_PATH).file! };
   const r = openCase(files, save === undefined ? {} : { save: save as never });
   if (!r.ok) throw new Error(JSON.stringify(r.errors));
   return r.session;
@@ -65,7 +65,7 @@ describe("descriptions", () => {
     delete bare.background.people;
     delete bare.background.offenses;
     const [a, b] = [bakeRaw(), bakeRaw(toyRaw(), { rules: bare })];
-    const traffic = (x: typeof a) => x.events.filter((e) => x.generatedBy.has(e.id));
+    const traffic = (x: typeof a) => x.events.filter((e) => e.type === "vehicle_pass" && x.generatedBy.has(e.id));
     const vehicles = (x: typeof a) => x.generatedEntities.filter((e) => e.kind === "vehicle");
     expect(traffic(a)).toEqual(traffic(b));
     expect(vehicles(a)).toEqual(vehicles(b));

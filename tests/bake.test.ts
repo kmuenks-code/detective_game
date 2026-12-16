@@ -11,13 +11,13 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "fb2b98d7fdeeed0b844ebb24e7ed0d7e";
+const GOLDEN_HASH = "bbc15cc3c533f03f24a94795d7b2bcf4";
 
 describe("bake", () => {
   const baked = bakeRaw();
 
   it("merges authored and generated events, sorted by time then id", () => {
-    expect(baked.bake.authoredEvents).toBe(16);
+    expect(baked.bake.authoredEvents).toBe(21);
     expect(baked.events).toHaveLength(baked.bake.authoredEvents + baked.bake.generatedEvents + baked.bake.derivedEvents);
     for (let i = 1; i < baked.events.length; i++) {
       const a = baked.events[i - 1]!;
@@ -76,12 +76,14 @@ describe("bake", () => {
     const b = bakeRaw(raw);
     expect(b.bake.generatedEvents).toBe(0);
     // Plus the van's registration, which the vehicles subsystem derives from its registered_to
-    // link, and a driver's license for each of the three characters, and phone service for the
-    // three of them and the six organizations, and who opened each of their fifteen accounts.
+    // link. Five organizations have no owner in the case, so there are five more people. Each of
+    // the eight has a driver's license; they and the six organizations have phone service, and
+    // accounts somebody opened. The public records are the six registrations, the license the
+    // neighbor was given, and their homes and old court cases.
     const of = (subsystem: string) => b.events.filter((e) => b.derivedBy.get(e.id) === subsystem).length;
-    expect(["vehicles", "driver_licenses", "phone", "financial"].map(of)).toEqual([1, 3, 9, 15]);
-    expect(b.bake.derivedEvents).toBe(28);
-    expect(b.events).toHaveLength(44);
+    expect(["vehicles", "driver_licenses", "phone", "financial", "public_records"].map(of)).toEqual([1, 8, 14, 28, 14]);
+    expect(b.bake.derivedEvents).toBe(65);
+    expect(b.events).toHaveLength(86);
     const reg = b.events.find((e) => b.derivedBy.get(e.id) === "vehicles")!;
     expect(reg).toMatchObject({ type: "vehicle_registration", actors: ["case-000:veh.van", "case-000:org.bakery"], tags: ["background"] });
   });

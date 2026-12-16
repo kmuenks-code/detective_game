@@ -1,5 +1,6 @@
 {
   "travel": [
+    { "between": ["campaign:loc.police_station", "campaign:loc.main_st"], "minutes": 2 },
     { "between": ["campaign:loc.main_st", "campaign:loc.hollis_drug"], "minutes": 1 },
     { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_drive_thru"], "minutes": 1 },
     { "between": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_pharmacy"], "minutes": 1 },
