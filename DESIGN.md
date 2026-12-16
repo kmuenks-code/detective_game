@@ -487,6 +487,13 @@ Each milestone should end with something runnable and with tests.
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
 12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.
+14. **Blind case (final test).** An LLM invents a full case, builds it as data and proves it can be solved, without telling Kevin the story. Kevin then plays it as a real player. This is the long-term goal of the engine: new cases that its owner can play without knowing how they end. (Added 2026-12-16.)
+    - **The case.** Full size and standalone (decided 2026-12-16: no link to Case 001), with people, records and events that connect to each other to form a solvable case, and zero engine or UI changes. If it needs an engine change, that is raised as an engine gap in generic terms that give nothing away. Inventing the story is the task here, so the rule against inventing game content doesn't apply to it.
+    - **Agree first, without spoilers.** The plan Kevin approves covers the kind of case, its tone, length, difficulty and any content to avoid, and how it will be checked. It never covers the plot.
+    - **Nothing leaks.** The story stays out of chat, commit messages, PR descriptions, reports and test names. Today `case:check` prints names and facts in its warnings, so it needs a spoiler-safe mode that gives only pass or fail and counts. The case's bible goes in a file marked as a spoiler.
+    - **Checks stand in for Kevin's review.** Nobody who knows the story reviews it with the author, so every check in §10 has to exist and pass, including solvability, red herring fairness, the admissible path and debrief safety.
+    - **A blind playtest before Kevin's.** A separate LLM session plays the case through the player's view only, with no access to the case files. The checks show that a path to the answer exists; this shows whether a player could reason their way along it.
+    - **Done when** Kevin has played it to an ending and written down what was fun, unfair, confusing or slow. Those notes decide what is built next.
 
 Don't build progression, physical forensics depth, or visuals until milestone 11 plays well.
 
