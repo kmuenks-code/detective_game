@@ -1,0 +1,13 @@
+{
+  "description": "Daniel's car is left in the depot lot until the city's tower has it. The phone is still in the glovebox, but the search is now at Pruitt Towing, and Wade hears of it.",
+  "commands": [
+    {"type":"act","action":"campaign:act.ping_phone","target":"case-001:phone.daniel","authorization":"exigent"},
+    {"type":"act","action":"campaign:act.search_plate_reads","query":{"plate":"HKM-3082"},"window":{"from":-2640,"to":0}},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.bus_depot_lot"},
+    {"type":"wait","minutes":1381},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.bus_depot_lot"},
+    {"type":"act","action":"campaign:act.police_vehicle_check","target":"case-001:veh.daniel_car"},
+    {"type":"act","action":"campaign:act.search_vehicle","target":"case-001:veh.daniel_car","authorization":"exigent"}
+  ]
+}

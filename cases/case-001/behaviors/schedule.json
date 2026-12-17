@@ -114,7 +114,7 @@
     },
     {
       "id": "case-001:sched.supply_run_d1",
-      "description": "Ruth's Day 1 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. Day 1 adds the emergency propane order (call 20:40, chosen) and its delivery to the outside tank on Day 2 at 10:00 (chosen); Lyle sees no one. A Ruth interview moves the next run two hours earlier.",
+      "description": "Ruth's Day 1 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. Day 1 adds the emergency propane order (call 20:40, chosen). A Ruth interview moves the next run two hours earlier.",
       "at": "D1 16:30",
       "effects": [
         {
@@ -344,10 +344,22 @@
               "tags": [
                 "core"
               ]
-            },
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "case-001:sched.propane_delivery",
+      "description": "Lyle fills the cabin's outside tank on Day 2 at 10:00, if Ruth called (bible). His own errand: it happens even if Ruth has been arrested since.",
+      "at": "D2 10:00",
+      "when": { "eventOccurred": "case-001:evt.supply_d1.propane_call" },
+      "effects": [
+        {
+          "type": "appendEvents",
+          "events": [
             {
               "id": "case-001:evt.supply_d1.propane_delivery",
-              "offset": 1050,
               "duration": 20,
               "type": "delivery",
               "actors": [

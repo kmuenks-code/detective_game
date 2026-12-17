@@ -469,6 +469,9 @@ function checkRuleKeys(parsed: ParsedCase, rules: WorldRules, vocabulary: CaseVo
       },
     );
   }
+  parsed.manifest.weather.forEach((w, i) => {
+    if (!Object.hasOwn(rules.search.weather, w.is)) errors.push({ file: "manifest.json", path: formatPath(["weather", i, "is"]), message: `World rules have no search.weather for "${w.is}" (known: ${Object.keys(rules.search.weather).join(", ")})` });
+  });
   // Records held at the start: the event happened by T0, and a listed subsystem keeps a record of it.
   parsed.manifest.recordsAtStart.forEach((id, i) => {
     const e = parsed.collections.events.find((l) => l.value.id === id)?.value;

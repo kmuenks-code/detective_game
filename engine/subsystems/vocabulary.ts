@@ -1,4 +1,5 @@
 import { ACCESS_LOGS_VOCABULARY } from "./access-logs.vocab";
+import { ARREST_VOCABULARY } from "./arrest.vocab";
 import { BUSINESS_RECORDS_VOCABULARY } from "./business-records.vocab";
 import { CANVASS_VOCABULARY } from "./canvass.vocab";
 import { CCTV_VOCABULARY } from "./cctv.vocab";
@@ -9,9 +10,11 @@ import { INTERVIEWS_VOCABULARY } from "./interviews.vocab";
 import { LICENSES_VOCABULARY } from "./licenses.vocab";
 import { LOCATION_VOCABULARY } from "./location-data.vocab";
 import { PHONE_VOCABULARY } from "./phone.vocab";
+import { PHYSICAL_VOCABULARY } from "./physical.vocab";
 import { PLANNED_VOCABULARIES } from "./planned.vocab";
 import { POLICE_VOCABULARY } from "./police.vocab";
 import { PUBLIC_VOCABULARY } from "./public-records.vocab";
+import { SEARCH_OPS_VOCABULARY } from "./search-ops.vocab";
 import { SOCIAL_VOCABULARY } from "./social.vocab";
 import { MEDIA_VOCABULARY, TIPS_VOCABULARY } from "./tips.vocab";
 import { TRAVEL_VOCABULARY } from "./travel.vocab";
@@ -25,7 +28,7 @@ import type { AttrDef, EventTypeDef, LinkDef, Vocabulary } from "./vocab-types";
  * their vocabulary until they are built (milestone 8).
  */
 
-export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "public_records", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "field", "interviews", "canvass", "social", "media", "tips"] as const;
+export const IMPLEMENTED_SUBSYSTEMS = ["cctv", "vehicles", "driver_licenses", "police_records", "public_records", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "field", "interviews", "canvass", "social", "media", "tips", "physical", "search_ops", "arrest"] as const;
 
 export const VOCABULARIES: readonly Vocabulary[] = [
   CORE_VOCABULARY,
@@ -47,6 +50,9 @@ export const VOCABULARIES: readonly Vocabulary[] = [
   SOCIAL_VOCABULARY,
   MEDIA_VOCABULARY,
   TIPS_VOCABULARY,
+  PHYSICAL_VOCABULARY,
+  SEARCH_OPS_VOCABULARY,
+  ARREST_VOCABULARY,
   ...PLANNED_VOCABULARIES,
 ];
 

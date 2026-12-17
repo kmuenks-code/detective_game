@@ -18,8 +18,8 @@
     {
       "id": "case-001:rule.suspicion_tow_lot_visit",
       "owner": "case-001:char.wade",
-      "description": "Visiting the tow lot adds 1 suspicion.",
-      "trigger": { "actionTaken": { "id": "campaign:act.visit", "target": "campaign:loc.pruitt_towing" } },
+      "description": "Going to the tow lot adds 1 suspicion, whatever for: a look round, or a search of a car there.",
+      "trigger": { "visited": "campaign:loc.pruitt_towing" },
       "effects": [{ "type": "adjustCounter", "counter": "case-001:ctr.suspicion", "delta": 1 }]
     },
     {

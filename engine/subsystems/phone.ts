@@ -15,7 +15,7 @@ import { CALL, CARRIER, MESSAGES_DELETED, OWNED_BY, PHONE, PHONE_NUMBER, PHONE_S
 import type { BakeEventsContext, ProvenanceInput, SubsystemDef } from "./types";
 
 /**
- * Phone records (DESIGN §6.2), all from the phone company:
+ * Phone records (DESIGN §6.2), from the phone company, or read off a phone the police have:
  *
  * - Numbers: whose name a number is in, and which numbers someone has. Plain lookups.
  * - Call records: every call and text of a phone, as numbers. Who the numbers belong to is for the
@@ -33,6 +33,9 @@ export const TextRecord = z.strictObject({ from: z.string(), to: z.string() });
 export const Message = z.strictObject({ from: z.string(), to: z.string(), wording: z.string().nullable(), state: z.enum(["kept", "deleted"]) });
 
 type Thing = Entity | Character;
+
+/** In place of a retention key: read off the phone itself. */
+const ON_PHONE = "on_phone";
 
 export const phonesIn = (e: WorldEvent): EntityId[] => e.actors.filter((a) => parseId(a)?.kind === "phone");
 
@@ -118,9 +121,11 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
   const phone = input.target;
   const carrier = sourceOfType(world.baked.entities.values(), CARRIER);
   if (!phone || !carrier || !input.window) return { evidence: [], reveals: [] };
-  const kept = heldWindow(world, carrier, kind, input);
+  // The phone itself keeps everything on it.
+  const source = kind === ON_PHONE ? phone : carrier;
+  const kept: ReturnType<typeof heldWindow> = kind === ON_PHONE ? { from: input.window.from, to: Math.min(input.window.to, input.requestedAt) } : heldWindow(world, carrier, kind, input);
   const notes: ResultNote[] = kept.note ? [kept.note] : [];
-  const reveals = [carrier.id, phone.id] as EntityId[];
+  const reveals = [source.id, phone.id] as EntityId[];
   if (kept.from > kept.to) return { evidence: [], reveals, notes };
   const wanted = (e: WorldEvent) => types.includes(e.type) && (e.tEnd ?? e.t) <= input.requestedAt;
   const ordinary = [
@@ -136,7 +141,7 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
       view: {
         category: PHONE as SubsystemId,
         subtype,
-        source: carrier.id as EntityId,
+        source: source.id as EntityId,
         eventTime: e.t,
         characters: [],
         locations: [],
@@ -153,19 +158,32 @@ function traffic(input: ResolverInput, world: ResolverWorld, kind: string, types
   return { evidence, reveals, notes, background: ordinary };
 }
 
-const callRecords: Resolver = (input, world) =>
-  traffic(input, world, RETENTION.calls, [CALL, TEXT, SERVICE_CALL, TIP_CALL], (e, from, to) => {
-    if (e.type === TEXT) return { subtype: "text", data: { from, to }, proves: false };
-    const answered = e.payload["answered"] !== false;
-    return { subtype: "call", data: { from, to, minutes: answered ? Math.max(1, (e.tEnd ?? e.t) - e.t) : null, result: answered ? "answered" : "no_answer" }, proves: e.type === CALL };
-  });
+type Draft = Parameters<typeof traffic>[4];
+const CALLS = [CALL, SERVICE_CALL, TIP_CALL];
 
-const textWording: Resolver = (input, world) => {
+const callDraft: Draft = (e, from, to) => {
+  const answered = e.payload["answered"] !== false;
+  return { subtype: "call", data: { from, to, minutes: answered ? Math.max(1, (e.tEnd ?? e.t) - e.t) : null, result: answered ? "answered" : "no_answer" }, proves: e.type === CALL };
+};
+
+/** A text with its wording, unless its thread was deleted on this phone. */
+const messageDraft = (input: ResolverInput, world: ResolverWorld): Draft => {
   const deletions = world.events().filter((e) => e.type === MESSAGES_DELETED && e.t <= input.requestedAt && e.actors.includes(input.target?.id as EntityId));
-  return traffic(input, world, RETENTION.wording, [TEXT], (e, from, to) => {
+  return (e, from, to) => {
     const gone = deletions.find((d) => d.t >= e.t && (e.actors as readonly string[]).includes(String(d.payload["thread_with"])));
     return { subtype: "message", data: { from, to, wording: gone ? null : String(e.payload["content"]), state: gone ? "deleted" : "kept" }, because: gone ? [gone] : [], proves: !gone };
-  });
+  };
+};
+
+const callRecords: Resolver = (input, world) =>
+  traffic(input, world, RETENTION.calls, [...CALLS, TEXT], (e, from, to) => (e.type === TEXT ? { subtype: "text", data: { from, to }, proves: false } : callDraft(e, from, to)));
+
+const textWording: Resolver = (input, world) => traffic(input, world, RETENTION.wording, [TEXT], messageDraft(input, world));
+
+/** Going through a phone the police have: its calls and its texts, however old. */
+const readPhone: Resolver = (input, world) => {
+  const message = messageDraft(input, world);
+  return traffic(input, world, ON_PHONE, [...CALLS, TEXT], (e, from, to) => (e.type === TEXT ? message(e, from, to) : callDraft(e, from, to)));
 };
 
 // ---------- Service, made at bake ----------
@@ -207,7 +225,7 @@ export const PHONE_SUBSYSTEM: SubsystemDef = {
   label: "Phone records",
   desk: "phones",
   vocabulary: PHONE_VOCABULARY,
-  resolvers: { number_lookup: numberLookup, numbers_of: numbersOf, call_records: callRecords, text_wording: textWording },
+  resolvers: { number_lookup: numberLookup, numbers_of: numbersOf, call_records: callRecords, text_wording: textWording, read_phone: readPhone },
   queries: {
     phone_number: {
       schema: NumberQuery,
@@ -251,6 +269,7 @@ export const PHONE_SUBSYSTEM: SubsystemDef = {
     if (i.view.subtype === "subscriber") return i.events.filter((e) => e.type !== PHONE_SERVICE).map((e) => `${e.id} is not a phone service record`);
     const main = i.events.filter((e) => e.type !== MESSAGES_DELETED);
     const out = main.filter((e) => ![CALL, TEXT, SERVICE_CALL, TIP_CALL].includes(e.type) || !e.actors.includes(i.request?.target as EntityId)).map((e) => `${e.id} is not a call or text of ${i.request?.target}`);
+    if (i.view.source === i.request?.target) return [...out, ...requestProblems({ ...i, events: main }, i.baked.entities.get(i.view.source)!)];
     const carrier = i.baked.entities.get(i.view.source)!;
     return [...out, ...carrierProblems(i, i.view.subtype === "message" ? RETENTION.wording : RETENTION.calls), ...requestProblems({ ...i, events: main }, carrier)];
   },

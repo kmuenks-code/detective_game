@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import { readCaseDir, readJsonFile } from "../compiler/read-case";
 import { bakeCase, type BakedCase } from "../engine/bake/bake";
 import { buildCase, parseSharedVocabulary, parseStandardActions, parseWorldRules, type LoadedCase, type RawCaseFiles } from "../engine/load/case-package";
@@ -129,3 +130,14 @@ export const getConsent = (who: string, source: string): Command[] => [
 ];
 /** The part of a request that says who consented. */
 export const by = (who: string) => ({ authorization: "consent", consentFrom: who }) as never as { authorization: "consent"; consentFrom: never };
+/** Asks someone, in an interview, to let the police search or take something. */
+export const getConsentTo = (who: string, what: string): Command[] => [
+  I(who),
+  { type: "interview_ask", topic: "campaign:topic.consent_search", subject: what, press: false } as never,
+  { type: "interview_end" },
+];
+
+/** No validator error (warnings are fine). */
+export function expectNoErrors(findings: readonly (LoadError & { severity: string })[]): void {
+  expect(findings.filter((f) => f.severity === "error")).toEqual([]);
+}

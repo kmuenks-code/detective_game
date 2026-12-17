@@ -53,7 +53,7 @@
       "id": "case-002:evt.collision",
       "t": "D-1 21:40",
       "type": "strike",
-      "actors": ["case-002:veh.pickup", "case-002:char.cyclist", "case-002:phone.cyclist"],
+      "actors": ["case-002:veh.pickup", "case-002:char.cyclist", "case-002:phone.cyclist", "case-002:obj.paint_chip"],
       "unseen": ["case-002:char.driver"],
       "location": "case-002:loc.crossing",
       "tags": ["core"],

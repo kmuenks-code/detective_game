@@ -6,7 +6,7 @@ import { baselineRun, validateRun, withRunEvents } from "../compiler/validate/ru
 import { Spending } from "../engine/generators/spending";
 import { heightBand } from "../engine/model/person";
 import { PhoneLife, StoryLog } from "../engine/generators/phone-life";
-import { makeRuntime } from "../engine/runtime/game";
+import { makeRuntime, step } from "../engine/runtime/game";
 import type { Command } from "../engine/runtime/commands";
 import type { GameState } from "../engine/runtime/game";
 import { Sim } from "../engine/runtime/sim";
@@ -77,7 +77,7 @@ describe("case 001 (truth stress test)", () => {
     expect(suspicion).toBe(2);
   });
 
-  it("quiet: nothing alarms Wade, so the default clock runs (the cabin can't be reached before milestone 8)", () => {
+  it("quiet: nothing alarms Wade, so the default clock runs", () => {
     const { s, suspicion } = play("case-001-quiet");
     expect(suspicion).toBe(0);
     expect(s.player.ended).toMatchObject({ at: 3842, outcome: STRIKE });
@@ -286,8 +286,9 @@ describe("case 001: interviews (milestone 7)", () => {
     expect(said(broken)).toMatch(/loading dock.*cabin/);
     expect(tellsOf(broken)).toEqual(["abduction", "car_staged", "location", "wade_threat"]);
 
-    // Knowing of the cabin is enough to go there today (search and entry rules: milestone 8).
-    const found = run(rt, [V(ns("loc.kessler_cabin"))], {}, broken);
+    // What he said about the cabin is a record to cite for the emergency.
+    const word = Object.values(broken.player.evidence).find((e) => e.item.locations.includes(ns("loc.kessler_cabin") as never))!.item.id;
+    const found = run(rt, [{ type: "act", action: "campaign:act.enter_place", target: ns("loc.kessler_cabin"), authorization: "exigent", citations: [word] } as never], {}, broken);
     expect(found.player.ended?.outcome).toBe(ns("outcome.rescued_ring_intact"));
     expect(validateRun(rt.baked, found)).toEqual([]);
   });
@@ -637,7 +638,7 @@ describe("case 001: public and police records (milestone 8d)", () => {
   const s = run(rt, readScript("case-001-deed"));
   const at = (day: number, h: number, m = 0) => -1920 + day * 1440 + h * 60 + m;
 
-  it("\"Kessler\" has the house and the cabin on file, and the cabin can be visited", () => {
+  it("\"Kessler\" has the house and the cabin on file, and neither gets the player in: Ruth's car at the junction does", () => {
     const deeds = rows(s, "deed").map((v) => [v.data["to"], v.locations[0], v.data["county"]]);
     expect(deeds).toHaveLength(3);
     expect(deeds).toEqual(expect.arrayContaining([["Martin Kessler", CABIN, "Harlan"], ["Estate of Martin Kessler", CABIN, "Harlan"], ["Ruth Kessler", ns("loc.ruth_home"), null]]));
@@ -645,9 +646,16 @@ describe("case 001: public and police records (milestone 8d)", () => {
     for (const { data } of rows(s, "deed")) expect([typeof data["from"], typeof data["price"]]).toEqual(["string", data["how"] === "sale" ? "number" : "object"]);
     expect(run(rt, []).player.knownEntities).not.toContain(CABIN);
     expect(s.player.ended).toMatchObject({ outcome: ns("outcome.rescued_ring_intact") });
-    // The case starts at the police station, 55 minutes from the cabin (bible, Travel).
-    // Arriving ends the case, so the visit itself isn't in the log.
-    expect(s.player.clock - s.player.log.at(-1)!.at).toBe(55);
+    const DEED = Object.values(s.player.evidence).find((e) => e.item.subtype === "deed" && e.item.locations[0] === CABIN)!.item.id;
+    // At the cabin, on the deed alone, the player stays outside and sees nobody.
+    const outside = run(rt, readScript("case-001-deed").slice(0, 4));
+    expect(outside.player.visited).toContain(CABIN);
+    // The case starts at the police station, 55 minutes from the cabin (bible, Travel), and a look takes 20.
+    expect(outside.player.log.at(-1)!.at - outside.player.log.at(-1)!.startedAt).toBe(75);
+    expect([outside.player.found, outside.player.ended]).toEqual([[], undefined]);
+    const refused = step(rt, outside, { type: "act", action: "campaign:act.enter_place", target: CABIN, authorization: "exigent", citations: [DEED] } as never);
+    expect(!refused.ok && refused.errors.join()).toMatch(/A plain lookup doesn't count/);
+    expect(!refused.ok && refused.errors.join()).not.toMatch(/Daniel|Ruth/);
   });
 
   it("of everyone who writes or fills prescriptions, only Voss has an inactive license, and he has a home in Florida", () => {

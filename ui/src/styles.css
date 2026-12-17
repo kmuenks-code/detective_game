@@ -669,3 +669,7 @@ button.link.danger {
   padding-left: 12px;
   border-left: 2px solid var(--line);
 }
+
+.custody {
+  font-weight: 600;
+}

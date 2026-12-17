@@ -3,7 +3,7 @@ import { Condition } from "./condition";
 import { CaseNamespace, CharId, CtrId, EntityId, EvtId, FlagId, LocId, Slug, SubsystemId } from "./ids";
 import { OutcomeDef } from "./outcome";
 import { PlatesConfig } from "./plates";
-import { Duration } from "./time";
+import { Duration, GameTime } from "./time";
 import { NoiseSettings } from "./world-rules";
 
 /** A named integer owned by the world runtime (e.g. an antagonist's suspicion). Never shown to the player. */
@@ -31,6 +31,10 @@ export const CampaignLinks = z.strictObject({
   /** Campaign flags this case may set from its assessment (milestone 13). */
   exports: z.array(FlagId).default([]),
 });
+
+/** From `from` on the weather `is` this: a name in world rules `search.weather`. */
+export const Weather = z.strictObject({ from: GameTime, is: Slug });
+export type Weather = z.infer<typeof Weather>;
 
 export const CaseManifest = z.strictObject({
   schemaVersion: z.literal(1),
@@ -74,6 +78,11 @@ export const CaseManifest = z.strictObject({
    * them is justified; any other works too, but its results can't support a finding.
    */
   exigency: z.array(z.strictObject({ subject: CharId, when: z.array(Condition).min(1).optional() })).optional(),
+  /** The weather over time, in order. It changes what search units can find. */
+  weather: z
+    .array(Weather)
+    .refine((w) => w.every((x, i) => i === 0 || x.from > w[i - 1]!.from), { message: "Give the weather in time order" })
+    .default([]),
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),
   outcomes: z.array(OutcomeDef).min(1),

@@ -1,7 +1,7 @@
 import type { BakedCase } from "../bake/bake";
 import { evaluate, type ConditionContext } from "../conditions/evaluate";
 import { resolveTimeSpec } from "../load/case-package";
-import type { ActionDef, TimeSpec } from "../model/action";
+import type { ActionDef, ActionTarget, TimeSpec } from "../model/action";
 import type { BehaviorRule } from "../model/behavior";
 import type { Character } from "../model/character";
 import type { Condition, EvidenceMatch } from "../model/condition";
@@ -22,13 +22,17 @@ import { analyze, type CaseAnalysis } from "./analysis";
 import type { ActCommand } from "./commands";
 import * as legal from "./legal";
 import * as conversation from "./conversation";
+import { arrestedAt, prevented, takeIntoCustody } from "./custody";
 import { startingStance } from "./interview";
 import { canvass } from "./canvass";
 import { deliverTips, nextTip } from "./tips";
-import type { EvidenceDraft, Resolver, ResolverOutput, ResolverWorld } from "./resolvers";
+import { actionEventId, type EvidenceDraft, type Resolver, type ResolverOutput, type ResolverWorld } from "./resolvers";
 import { SUBSYSTEMS, evidenceSpec, querySpec } from "../subsystems/registry";
 import { CANVASS_RESOLVER } from "../subsystems/canvass";
 import { sourceRetention } from "../subsystems/common";
+import { RELOCATED } from "../subsystems/core.vocab";
+import { SAMPLE_RESOLVER } from "../subsystems/physical.vocab";
+import { weatherAt } from "../subsystems/search-ops";
 import type { EvidenceSpec, QueryFieldContext } from "../subsystems/types";
 
 /**
@@ -82,6 +86,9 @@ export interface Grant {
 /** An authoring or engine fault (e.g. rules that keep re-triggering each other). Not a player error. */
 export class RuntimeError extends Error {}
 
+/** World-rules `actionTimes` key: writing up a request. */
+const FILING = "request_filing";
+
 /** More passes than this at one instant means rules keep triggering each other. */
 export const CASCADE_LIMIT = 64;
 
@@ -96,6 +103,8 @@ interface InFlight {
   action: ActionDef;
   startedAt: GameTime;
   notThere: boolean;
+  /** Only leave to do it is asked for now: nobody goes anywhere yet. */
+  filing: boolean;
 }
 
 const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -149,6 +158,8 @@ export class Sim {
       entityLocation: (id) => world.entityLocations[id],
       campaignFlag: (id) => campaign.flags[id] === true,
       stance: (id, axis) => this.stanceOf(id)[axis],
+      personFound: (id) => player.found.includes(id),
+      inCustody: (id) => arrestedAt(this, id) !== undefined,
     };
   }
 
@@ -166,9 +177,9 @@ export class Sim {
     return startingStance(ch as Character, rules);
   }
 
-  /** When an action was taken. Failing to reach someone doesn't count: nothing happened to them. */
+  /** When an action was taken. Failing to reach someone, or only asking a court for leave, doesn't count: nothing happened. */
   private actionTimes(id: string, target?: string): number[] {
-    return this.s.player.log.filter((l) => l.actionId === id && (target === undefined || l.target === target) && l.result !== "unreachable").map((l) => l.at);
+    return this.s.player.log.filter((l) => l.actionId === id && (target === undefined || l.target === target) && l.result !== "unreachable" && !l.filed).map((l) => l.at);
   }
 
   allHold(list: readonly Condition[]): boolean {
@@ -181,7 +192,7 @@ export class Sim {
   private eventTimes(id: string): number[] {
     const out: number[] = [];
     const baked = this.a.bakedEvents.get(id);
-    if (baked) out.push(baked.t);
+    if (baked && !prevented(this, baked, baked.t)) out.push(baked.t);
     const appended = this.appendedById.get(id);
     if (appended) out.push(appended.t);
     out.push(...(this.instanceTimes.get(id) ?? []));
@@ -328,6 +339,7 @@ export class Sim {
     due.sort((x, y) => x.dueAt - y.dueAt || cmpStr(x.rule, y.rule) || x.firing - y.firing);
     for (const p of due) {
       const rule = this.rule(p.rule);
+      if (!this.lands(rule)) continue;
       this.applyEffects(rule.effects, p.firing, !rule.once);
     }
     return true;
@@ -341,12 +353,17 @@ export class Sim {
     return r;
   }
 
+  /** Whether a rule's effects still happen: its owner is free, and nothing called them off. */
+  private lands(r: BehaviorRule): boolean {
+    return arrestedAt(this, r.owner) === undefined && !(r.unless && this.holds(r.unless));
+  }
+
   private runRules(): boolean {
     const { world } = this.s;
     let fired = false;
     for (const r of this.a.rules) {
       const st = world.ruleState[r.id] ?? { count: 0, armed: true };
-      if (r.once && st.count > 0) continue;
+      if ((r.once && st.count > 0) || arrestedAt(this, r.owner) !== undefined) continue;
       const on = this.holds(r.trigger);
       if (on && st.armed) {
         st.count += 1;
@@ -354,8 +371,9 @@ export class Sim {
         world.ruleState[r.id] = st;
         world.firedRules.push({ id: r.id as RuleId, at: this.now });
         fired = true;
-        if (r.delay === 0) this.applyEffects(r.effects, st.count, !r.once);
-        else world.pendingEffects.push({ rule: r.id as RuleId, firing: st.count, firedAt: this.now, dueAt: this.now + r.delay });
+        if (r.delay === 0) {
+          if (this.lands(r)) this.applyEffects(r.effects, st.count, !r.once);
+        } else world.pendingEffects.push({ rule: r.id as RuleId, firing: st.count, firedAt: this.now, dueAt: this.now + r.delay });
       } else if (!on && !st.armed) {
         st.armed = true;
         world.ruleState[r.id] = st;
@@ -368,6 +386,12 @@ export class Sim {
 
   private applyEffects(effects: readonly Effect[], firing: number, repeatable: boolean): void {
     const { world } = this.s;
+    // Moves an arrest kept from happening: the thing stays where it is.
+    const stays = new Set<unknown>();
+    for (const e of effects) {
+      if (e.type !== "appendEvents") continue;
+      for (const t of e.events) if (t.type === RELOCATED && prevented(this, t, this.now + t.offset + 1)) stays.add(t.payload["entity"]);
+    }
     for (const e of effects) {
       switch (e.type) {
         case "adjustCounter": {
@@ -380,6 +404,8 @@ export class Sim {
         }
         case "appendEvents":
           for (const t of e.events) {
+            // Someone already under arrest does nothing new, not even this very minute.
+            if (prevented(this, t, this.now + t.offset + 1)) continue;
             const id = repeatable ? repeatInstanceId(t.id, firing) : t.id;
             if (this.eventById(id)) throw new RuntimeError(`Event ${id} was appended twice`);
             const at = this.now + t.offset;
@@ -401,7 +427,7 @@ export class Sim {
           }
           break;
         case "relocateEntity":
-          world.entityLocations[e.entity] = e.to;
+          if (!stays.has(e.entity)) world.entityLocations[e.entity] = e.to;
           break;
         case "shiftScheduled":
           if (!world.scheduleDone[e.target]) world.scheduleShifts[e.target as SchedId] = (world.scheduleShifts[e.target] ?? 0) + e.by;
@@ -414,6 +440,16 @@ export class Sim {
   appendEvent(ev: WorldEvent): void {
     this.s.world.appendedEvents.push(ev);
     this.indexAppended(ev);
+  }
+
+  /** Takes events that won't happen after all out of the log. */
+  dropEvents(ids: ReadonlySet<string>): void {
+    if (ids.size === 0) return;
+    const { world } = this.s;
+    world.appendedEvents = world.appendedEvents.filter((e) => !ids.has(e.id));
+    this.appendedById.clear();
+    this.instanceTimes.clear();
+    for (const e of world.appendedEvents) this.indexAppended(e);
   }
 
   // ---------- 6. Outcomes ----------
@@ -457,14 +493,26 @@ export class Sim {
   }
 
   targetMatches(action: ActionDef, e: Entity | Character): boolean {
-    const t = action.target;
+    return this.fits(action.target, e);
+  }
+
+  fits(t: ActionTarget | undefined, e: Entity | Character): boolean {
     if (!t) return false;
     if (!t.kinds.includes(e.kind)) return false;
+    if (t.held !== undefined && t.held !== this.s.player.held.some((h) => h.what === e.id)) return false;
+    if (t.has?.some((k) => e.attrs[k] === undefined)) return false;
+    if (t.lacks?.some((k) => e.attrs[k] !== undefined)) return false;
     for (const [k, v] of Object.entries(t.attrs ?? {})) {
       const have = e.attrs[k];
       if (have === undefined || canonicalJson(have) !== canonicalJson(v)) return false;
     }
     return true;
+  }
+
+  /** Whether two things make sense together for an action that takes two. */
+  pairs(action: ActionDef, target: string, against: string): boolean {
+    const [a, b] = [this.b.entities.get(target), this.b.entities.get(against)];
+    return a !== undefined && b !== undefined && a !== b && (SUBSYSTEMS[action.subsystem]?.pairs?.[action.resolve]?.(this.b.entities, a, b) ?? true);
   }
 
   /** Why the command can't be performed now; empty if it can. */
@@ -485,6 +533,14 @@ export class Sim {
       }
     } else if (cmd.target) errors.push(`"${action.label}" takes no target`);
 
+    if (action.params.against) {
+      const e = cmd.against ? this.b.entities.get(cmd.against) : undefined;
+      if (!cmd.against) errors.push(`"${action.label}" needs something to compare it with`);
+      else if (!e || !this.s.player.knownEntities.includes(cmd.against)) errors.push(`Unknown "${cmd.against}"`);
+      else if (!this.fits(action.params.against, e)) errors.push(`"${action.label}" can't compare with "${cmd.against}"`);
+      else if (cmd.target && !this.pairs(action, cmd.target, cmd.against)) errors.push("Those two can't be compared with each other");
+    } else if (cmd.against) errors.push(`"${action.label}" takes one target`);
+
     if (action.params.window) {
       if (!cmd.window) errors.push(`"${action.label}" needs a time window`);
       else if (cmd.window.to > this.now) errors.push("The time window can't reach into the future");
@@ -499,9 +555,12 @@ export class Sim {
           const v = (cmd.query ?? {})[f.name];
           if (f.kind === "select" && v !== undefined && !f.options!.includes(String(v))) errors.push(`query.${f.name}: "${String(v)}" is not one of the choices (${f.options!.join(", ")})`);
         }
+        const under = this.s.player.pendingRequests.filter((p) => p.actionId === action.id && p.query).map((p) => ({ query: p.query!, readyAt: p.readyAt }));
+        if (errors.length === 0) errors.push(...(spec!.problems?.(r.data as Record<string, unknown>, { rules: this.b.worldRules, under }) ?? []));
       }
     } else if (cmd.query) errors.push(`"${action.label}" takes no query`);
 
+    if (action.authorization?.needsCharge && arrestedAt(this, cmd.target) !== undefined) errors.push("They are already under arrest");
     errors.push(...legal.checkBasis(this, action, cmd.target ? this.b.entities.get(cmd.target) : undefined, cmd));
     for (const c of cmd.citations) if (!Object.hasOwn(this.s.player.evidence, c)) errors.push(`You don't hold evidence "${c}"`);
     return errors;
@@ -510,7 +569,8 @@ export class Sim {
   /** What the fields of a query may depend on: rules, names and what the player knows. */
   queryContext(): QueryFieldContext {
     const known = this.s.player.knownEntities.map((id) => this.b.entities.get(id)).filter((e) => e !== undefined);
-    return { rules: this.b.worldRules, vocabulary: this.b.vocabulary, known };
+    const weather = weatherAt(this.b.manifest.weather, this.now);
+    return { rules: this.b.worldRules, vocabulary: this.b.vocabulary, known, ...(weather === undefined ? {} : { weather }) };
   }
 
   /** Starts and runs an action to completion (or until the case ends). Call `check` first. */
@@ -519,7 +579,10 @@ export class Sim {
     const action = this.b.actions.get(cmd.action)!;
     const start = this.now;
     const target = cmd.target ? this.b.entities.get(cmd.target) : undefined;
-    const f: InFlight = { cmd, action, startedAt: start, notThere: false };
+    // Nobody drives out on the strength of a warrant they don't have yet: ask first, then go.
+    const filing = action.onSite && legal.awaits(this, action, target, cmd) !== undefined;
+    const f: InFlight = { cmd, action, startedAt: start, notThere: false, filing };
+    if (filing) return this.runSteps([{ at: start + this.timeOf({ rule: FILING }, this.b.worldRules.actionTimes), run: () => this.complete(f) }]);
     const steps: Step[] = [];
     let arrive = start;
     if (action.onSite && target) {
@@ -566,11 +629,14 @@ export class Sim {
   private complete(f: InFlight): void {
     const p = this.s.player;
     const seq = p.log.length;
-    const code = f.notThere ? "not_there" : "ok";
+    const target = f.cmd.target ? this.b.entities.get(f.cmd.target) : undefined;
+    const gone = f.action.resolve === SAMPLE_RESOLVER && target?.kind === "character" && conversation.outOfReach(this, target as Character, f.startedAt);
+    const code = f.notThere ? "not_there" : gone ? "unreachable" : "ok";
     p.log.push({
       seq,
       actionId: f.action.id as ActId,
       ...(f.cmd.target ? { target: f.cmd.target } : {}),
+      ...(f.cmd.against ? { against: f.cmd.against } : {}),
       startedAt: f.startedAt,
       at: this.now,
       ...(f.cmd.window ? { window: f.cmd.window } : {}),
@@ -579,21 +645,22 @@ export class Sim {
       ...(f.cmd.consentFrom ? { consentFrom: f.cmd.consentFrom } : {}),
       citations: [...f.cmd.citations],
       result: code,
+      ...(f.filing ? { filed: true as const } : {}),
     });
     const result: ActionResult = { seq, code, evidence: [], notes: [] };
     if (code === "ok") {
-      this.applyActionEffects(f.action);
-      const target = f.cmd.target ? this.b.entities.get(f.cmd.target) : undefined;
-      const improper = legal.improperReason(this, f.action, target, f.cmd.authorization, f.cmd.consentFrom);
+      if (!f.filing) this.applyActionEffects(f.action);
+      const improper = legal.improperReason(this, f.action, target, f.cmd.authorization, f.cmd.consentFrom) ?? legal.taintOf(this, f.action, f.cmd);
       if (improper) this.s.world.improperRequests[String(seq)] = improper;
-      const decision = legal.decisionFor(this, f.cmd.authorization, f.cmd.consentFrom);
+      const decision = legal.awaits(this, f.action, target, f.cmd);
       if (decision || f.action.processingTime !== undefined) {
-        const readyAt = this.now + (decision?.minutes ?? this.timeOf(f.action.processingTime!, this.b.worldRules.requestTimes));
+        const readyAt = this.now + (decision?.minutes ?? this.processing(f.action, f.cmd.query));
         p.pendingRequests.push({
           seq,
           stage: decision ? "authorization" : "records",
           actionId: f.action.id as ActId,
           ...(f.cmd.target ? { target: f.cmd.target } : {}),
+          ...(f.cmd.against ? { against: f.cmd.against } : {}),
           ...(f.cmd.window ? { window: f.cmd.window } : {}),
           ...(f.cmd.query ? { query: jsonClone(f.cmd.query) } : {}),
           requestedAt: this.now,
@@ -605,13 +672,20 @@ export class Sim {
         const r =
           f.action.resolve === CANVASS_RESOLVER && target
             ? canvass(this, target, seq, this.now - this.timeOf(f.action.timeCost, this.b.worldRules.actionTimes))
-            : this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq);
+            : this.resolve(f.action, f.cmd.target, f.cmd.window, f.cmd.query, this.now, seq, f.cmd.against);
         result.evidence = r.evidence;
         result.notes = r.notes;
         if (r.notes.some((n) => n.code === "too_many_matches")) p.log[seq]!.tooBroad = true;
       }
     }
     this.lastResult = result;
+  }
+
+  /** How long an action's results take, with what the player chose (hours of searching). */
+  processing(action: ActionDef, query: Readonly<Record<string, unknown>> | undefined): number {
+    const base = this.timeOf(action.processingTime!, this.b.worldRules.requestTimes);
+    const spec = action.params.query === undefined ? undefined : querySpec(action.subsystem, action.params.query);
+    return base + (spec?.minutes?.(query ?? {}) ?? 0);
   }
 
   /** The counter changes an action makes when it is done. */
@@ -631,7 +705,7 @@ export class Sim {
       const item: RequestItem = { kind: "request", seq: r.seq, actionId: r.actionId, ...(r.target ? { target: r.target } : {}), at: this.now, evidence: [], notes: [] };
       p.inbox.push(item);
       if (r.stage === "authorization" && !this.allowed(r, item)) continue;
-      const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq);
+      const out = this.resolve(action, r.target, r.window, r.query, r.requestedAt, r.seq, r.against);
       item.evidence = out.evidence;
       item.notes.push(...out.notes);
     }
@@ -648,7 +722,12 @@ export class Sim {
       return false;
     }
     const { by } = legal.decisionFor(this, entry.authorization, entry.consentFrom)!;
-    const wait = action.processingTime === undefined ? 0 : this.timeOf(action.processingTime, this.b.worldRules.requestTimes);
+    if (entry.filed) {
+      this.s.player.authorities.push({ subsystem: action.subsystem, target: r.target!, basis: entry.authorization!, ...(entry.consentFrom ? { from: entry.consentFrom } : {}), at: this.now, seq: r.seq });
+      item.notes.push({ code: "granted", by, standing: true });
+      return false;
+    }
+    const wait = action.processingTime === undefined ? 0 : this.processing(action, r.query);
     item.notes.push({ code: "granted", by, ...(wait > 0 ? { readyAt: this.now + wait } : {}) });
     if (wait > 0) this.s.player.pendingRequests.push({ ...r, stage: "records", readyAt: this.now + wait });
     return wait === 0;
@@ -668,6 +747,7 @@ export class Sim {
     query: Readonly<Record<string, unknown>> | undefined,
     requestedAt: GameTime,
     seq: number,
+    againstId?: EntityId,
   ): { evidence: EvId[]; notes: ResultNote[] } {
     const resolver = this.resolvers[action.resolve];
     if (!resolver) throw new RuntimeError(`No resolver "${action.resolve}"`);
@@ -678,28 +758,45 @@ export class Sim {
       {
         action,
         target,
+        against: againstId ? this.b.entities.get(againstId) : undefined,
+        seq,
         window,
         query,
         requestedAt,
         now: this.now,
         retainedFrom: retention === undefined ? undefined : requestedAt - retention,
         known: new Set(p.knownEntities),
+        held: new Set(p.held.map((h) => h.what)),
+        already: (subtype, eventId) => this.hasRecordOf(action.subsystem, subtype, eventId, this.grantOf(seq)),
+        reachable: (who) => (arrestedAt(this, who) !== undefined ? "custody" : conversation.isAway(this, this.b.entities.get(who) as Character) ? "no" : "yes"),
+        cited: () => legal.citedSupport(this, p.log[seq]?.citations ?? []),
       },
       this.resolverWorld(),
     );
     (out.happens ?? []).forEach((e, i) => {
-      const id = `${this.s.caseId}:evt.gen.action.${seq}_${i + 1}` as EvtId;
+      const id = actionEventId({ baked: this.b }, seq, i + 1);
       this.appendEvent({ id, t: this.now, ...jsonClone(e), tags: ["background"], facts: [], conveys: [] });
     });
     const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, this.grantOf(seq), seq);
+    for (const what of out.takes ?? []) p.held.push({ what, seq });
+    for (const x of out.finds ?? []) if (!p.found.includes(x)) p.found.push(x);
+    if (out.arrests) takeIntoCustody(this, out.arrests);
     return { evidence, notes: jsonClone(out.notes ?? []) };
+  }
+
+  /** The player can't tell a record got properly from one that wasn't, so only the basis they gave counts. */
+  private hasRecordOf(category: string, subtype: string, eventId: string, grant: Grant | undefined): boolean {
+    return Object.entries(this.s.player.evidence).some(
+      ([id, { item }]) => item.category === category && item.subtype === subtype && item.legalBasis === (grant?.basis ?? "none") && item.consentBy === grant?.consentBy && this.s.world.evidenceProvenance[id as EvId]?.derivedFrom.includes(eventId as EvtId),
+    );
   }
 
   /** On what authority a request got its records. */
   private grantOf(seq: number): Grant | undefined {
     const entry = this.s.player.log[seq];
-    if (!entry?.authorization) return undefined;
-    return { basis: entry.authorization, consentBy: entry.consentFrom, improper: this.s.world.improperRequests[String(seq)] };
+    const improper = this.s.world.improperRequests[String(seq)];
+    if (!entry?.authorization) return improper ? { basis: "none", improper } : undefined;
+    return { basis: entry.authorization, consentBy: entry.consentFrom, improper };
   }
 
   /** Hands the player the records of events that happened before the case opened (manifest `recordsAtStart`). */
@@ -771,6 +868,10 @@ export class Sim {
       ids.push(id);
     });
     this.learnOf([...out.reveals, ...placesShown]);
+    if (out.lookedRound !== undefined) {
+      const seen = new Set<string>((out.locates ?? []).map((l) => l.entity));
+      for (const [e, at] of Object.entries(p.knownLocations)) if (at === out.lookedRound && !seen.has(e)) delete p.knownLocations[e as EntityId];
+    }
     for (const { entity, location, asOf } of out.locates ?? []) {
       const places = [location, p.knownLocations[entity]];
       if (asOf === undefined || !p.log.some((x) => x.at >= asOf && x.target !== undefined && places.includes(x.target as never) && this.b.actions.get(x.actionId)?.onSite)) p.knownLocations[entity] = location;
@@ -789,7 +890,7 @@ export class Sim {
   resolverWorld(): ResolverWorld {
     return {
       baked: this.b,
-      events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now).sort(byTimeThenId),
+      events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now && !prevented(this, e, e.t)).sort(byTimeThenId),
       entity: (id) => this.b.entities.get(id),
       entityLocation: (id) => this.s.world.entityLocations[id as EntityId],
       retentionOf: (e) => this.retentionOf(e),

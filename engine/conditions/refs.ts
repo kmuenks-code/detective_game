@@ -65,4 +65,6 @@ function walk(cond: Condition, path: RefPath, out: ConditionRef[]): void {
   }
   if ("campaignFlag" in cond) return id(cond.campaignFlag, [...path, "campaignFlag"]);
   if ("stance" in cond) return id(cond.stance.character, [...path, "stance", "character"]);
+  if ("personFound" in cond) return id(cond.personFound, [...path, "personFound"]);
+  if ("inCustody" in cond) return id(cond.inCustody, [...path, "inCustody"]);
 }

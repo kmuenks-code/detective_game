@@ -1,0 +1,42 @@
+{
+  "events": [
+    {
+      "id": "case-000:evt.employee_leaves_glove",
+      "t": -414,
+      "type": "taken",
+      "actors": ["case-000:char.employee", "case-000:obj.glove", "case-000:phone.employee"],
+      "location": "case-000:loc.bakery",
+      "tags": ["core"],
+      "facts": ["case-000:fact.employee_took_van"]
+    },
+    {
+      "id": "case-000:evt.employee_hides_key",
+      "t": -365,
+      "type": "taken",
+      "actors": ["case-000:char.employee", "case-000:obj.spare_key", "case-000:phone.employee"],
+      "location": "case-000:loc.employee_home",
+      "payload": { "scene": "Muddy shoes by the door, and a drawer left half open.", "condition": "Under the socks in the top drawer" },
+      "tags": ["core"],
+      "facts": ["case-000:fact.employee_took_van"]
+    },
+    {
+      "id": "case-000:evt.owner_keeps_ledger",
+      "t": "D-10 18:00",
+      "type": "document_prepared",
+      "actors": ["case-000:char.owner", "case-000:obj.ledger", "case-000:phone.owner"],
+      "location": "case-000:loc.bakery",
+      "payload": { "contents": "Two months of rent marked as owed" },
+      "tags": ["background"],
+      "facts": ["case-000:fact.owner_behind_on_rent"]
+    },
+    {
+      "id": "case-000:evt.owner_at_boat_shed",
+      "t": "D-2 18:00",
+      "tEnd": "D-2 18:30",
+      "type": "pickup",
+      "actors": ["case-000:char.owner", "case-000:phone.owner"],
+      "location": "case-000:loc.boat_shed",
+      "tags": ["background"]
+    }
+  ]
+}

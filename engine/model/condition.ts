@@ -106,6 +106,10 @@ const LEAF_OPERANDS = {
   entityAt: z.tuple([EntityId, LocId]),
   campaignFlag: FlagId,
   stance: StanceTest,
+  /** The player has found this person, by entering or searching the place they are at. */
+  personFound: CharId,
+  /** This person is under arrest. */
+  inCustody: CharId,
 } as const;
 
 type LeafOperands = typeof LEAF_OPERANDS;

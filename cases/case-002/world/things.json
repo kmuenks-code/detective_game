@@ -7,6 +7,7 @@
       "links": [{ "rel": "registered_to", "to": "case-002:char.driver" }],
       "initialLocation": "case-002:loc.driver_home"
     },
+    { "id": "case-002:obj.paint_chip", "kind": "object", "attrs": { "name": "Paint chip", "description": "A flake of dark paint from the roadside", "needsSearch": true }, "links": [{ "rel": "came_from", "to": "case-002:veh.pickup" }], "initialLocation": "case-002:loc.crossing" },
     { "id": "case-002:phone.driver", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.driver" }] },
     { "id": "case-002:phone.cyclist", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.cyclist" }] },
     { "id": "case-002:phone.farmer", "kind": "phone", "links": [{ "rel": "owned_by", "to": "case-002:char.farmer" }] },

@@ -373,6 +373,23 @@ export type TipRules = z.infer<typeof TipRules>;
  * from case to case, so players can learn heuristics. Cases override only with an in-world reason.
  * Keys of the record sections are source-type / request-type slugs (e.g. `cctv`, `phone_records`).
  */
+const ByUnit = z.record(Slug, z.number().min(0).max(1));
+
+/** Search operations: units sent over a stretch of country for some hours. */
+export const SearchRules = z.strictObject({
+  /** Kinds of unit, and how many of each can be out at once. */
+  units: z.record(Slug, z.number().int().min(1)),
+  /** How long a unit can be sent out for. */
+  hours: z.array(z.number().int().min(1)).min(1),
+  /** Terrain → unit → the chance per hour to find a thing that is there. */
+  chance: z.record(Slug, ByUnit),
+  /** Weather → unit → what the chance is multiplied by (default 1; 0 is a unit that can't go out in it). */
+  weather: z.record(Slug, ByUnit).default({}),
+  /** A building someone was at within this long looks used lately. */
+  recentMinutes: Duration,
+});
+export type SearchRules = z.infer<typeof SearchRules>;
+
 export const WorldRules = z.strictObject({
   schemaVersion: z.literal(1),
   /** Free text: provenance, status of the values. */
@@ -406,6 +423,7 @@ export const WorldRules = z.strictObject({
   phones: PhoneRules.default({ maxResults: 10, maxDump: 3000, since: -525600 }),
   social: SocialRules.default({ maxAccounts: 12, maxPosts: 40, since: -1051200 }),
   tips: TipRules.default({ appealMinutes: 2880, appealTimes: 3 }),
+  search: SearchRules.default({ units: { ground_team: 1 }, hours: [4], chance: {}, weather: {}, recentMinutes: 10080 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),
 });

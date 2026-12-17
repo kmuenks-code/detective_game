@@ -11,6 +11,12 @@ export const ActionTarget = z.strictObject({
   kinds: z.array(EntityKind).min(1),
   /** The target's attributes must equal these (e.g. `{ "sourceType": "cctv" }`). */
   attrs: z.record(z.string(), z.json()).optional(),
+  /** Only things with each of these attributes, whatever its value. */
+  has: z.array(z.string()).optional(),
+  /** Only things without these attributes. */
+  lacks: z.array(z.string()).optional(),
+  /** True: only what the police hold (collected items, people and vehicles they have a sample of). False: only what they don't. */
+  held: z.boolean().optional(),
 });
 export type ActionTarget = z.infer<typeof ActionTarget>;
 
@@ -19,6 +25,14 @@ export const Authorization = z.strictObject({
   kinds: z.array(AuthorizationKind).min(1),
   /** What the cited evidence must satisfy for a subpoena / warrant to be granted (milestone 8). */
   justification: z.array(Condition).default([]),
+  /**
+   * An emergency claimed for this action needs grounds too: records connected to the target, as
+   * many as world rules `legal.justification.exigent` says. None where the target is plainly the
+   * home or a belonging of someone in danger.
+   */
+  citesEmergency: z.boolean().default(false),
+  /** The records cited must show something the target did (`Character.charges`), not just concern them. */
+  needsCharge: z.boolean().default(false),
 });
 
 /** A duration looked up in world rules: `{ "rule": "interview" }` → `actionTimes.interview` (or `requestTimes.…`). */
@@ -34,6 +48,8 @@ export const ActionParams = z.strictObject({
   window: z.boolean().default(false),
   /** The player fills in a query (a plate pattern...): the name of a query the action's subsystem registers. */
   query: Slug.optional(),
+  /** The player picks a second thing as well (what to compare the target with). */
+  against: ActionTarget.optional(),
 });
 
 /**

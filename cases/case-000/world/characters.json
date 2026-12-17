@@ -21,7 +21,8 @@
       "consentAuthority": [
         { "subsystem": "phone", "sourceIds": ["case-000:phone.owner"] },
         { "subsystem": "cctv", "sourceIds": ["case-000:src.bakery_camera"] },
-        { "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] }
+        { "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] },
+        { "subsystem": "physical", "sourceIds": ["case-000:veh.van", "case-000:obj.ledger"] }
       ]
     },
     {
@@ -33,6 +34,7 @@
       "profile": { "age": 24, "job": "case-000:org.bakery", "personality": ["nervous"] },
       "motivations": ["keep the job"],
       "caseRole": "perpetrator",
+      "charges": [{ "charge": "Vehicle theft", "facts": ["case-000:fact.employee_took_van"] }],
       "offers": [{ "subsystem": "business_records", "sourceIds": ["case-000:src.bakery_books"] }]
     },
     {

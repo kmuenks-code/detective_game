@@ -19,7 +19,7 @@ function open(dir = "cases/case-000"): Session {
 }
 
 /** Keys that only hidden data has. Anything the session returns must be free of them. */
-const HIDDEN_KEYS = ["derivedFrom", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview"];
+const HIDDEN_KEYS = ["derivedFrom", "charges", "came_from", "needsSearch", "improperRequests", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview"];
 
 function hiddenKeysIn(value: unknown, path = "$", out: string[] = []): string[] {
   if (Array.isArray(value)) value.forEach((v, i) => hiddenKeysIn(v, `${path}[${i}]`, out));

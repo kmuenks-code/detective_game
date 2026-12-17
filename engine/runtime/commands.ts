@@ -14,12 +14,14 @@ export const ActCommand = z.strictObject({
   type: z.literal("act"),
   action: ActId,
   target: EntityId.optional(),
+  /** For actions that compare two things: the second one. */
+  against: EntityId.optional(),
   window: TimeWindow.optional(),
   /** The legal basis the player invokes, for actions that need one. */
   authorization: AuthorizationKind.optional(),
   /** For consent: the person who agreed to it, or the organization to ask. */
   consentFrom: EntityId.optional(),
-  /** Records cited as grounds for a subpoena or warrant. */
+  /** Records cited as grounds for a subpoena, a warrant or an emergency entry. */
   citations: z.array(EvId).default([]),
   /** For actions with a query (a plate search...): the query's fields. */
   query: z.record(z.string(), z.json()).optional(),

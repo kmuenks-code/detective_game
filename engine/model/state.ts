@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId } from "./ids";
+import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId, SubsystemId } from "./ids";
 import { EvidenceHidden, EvidenceView } from "./evidence";
 import { InterviewMemory, InterviewRecord } from "./interview";
 import { WorldEvent } from "./event";
@@ -97,8 +97,11 @@ export const ResultNote = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("overwritten"), source: EntityId.optional(), from: GameTime, to: GameTime }),
   z.strictObject({ code: z.literal("too_many_matches"), count: z.number().int().min(0), limit: z.number().int().min(0) }),
   z.strictObject({ code: z.literal("no_records") }),
-  /** It was allowed; the records follow at `readyAt`, or came with the answer. */
-  z.strictObject({ code: z.literal("granted"), by: z.enum(["court", "organization"]), readyAt: GameTime.optional() }),
+  /**
+   * It was allowed; the records follow at `readyAt`, or came with the answer. `standing`: it was
+   * leave to go and do something on site, which the player now has (`authorities`).
+   */
+  z.strictObject({ code: z.literal("granted"), by: z.enum(["court", "organization"]), readyAt: GameTime.optional(), standing: z.literal(true).optional() }),
   /**
    * The request wasn't allowed, and why, in procedural terms only: too few records cited that can
    * be grounds (`insufficient`), records that aren't about the target (`unconnected`), or an
@@ -109,6 +112,15 @@ export const ResultNote = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("canvassed"), doors: z.number().int().min(0), answered: z.number().int().min(0), told: z.number().int().min(0) }),
   /** The account shows its posts only to people its owner has let in. */
   z.strictObject({ code: z.literal("private_account") }),
+  /** A visit to a private place: the player saw it from outside. */
+  z.strictObject({ code: z.literal("private_place") }),
+  /** An entry or a search that turned up nobody and nothing. */
+  z.strictObject({ code: z.literal("nothing_found") }),
+  /** Search units went over an area and found nothing, which doesn't rule it out. */
+  z.strictObject({ code: z.literal("search_empty") }),
+  /** An arrest warrant was served, or the person couldn't be found. */
+  z.strictObject({ code: z.literal("arrested") }),
+  z.strictObject({ code: z.literal("not_located") }),
 ]);
 export type ResultNote = z.infer<typeof ResultNote>;
 
@@ -116,6 +128,8 @@ export const ActionLogEntry = z.strictObject({
   seq: z.number().int().min(0),
   actionId: ActId,
   target: EntityId.optional(),
+  /** The second thing, for an action that compares two. */
+  against: EntityId.optional(),
   startedAt: GameTime,
   /** When the action completed. Conditions (`actionTaken`) count actions from this time. */
   at: GameTime,
@@ -129,6 +143,8 @@ export const ActionLogEntry = z.strictObject({
   result: ActionResultCode,
   /** A search that matched too much to show: it answered nothing. */
   tooBroad: z.literal(true).optional(),
+  /** Only leave to do it was asked for: nothing was done yet. Conditions (`actionTaken`) don't count it. */
+  filed: z.literal(true).optional(),
 });
 export type ActionLogEntry = z.infer<typeof ActionLogEntry>;
 
@@ -146,6 +162,30 @@ export type PlayerEvidenceEntry = z.infer<typeof PlayerEvidenceEntry>;
 export const ConsentGiven = z.strictObject({ from: CharId, source: EntityId, at: GameTime });
 export type ConsentGiven = z.infer<typeof ConsentGiven>;
 
+/**
+ * Leave a court or an organization gave to do something on site (enter, search, collect). It stays
+ * good: anything on site at that target, of the same subsystem, can be done under it.
+ */
+export const Authority = z.strictObject({
+  subsystem: SubsystemId,
+  target: EntityId,
+  basis: AuthorizationKind,
+  /** The organization, when it consented. */
+  from: EntityId.optional(),
+  at: GameTime,
+  /** The `seq` of the request that got it. */
+  seq: z.number().int().min(0),
+});
+export type Authority = z.infer<typeof Authority>;
+
+/** A thing the police took, or someone or something they took a sample of, with the `seq` of the action that did. */
+export const HeldItem = z.strictObject({ what: EntityId, seq: z.number().int().min(0) });
+export type HeldItem = z.infer<typeof HeldItem>;
+
+/** Someone under arrest. */
+export const InCustody = z.strictObject({ who: CharId, at: GameTime });
+export type InCustody = z.infer<typeof InCustody>;
+
 export const PendingRequest = z.strictObject({
   /** The `seq` of the action log entry that filed it. */
   seq: z.number().int().min(0),
@@ -156,6 +196,7 @@ export const PendingRequest = z.strictObject({
   stage: z.enum(["authorization", "records"]),
   actionId: ActId,
   target: EntityId.optional(),
+  against: EntityId.optional(),
   window: TimeWindow.optional(),
   query: QueryValues.optional(),
   requestedAt: GameTime,
@@ -215,6 +256,13 @@ export const PlayerState = z.strictObject({
   interviews: z.array(InterviewRecord).default([]),
   /** What people have agreed to let the player have, in the order they agreed (milestone 8). */
   consents: z.array(ConsentGiven).default([]),
+  /** Leave given for things to do on site, in the order it came (milestone 8f). */
+  authorities: z.array(Authority).default([]),
+  /** Everyone the player has found in person by entering or searching a place. */
+  found: z.array(CharId).default([]),
+  /** What the police hold: items collected, and the people and vehicles a reference sample was taken from. */
+  held: z.array(HeldItem).default([]),
+  custody: z.array(InCustody).default([]),
   // board and notebook (milestone 9), hypotheses: added later.
 });
 export type PlayerState = z.infer<typeof PlayerState>;
@@ -238,7 +286,7 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /**
  * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
@@ -273,6 +321,8 @@ const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Rec
     const inbox = Array.isArray(player?.inbox) ? player.inbox.map((i: object) => ({ kind: "request", ...i })) : [];
     return { ...s, schemaVersion: 4, player: { ...player, inbox } };
   },
+  // v5 (milestone 8f): adds leave to act on site, people found, items held and arrests (all default to none).
+  4: (s) => ({ ...s, schemaVersion: 5 }),
 };
 
 /** Brings a save of any known version up to SAVE_VERSION. Anything else passes through for CaseSave to reject. */

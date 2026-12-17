@@ -116,6 +116,7 @@ describe("knowledge consistency", () => {
   it("needs a source for every known fact", () => {
     const f = findingsOf((raw) => {
       fileData(raw, EVENTS).events[0].facts = [];
+      fileData(raw, "truth/physical.json").events = []; // the ledger says so too
     });
     expectAt(f, CHARS, "characters[0].knowledge[0].factId", /char\.owner knows "case-000:fact\.owner_behind_on_rent" but has no source/);
   });

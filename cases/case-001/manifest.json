@@ -8,7 +8,7 @@
   "t0DayNumber": 1,
   "seed": "case-001",
   "setting": "bellwether",
-  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "public_records", "media", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "canvass", "social", "tips", "physical"],
+  "subsystems": ["interviews", "field", "cctv", "vehicles", "driver_licenses", "police_records", "public_records", "media", "business_records", "access_logs", "phone", "location_data", "financial", "travel", "institutional", "canvass", "social", "tips", "physical", "search_ops", "arrest"],
   "startLocation": "campaign:loc.police_station",
   "knownAtStart": [
     "case-001:char.erin",
@@ -23,6 +23,11 @@
     "case-001:phone.daniel"
   ],
   "recordsAtStart": ["case-001:evt.report_filed"],
+  "weather": [
+    { "from": "D1 08:00", "is": "overcast" },
+    { "from": "D2 20:00", "is": "snow" },
+    { "from": "D4 02:00", "is": "hard_freeze" }
+  ],
   "exigency": [{ "subject": "case-001:char.daniel" }],
   "counters": [
     {
@@ -54,8 +59,7 @@
       "terminal": true,
       "trigger": {
         "all": [
-          { "visited": "case-001:loc.kessler_cabin" },
-          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] },
+          { "personFound": "case-001:char.daniel" },
           { "timeBefore": "D3 08:00" },
           { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_ring", "legalBasisIn": ["none", "consent", "subpoena", "warrant", "exigent"] } }
         ]
@@ -68,8 +72,7 @@
       "terminal": true,
       "trigger": {
         "all": [
-          { "visited": "case-001:loc.kessler_cabin" },
-          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] },
+          { "personFound": "case-001:char.daniel" },
           { "timeBefore": "D4 02:00" }
         ]
       }
@@ -79,12 +82,7 @@
       "label": "Late rescue",
       "priority": 20,
       "terminal": true,
-      "trigger": {
-        "all": [
-          { "visited": "case-001:loc.kessler_cabin" },
-          { "entityAt": ["case-001:char.daniel", "case-001:loc.kessler_cabin"] }
-        ]
-      }
+      "trigger": { "personFound": "case-001:char.daniel" }
     },
     {
       "id": "case-001:outcome.ran_out_of_time",

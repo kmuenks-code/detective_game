@@ -14,6 +14,7 @@ import { INTERVIEW_RESOLVER, INTERVIEW_TIMES, INTERVIEWS_ID, STATEMENT } from ".
 import { INTERVIEW } from "../subsystems/interviews.vocab";
 import { evidenceSpec } from "../subsystems/registry";
 import type { ActCommand, InterviewCommand } from "./commands";
+import { arrestedAt, prevented } from "./custody";
 import * as talk from "./interview";
 import { entityLabel, playerLabel, playerTimeFormatter } from "./known";
 import { giveConsent, hasConsented, takesConsent } from "./legal";
@@ -51,8 +52,11 @@ const minutes = (sim: Sim, rule: string) => sim.timeOf({ rule }, sim.b.worldRule
 
 /** The questions the player can ask now. The same whoever is being interviewed. */
 export function offeredTopics(sim: Sim): TopicDef[] {
-  return sim.b.topics.filter((t) => sim.allHold(t.availableWhen) && (!t.subject || subjectsFor(sim, t).length > 0));
+  return sim.b.topics.filter((t) => sim.allHold(t.availableWhen) && (t.subject ? subjectsFor(sim, t).length > 0 : !t.consent || asksPeople(sim)));
 }
+
+/** Whether the player can ask something of people themselves that takes their consent (a sample). */
+const asksPeople = (sim: Sim) => [...sim.b.actions.values()].some((a) => a.target?.kinds.includes("character") && a.authorization?.kinds.includes("consent"));
 
 /** What the player knows that a question can be about. */
 export function subjectsFor(sim: Sim, t: TopicDef): EntityId[] {
@@ -65,11 +69,14 @@ export function subjectsFor(sim: Sim, t: TopicDef): EntityId[] {
 /** Whether a thing is their own phone or social account: the one they use, or that is in their name. */
 const isTheirs = (sim: Sim, who: string, id: string) => {
   const e = sim.b.entities.get(id);
+  if (id === who) return true;
   return (e?.kind === "phone" || e?.kind === "social_account") && e.links.some((l) => l.to === who);
 };
 
-/** Nobody can reach them now, whatever the player does. */
-export const isAway = (sim: Sim, ch: Character): boolean => applies(sim, ch.interview?.unreachable);
+/** Nobody can reach them now, whatever the player does. Someone under arrest can always be reached. */
+export const isAway = (sim: Sim, ch: Character): boolean => arrestedAt(sim, ch.id) === undefined && applies(sim, ch.interview?.unreachable);
+/** They couldn't be reached at any point since `from`. */
+export const outOfReach = (sim: Sim, ch: Character, from: GameTime): boolean => isAway(sim, ch) || busyBetween(sim, ch.id, from, sim.now);
 /** They won't talk to the police now. */
 export const isUnwilling = (sim: Sim, ch: Character): boolean => applies(sim, ch.interview?.refuses);
 
@@ -82,6 +89,7 @@ const applies = (sim: Sim, when: AlwaysOrWhen | undefined) => when === true || (
  * The player is only ever told that they couldn't be reached.
  */
 export function busyBetween(sim: Sim, who: string, from: GameTime, to: GameTime): boolean {
+  if (arrestedAt(sim, who) !== undefined) return false;
   const hits = (e: { type: string; location?: string | undefined; actors: readonly string[]; payload: Record<string, unknown> }, t: number, tEnd: number) =>
     t < to && ((tEnd > from && e.location !== undefined && e.actors.includes(who) && sim.b.vocabulary.presence(e.type) !== "remote") || (e.type === DEATH && e.payload["deceased"] === who));
   const { world } = sim.s;
@@ -197,11 +205,11 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
   const { stance } = t.speaker.rules;
 
   if (topic.consent) {
-    const source = cmd.subject!;
+    const source = cmd.subject ?? (rec.character as EntityId);
     const what = hasConsented(sim, rec.character, source) ? "repeat" : talk.consentAnswer(t.speaker, source, cmd.press, isTheirs(sim, rec.character, source));
     if (what === "agrees") giveConsent(sim, rec.character, source);
     const own = what === "agrees" ? t.own(t.speaker.text?.consents?.find((c) => c.source === source)?.text) : undefined;
-    record(t, rec, { kind, question: words, topic: cmd.topic, subject: source }, [own ?? t.generic(what)], []);
+    record(t, rec, { kind, question: words, topic: cmd.topic, ...(cmd.subject ? { subject: source } : {}) }, [own ?? t.generic(what)], []);
     if (cmd.press) t.move(stance.press);
     if (asked && what !== "agrees") t.move(stance.repeat);
     return finishIfFedUp(t, rec);
@@ -335,7 +343,7 @@ export class Talk {
     // At a canvass nobody has met them yet.
     const memory: InterviewMemory = (sim.s.world.interviews[at.character] ??= { stance: talk.startingStance(ch, rulesOf(sim)), shown: [], told: {} });
     const shown = new Set<string>(memory.shown);
-    const happened = [...sim.b.events, ...sim.s.world.appendedEvents].filter((e) => e.t <= sim.now && (e.facts.length > 0 || e.conveys.length > 0)).sort(byTimeThenId);
+    const happened = [...sim.b.events, ...sim.s.world.appendedEvents].filter((e) => e.t <= sim.now && (e.facts.length > 0 || e.conveys.length > 0) && !prevented(sim, e, e.t)).sort(byTimeThenId);
     this.speaker = {
       ch,
       text: sim.b.interviewText.get(at.character),

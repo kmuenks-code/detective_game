@@ -12,13 +12,15 @@ import { Duration, GameTime } from "./time";
  */
 export const BehaviorRule = z.strictObject({
   id: RuleId,
-  /** The character whose behavior this is, if any. */
+  /** The character whose behavior this is, if any. Once they are under arrest it neither fires nor lands. */
   owner: CharId.optional(),
   description: z.string().optional(),
   trigger: Condition,
   /** Fire at most once. Default true. */
   once: z.boolean().default(true),
   delay: Duration.default(0),
+  /** Checked when the effects are about to land: if it holds, they don't (an arrest stopped them). */
+  unless: Condition.optional(),
   effects: z.array(Effect).min(1),
 });
 export type BehaviorRule = z.infer<typeof BehaviorRule>;

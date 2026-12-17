@@ -13,7 +13,7 @@ export function Inbox({ session, player, onShow }: { session: Session; player: P
           {player.pendingRequests.map((r) => (
             <li key={r.seq} className="muted">
               {session.actionLabel(r.actionId)}
-              {r.target ? `: ${labelOf(session, r.target)}` : ""}. {r.stage === "authorization" ? "Decision" : "Records"} due at {session.formatTime(r.readyAt)}.
+              {r.target ? `: ${labelOf(session, r.target)}` : ""}. {r.stage === "authorization" ? "Decision" : "Result"} due at {session.formatTime(r.readyAt)}.
             </li>
           ))}
         </ul>
@@ -43,7 +43,7 @@ export function Inbox({ session, player, onShow }: { session: Session; player: P
               <div>
                 <span className="time">{session.formatTime(i.at)}</span> {label}
               </div>
-              {!i.notes.some((n) => n.code === "denied" || (n.code === "granted" && n.readyAt !== undefined)) && <div className="muted">
+              {!i.notes.some((n) => n.code === "denied" || (n.code === "granted" && (n.readyAt !== undefined || n.standing))) && <div className="muted">
                 {i.evidence.length} record(s){" "}
                 {i.evidence.length > 0 && (
                   <button type="button" className="link" onClick={() => onShow(label, i.evidence)}>

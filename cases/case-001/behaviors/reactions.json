@@ -59,6 +59,7 @@
       "owner": "case-001:char.cody",
       "description": "After the player interviews Cody, he calls Ruth, then deletes their text thread (phone records show the deleted messages as missing).",
       "trigger": { "actionTaken": { "id": "campaign:act.interview", "target": "case-001:char.cody", "withinLast": 0 } },
+      "unless": { "inCustody": "case-001:char.ruth" },
       "once": false,
       "delay": "15m",
       "effects": [

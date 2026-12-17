@@ -65,7 +65,7 @@ describe("checked vocabulary", () => {
 
   it("rejects unknown subsystems in the manifest", () => {
     const errs = errorsOf((raw) => fileData(raw, "manifest.json").subsystems.push("phones"));
-    expectError(errs, "manifest.json", "subsystems[18]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
+    expectError(errs, "manifest.json", "subsystems[21]", /Unknown subsystem "phones" \(did you mean "phone"\?\)/);
   });
 
   it("warns when the case uses names of a built subsystem the manifest doesn't list", () => {
@@ -78,10 +78,10 @@ describe("checked vocabulary", () => {
 
   it("a case may list a subsystem that isn't built yet, without complaint", () => {
     const raw = toyRaw();
-    fileData(raw, "manifest.json").subsystems.push("search_ops");
+    fileData(raw, "manifest.json").subsystems.push("device_forensics");
     const c = loadRaw(raw);
     expect(c.warnings).toEqual([]);
-    expect(isImplemented("search_ops")).toBe(false);
+    expect(isImplemented("device_forensics")).toBe(false);
     expect(Object.keys(c.vocabularyUse).filter((owner) => !isImplemented(owner))).toEqual([]);
   });
 

@@ -282,8 +282,8 @@ describe("UI smoke test", () => {
     expect(screen.getByRole("status").textContent).toMatch(/The court will answer by/);
     fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
     const inbox = screen.getByRole("heading", { name: "Inbox" }).parentElement!;
-    expect(inbox.textContent).toMatch(/Records due at/);
-    expect(inbox.textContent).toMatch(/The court granted it\. The records will arrive at/);
+    expect(inbox.textContent).toMatch(/Result due at/);
+    expect(inbox.textContent).toMatch(/The court granted it\. What comes of it arrives at/);
   });
 
   it("canvasses a street, reads posts as a feed, and gets a tip in the inbox", async () => {
@@ -386,5 +386,26 @@ describe("UI smoke test", () => {
     await screen.findByLabelText("Clock");
     expect(screen.getByLabelText("Clock").textContent).toBe("D0 07:00");
     expect(screen.getByRole("tab", { name: "Timeline (0)" })).toBeTruthy();
+  });
+
+  it("searches open ground without a legal basis, then sends a search unit over the area it leads to", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    action(/^Search a place/);
+    select("Target", /River parking lot/);
+    expect(screen.getByText(/anyone may look around there/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    action(/^Visit/);
+    select("Target", /River parking lot/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+
+    action(/^Send out search units/);
+    select("Target", /River bank/);
+    expect(screen.getByText(/Weather now: clear/)).toBeTruthy();
+    select("Unit", /dogs/);
+    select("Hours", /2/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    expect(screen.getByRole("status").textContent).toMatch(/Results will arrive at/);
   });
 });

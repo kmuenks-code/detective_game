@@ -9,7 +9,8 @@
       "initialLocation": "case-002:loc.driver_home",
       "profile": { "age": 44, "personality": ["defensive"] },
       "motivations": ["keep his licence"],
-      "caseRole": "perpetrator"
+      "caseRole": "perpetrator",
+      "charges": [{ "charge": "Leaving the scene of a crash", "facts": ["case-002:fact.pickup_struck_cyclist"] }]
     },
     {
       "id": "case-002:char.cyclist",

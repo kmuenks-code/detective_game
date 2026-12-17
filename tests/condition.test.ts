@@ -21,6 +21,8 @@ const EXAMPLES: Record<string, unknown> = {
   ruleFired: { ruleFired: id("rule", "moved") },
   actionTaken: { actionTaken: { id: id("act", "interview"), target: id("char", "e"), minCount: 2 } },
   stance: { stance: { character: id("char", "e"), axis: "cooperation", atLeast: 2 } },
+  personFound: { personFound: id("char", "e") },
+  inCustody: { inCustody: id("char", "e") },
   entityAt: { entityAt: [id("veh", "van"), id("loc", "lot")] },
   campaignFlag: { campaignFlag: "campaign:flag.warned" },
   all: { all: [{ timeAfter: 0 }] },
@@ -104,6 +106,8 @@ interface FakeState {
   flags: string[];
   /** key: `charId|axis` */
   stances: Record<string, number>;
+  found: string[];
+  custody: string[];
 }
 
 function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
@@ -119,6 +123,8 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     locations: {},
     flags: [],
     stances: {},
+    found: [],
+    custody: [],
     ...over,
   };
   return {
@@ -133,6 +139,8 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     entityLocation: (x) => s.locations[x] as never,
     campaignFlag: (x) => s.flags.includes(x),
     stance: (x, axis) => s.stances[`${x}|${axis}`] ?? 0,
+    personFound: (x) => s.found.includes(x),
+    inCustody: (x) => s.custody.includes(x),
   };
 }
 

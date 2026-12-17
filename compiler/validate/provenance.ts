@@ -48,7 +48,9 @@ export function checkProvenance(b: BakedCase, state: GameState): Finding[] {
     const ongoing = state.player.interviews.some((i) => i.seq === hidden.requestSeq && i.endedAt === undefined);
     if (hidden.requestSeq !== undefined && !request && !ongoing) fail(`names request #${hidden.requestSeq}, which isn't in the action log`);
     if (request) {
-      for (const e of events) if (e.t > request.at) fail(`derives from ${e.id} at ${e.t}, after the request at ${request.at}`);
+      // What the request itself had done (a search, a lab test) is logged when it is done.
+      const own = `${b.manifest.id}:evt.gen.action.${hidden.requestSeq}_`;
+      for (const e of events) if (e.t > (e.id.startsWith(own) ? view.acquiredAt : request.at)) fail(`derives from ${e.id} at ${e.t}, after the request at ${request.at}`);
     }
     // A record may support fewer facts than its events established, never others.
     for (const f of hidden.supports ?? []) {

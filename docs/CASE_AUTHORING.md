@@ -29,7 +29,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 8e): social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 8f): physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -81,7 +81,7 @@ An engine change is made once, for every case, and never mentions the case that 
 
 - `case:check` with `--seeds 20` and `--copresence` (§12). `npm test` and the checks on GitHub run every case on its own seed and three others.
 - A script per way the case can go (`case:run`, §12.3): a competent detective's, one that alarms the culprit, and one that runs out of time.
-- **By hand until the engine can** (milestones 8e–8f and 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
+- **By hand until the engine can** (milestone 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
 
 **Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); more than one police department, phone company, bank or set of public registers; a record of something that **isn't** there ("no ticket in this name" is an answer on the person's page, and can't be cited, §22.5); plates from outside the US.
 
@@ -196,6 +196,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `noise` | NoiseSettings | overrides world-rules noise defaults (§9) |
 | `outcomes` | OutcomeDef[] (≥ 1) | see §7.5 |
 | `exigency` | `{ subject, when? }[]`, optional | who is in danger, and while what holds: what makes an emergency claim justified (§19.4) |
+| `weather` | `{ from, is }[]`, default `[]` | the weather from each time on, in order: a name in world rules `search.weather`. It changes what search units can find (§25.6) |
 | `campaign.imports` | `campaign:flag.*`[] | flags this case may read with `campaignFlag` |
 | `campaign.exports` | `campaign:flag.*`[] | flags this case may set at the end (milestone 13) |
 
@@ -251,6 +252,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `consentAuthority` | `{ subsystem, sourceIds[] }[]` | records this character may lawfully consent to release (§19.2). An optional `when` (conditions, all of them) says what it takes before they agree |
 | `offers` | same shape, optional | records they would hand over although they have **no** authority to (§19.2). Naming one they do have authority over is a load error |
 | `interview` | `{ stance?, refuses?, unreachable? }`, optional | how they take to being interviewed, where it differs from world rules (§18.3) |
+| `charges` | `{ charge, facts[] }[]`, optional | what they can be arrested for, and the true facts that make it up (§25.7). Hidden. Leave it out for anyone who did nothing |
 
 Behavior rules are not part of the character. They live in `behaviors/` and name the character as `owner`.
 
@@ -370,6 +372,7 @@ The full list, with each type's payload and owner, is in `engine/subsystems/*.vo
 - Presence is never inferred from links. The story places a phone only by events it's an actor in (§21.3), so a phone can sit at home while its owner's car is on a plate reader.
 - `vehicle_pass` payloads hold the vehicle id only. Plate, color and body type come from the vehicle entity, so every record of the pass agrees.
 - **Outages.** `source_outage` (actors `[source]`, `t` to `tEnd`, payload `{ reason? }` with a slug reason such as `broken`) takes a camera or reader offline: a pull over that time returns a gap record derived from the outage event, and nothing recorded during it. Attach facts to it like any event (`fact.dock_camera_broken`).
+- **What an event leaves behind** (§25.2). Any event at a place can have `scene`: what whoever goes in there sees of it. Any event with an object among its actors can have `condition` (how the thing is found) and `contents` (what a document says). Nobody sees these until the police go in, or have the thing.
 - **Tips.** `tip_call` has the caller's words in `claim`, and `conveys` lists the facts they claim, true or false (§24.1).
 
 ### 6.3 Knowledge
@@ -488,7 +491,8 @@ The engine validates all of these at load and runs them during a game (milestone
 | `description` | string, optional | |
 | `trigger` | Condition | covers player actions (`actionTaken`), clock times (`timeAfter`) and counter thresholds (`counterAtLeast`), alone or combined |
 | `once` | boolean, default `true` | `false` = repeatable: fires again each time the trigger goes from false to true (§7.6) |
-| `delay` | Duration, default `0` | effects happen this long after the trigger becomes true. The trigger is not checked again when they land |
+| `delay` | Duration, default `0` | effects happen this long after the trigger becomes true. The trigger is not checked again when they land (`unless` is) |
+| `unless` | Condition, optional | checked when the effects are about to land: if it holds, they don't. Use it when an arrest should stop something (§25.7) |
 | `effects` | Effect[] (≥ 1) | §7.3 |
 
 **Escalation chains** are rules gated on earlier rules: `{ "ruleFired": { "id": "...", "before": 1440 } }`. In case-000, `rule.van_sold` only fires if `rule.employee_moves_van` fired before T+24h.
@@ -547,6 +551,15 @@ An **EventTemplate** is a world event without `t`/`tEnd`. Instead it has `offset
 | `campaign:act.search_posts` | `social` | none; a `window`, query `words` and `platform?` | as above |
 | `campaign:act.request_account_records` | `social` | a known social account; a `window`; consent or warrant | `actionTimes.request_filing`, results after `requestTimes.social_records` |
 | `campaign:act.media_appeal` | `media` | a known person or vehicle | `actionTimes.media_appeal` |
+| `campaign:act.enter_place` | `physical` | a known private place (on site); consent, warrant or emergency | travel + `actionTimes.enter_place` |
+| `campaign:act.search_place` | `physical` | a known place without `terrain` (on site); consent or warrant, none on open ground | travel + `actionTimes.search_place` |
+| `campaign:act.search_vehicle` | `physical` | a known vehicle, where the player last saw it; consent, warrant or emergency | travel + `actionTimes.search_vehicle` |
+| `campaign:act.collect_item` | `physical` | a known object the police don't hold, where the player last saw it; consent or warrant, none on open ground | travel + `actionTimes.collect_item` |
+| `campaign:act.reference_sample` | `physical` | a known person or vehicle; consent or warrant | `actionTimes.reference_sample` |
+| `campaign:act.lab_compare` | `physical` | an object the police hold, `against` something else they hold or have a sample of | `actionTimes.request_filing`, results after `requestTimes.lab_comparison` |
+| `campaign:act.read_phone` | `phone` | a phone the police hold; a `window`; consent or warrant | `actionTimes.read_phone` |
+| `campaign:act.area_search` | `search_ops` | a known place with `terrain`; query `search_units` (`unit`, `hours`) | `actionTimes.request_filing`, results after the hours asked for |
+| `campaign:act.arrest` | `arrest` | a known person; warrant | `actionTimes.request_filing`, then `requestTimes.arrest` after the court's answer |
 
 **Desks.** The UI groups actions by desk, the office the player goes to: Field, People, Vehicles / DMV, Cameras, Phones & Digital, Records, Business & Financial, Public (§14.6). An action's desk is its subsystem's, so case data never names a desk, and a case-local action sits on the desk of the subsystem it names.
 
@@ -564,17 +577,18 @@ Their times come from world rules (§9), so the same action costs the same in ev
 | `subsystem` | slug | must be in `manifest.subsystems` |
 | `timeCost` | Duration, or `{ "rule": key }` | player time. `{ rule }` reads world rules `actionTimes[key]`; standard actions must use it |
 | `processingTime` | Duration or `{ "rule": key }`, optional | async: results arrive in the inbox this long after the action completes. `{ rule }` reads `requestTimes[key]` |
-| `target` | `{ kinds: EntityKind[], attrs? }`, optional | what it can be aimed at. The player must know the entity; `attrs` must match exactly (`{ "sourceType": "cctv" }`) |
+| `target` | `{ kinds: EntityKind[], attrs? }`, optional | what it can be aimed at. The player must know the entity; `attrs` must match exactly (`{ "sourceType": "cctv" }`). `has` and `lacks` name attributes it must or must not have, whatever the value; `held` says whether the police must, or must not, already have it |
+| `params.against` | like `target`, optional | the player picks a second thing as well (what to compare the target with) |
 | `onSite` | boolean, default `false` | the player travels first: to the place itself, or to where they **last saw** a thing (a visit reveals what is there). If the thing has moved by the time they arrive, the action comes back `not_there` and the time is spent |
 | `params.window` | boolean, default `false` | the player gives a time window `{ from, to }` (e.g. hours of footage). It can't reach past the moment of the request |
 | `params.query` | slug, optional | the player fills in a query registered by the action's subsystem (`plate`, `registration`, §14). It is validated before the action is taken |
 | `prerequisites` | Condition[] | all must hold for the action to be offered |
-| `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`), unless the target is a source marked `release: "open"` (§19). `justification`: extra conditions a court wants the cited records to meet |
+| `authorization` | `{ kinds, justification }`, optional | the player must invoke one of these legal bases (`none` `consent` `subpoena` `warrant` `exigent`), unless the target is a source marked `release: "open"` (§19). `justification`: extra conditions a court wants the cited records to meet. `citesEmergency`: an emergency takes records to cite (§19.4). `needsCharge`: the records must show something the target did (§25.7) |
 | `availability` | Condition[] | e.g. an entity at a reachable location. Don't hand-write retention deadlines: a records request already knows how long its source keeps records |
 | `effects` | `{ counter, delta }[]` | unconditional counter changes (case-local actions only). Use a behavior rule for conditional ones |
 | `resolve` | slug | resolver key, registered by the action's own subsystem: `visit` (field), `interview` (interviews), `media_appeal` (media), `cctv_pull` (cctv), `plate_reader_pull`, `plate_reader_search`, `registration_lookup`, `registration_by_owner` (vehicles), `license_by_name` (driver_licenses), `business_records`, `access_log`. Unknown keys, or a key of another subsystem, are a load error |
 
-**Resolvers** turn a completed action into what the player gets: evidence records (§14), entities revealed, and **result notes** (codes the UI words: `overwritten`, `too_many_matches`, `no_records`). `visit` reveals the things currently there, the place's parts and the place it is part of (`part_of` between locations, any depth), and the sources covering any of them: a visit to a store reveals its pharmacy and the camera over it. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: records older than that were overwritten before the player asked, and the result carries an `overwritten` note. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
+**Resolvers** turn a completed action into what the player gets: evidence records (§14), entities revealed, and **result notes** (codes the UI words: `overwritten`, `too_many_matches`, `no_records`). `visit` reveals the things currently there (only the outside of a private place, and nothing that takes a search, §25.1), the place's parts and the place it is part of (`part_of` between locations, any depth), and the sources covering any of them: a visit to a store reveals its pharmacy and the camera over it. A records request records when it was filed, and the resolver gets `retainedFrom = filed − retention of the source`: records older than that were overwritten before the player asked, and the result carries an `overwritten` note. That is how the "pull it early" lesson works, with no scheduled "footage deleted" event.
 
 ### 7.5 Outcomes (in manifest.json)
 
@@ -661,7 +675,8 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `retention` | `{ sourceType: minutes }`: how long each source type keeps records |
 | `requestTimes` | `{ requestType: minutes }`: how long records requests take, and how long a court (`subpoena`, `warrant`) or an organization (`organization_consent`) takes to answer |
 | `actionTimes` | `{ actionKind: minutes }`: player time for each kind of action (`visit` is time on site; travel comes from the travel table). Standard actions read these through `{ "rule": key }` |
-| `legal.justification` | `{ subpoena / warrant: { minCitations } }`: how many cited records must count (§19.3) |
+| `legal.justification` | `{ subpoena / warrant / exigent: { minCitations } }`: how many cited records must count (§19.3, §19.4) |
+| `search` | search units (§25.6): `units` (how many of each kind), `hours` (how long they can go out for), `chance` (terrain → unit → chance per hour), `weather` (name → unit → what that is multiplied by) and `recentMinutes` (how long a building looks used). The same for every case. **DRAFT values** |
 | `travel.defaultMinutes` | travel time when no distance-table entry exists |
 | `reliability` | `{ sourceType: 0–1 }` |
 | `reliabilityBands` | how the UI words a record's reliability: `[{ "min": 0.95, "label": "high" }, …]`; a record gets the label of the highest band it reaches (milestone 5, **provisional** wording) |
@@ -709,6 +724,8 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 | `eventOccurred` | `evt` id, or `{ id, before?, after?, withinLast? }` | the event has happened (baked or appended), optionally within the window. A repeatable rule's template id matches all its instances |
 | `ruleFired` | `rule` id, or `{ id, before?, after?, withinLast? }` | the rule has fired, optionally within the window |
 | `actionTaken` | `act` id, or `{ id, target?, before?, after?, withinLast?, minCount? }` | the player completed the action (against `target`, within the window, at least `minCount` times; default 1) |
+| `personFound` | `char` id | the player has found this person, by going in or by a search (§25.2) |
+| `inCustody` | `char` id | this person is under arrest (§25.7) |
 | `entityAt` | `[entity id, loc id]` | the entity is currently at the location (after relocations) |
 | `stance` | `{ character, axis, atLeast?, below? }` | how that character feels about the player (§18.3): `axis` is `cooperation`, `nervousness` or `trust`, 0 to 3 |
 | `campaignFlag` | `campaign:flag.*` (must be imported) | the flag was set by an earlier case. Always false in a standalone case |
@@ -1044,6 +1061,10 @@ Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the playe
   - A social account is on one platform and belongs to someone, with a handle nobody else has there. A post lists exactly one account, and has `text`, a `photo` or a `repost_of`.
   - A tip names nobody without a token, and has no `{time}` or `{day}`.
   - World rules texts (`background.tips`, `background.canvass`) use only the words that mean something there.
+- Milestone 8f (§25):
+  - `charges` name true facts. A `needsSearch` thing is somewhere, or `inside` a vehicle.
+  - A place's `terrain` and the manifest's `weather` are names the world rules have.
+  - A case that lists `arrest` has a `police_records` source.
 - Milestone 8a (§19, §20):
   - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
   - The answer times an action's `authorization` needs are in world rules.
@@ -1062,6 +1083,7 @@ Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the playe
 | deaths | someone dies twice, or takes part in something after their death that only the living can (§6.5). Warning: a death with no location | `case-000:char.neighbor takes part in "conversation" …, but is dead from …` |
 | accounts | a card is used in person while its holder must be somewhere else, and the event doesn't say who paid (§22.2) | `case-000:char.employee can't have paid at case-000:loc.hill_diner at …: they are at …` |
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs), red herrings (characters with caseRole `red_herring`) or false tips (a `tip_call` that conveys a false fact) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
+| custody (warning) | a rule or scheduled change mixes what a person with `charges` does with what others do, so an arrest would stop only half of it (§25.7) | `… can be arrested: then … doesn't happen, but … does. Split it, or give it an inCustody condition` |
 | social | a post shares, answers or deletes one that isn't there yet, is on another platform, is already deleted, or (for a deletion) is another account's. Warning: tagged at a place while the log has its author elsewhere | `…:evt.a isn't posted until …` |
 | generated | a plate is used twice in one state; generated data outside its generator's window. Warnings: your plate or number is a resident's in the setting's other cases (§5.5); a `record_log` no source keeps (§11.5) | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
@@ -1119,7 +1141,7 @@ Every name case data uses is registered by the subsystem that reads it, so a typ
 | link type | `links[].rel`, between given kinds | `covers`, `owned_by`, `employed_by`, `located_at`, `part_of` (core); `registered_to`, `listed_driver`, `driven_by` (vehicles) |
 | source type | a source's `attrs.sourceType` | `cctv` (cctv), `plate_reader`, `vehicle_registry` (vehicles), `license_registry` (driver_licenses), `police_records` (police_records), `business_records`, `access_log`... |
 
-Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (§17.3), `public_records` (§23), `business_records`, `access_logs` (§20), `canvass`, `social`, `tips`, `media` (§24), `field`, `interviews`. `search_ops` and `physical` come with slice 8f; a manifest may list them already. The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
+Built subsystems: `financial`, `travel`, `institutional` (§22), `phone`, `location_data` (§21), `cctv`, `vehicles`, `driver_licenses`, `police_records` (§17.3), `public_records` (§23), `business_records`, `access_logs` (§20), `canvass`, `social`, `tips`, `media` (§24), `physical`, `search_ops`, `arrest` (§25), `field`, `interviews`. The registry is `engine/subsystems/*.vocab.ts`: read it for each name's schema and meaning.
 
 **Identifier attributes** (milestone 5). Some public attributes identify an entity in records: a vehicle's `plate` is marked `identifier: "plate"`, a phone's `number` `identifier: "phone"`. The evidence browser matches a known entity's identifier against record columns of the same format, so "everything involving this car" finds its plate reads and the camera records whose partly read plate could be it (§15). An identifier must be public. A character's name identifies them in the same way (format `name`), so a patient in a dispensing log matches once the player knows the person. It is only the same name: the browser says so and nothing more. An account's `ending` is marked `identifier: "account"`: its last four digits, as other records show them. Two accounts can end in the same four, as in life.
 
@@ -1162,8 +1184,8 @@ Each `SubsystemDef` names a **desk** (`engine/subsystems/desks.ts`), and the act
 
 | Desk | Label | Subsystems |
 |---|---|---|
-| `field` | Field | `field` (visit), `canvass`; later search operations, physical/forensic |
-| `people` | People | `interviews` |
+| `field` | Field | `field` (visit), `canvass`, `physical`, `search_ops` |
+| `people` | People | `interviews`, `arrest` |
 | `vehicles` | Vehicles / DMV | `vehicles` (registration, plate readers), `driver_licenses` |
 | `cameras` | Cameras | `cctv` |
 | `phones` | Phones & Digital | `phone`, `location_data`, `social` |
@@ -1279,9 +1301,9 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 
 `Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's IndexedDB, one per case, because a long case is too big for localStorage; saves found there are moved over) and never reads it: it holds the hidden world runtime.
 
-- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 4**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 5**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
 - `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
-- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. A new version adds a step to `MIGRATIONS`.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. v4 → v5 starts with nothing found, held, granted or in custody. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
 ---
@@ -1530,9 +1552,21 @@ Only ties the player knows about count, so a refusal never hints at a hidden one
 "exigency": [{ "subject": "case-000:char.owner", "when": [{ "timeBefore": 2880 }] }]
 ```
 
-An unjustified claim works too, but its records are `improper`, like consent without authority. The player is never told. `ping_phone` is the first standard action that allows it: a phone is tied to whoever owns or uses it.
+A place is tied to whoever lives there, and also counts while someone in danger **is** there.
 
-### 19.5 For subsystem authors
+An unjustified claim works too, but its records are `improper`, like consent without authority. The player is never told.
+
+**Going in takes a reason** (milestone 8f). To enter a place or search a vehicle in an emergency, the player cites at least `legal.justification.exigent.minCitations` record that is about it, by the same rule as a warrant's connection. A plain lookup such as a deed is not enough. Without one the action is refused before any time passes. No citation is needed where the player can see the tie: the missing person's own home or car. Pinging a phone takes none.
+
+**The way there.** `reached_by` links a place to the one point everyone passes on the way. A record of someone passing there then counts as a record about the place. Any car that passed counts, so use it only where the road leads nowhere else.
+
+### 19.5 Leave first, then go (milestone 8f)
+
+Asking a court or an organization for something done on site (going in, searching, taking a thing) only files the request. The answer arrives in the inbox, and the leave then stands: the player does the action when they like, as often as they like. Leave for a place covers searching it and taking what is in it. A person's consent is given in an interview and works at once.
+
+Open ground needs no leave: a place that isn't `"private": true` and isn't the premises of an organization (`located_at` it, or at what it is `part_of`).
+
+### 19.6 For subsystem authors
 
 - `reference: true` on an evidence spec: a plain lookup, never grounds.
 - `aside: true` on a column: it names something the record isn't about (who reported it, an employer).
@@ -1830,3 +1864,93 @@ A platform is a source with `"sourceType": "social_platform"` and a `popularity`
 - A post is also a record of when it was posted, with its event's facts.
 
 **Ordinary posts** come from one `social_life` generator with only a `window`. Like `phone_life` it is made on request. After T0 the case's own people post only what the story says. The words are in world rules `background.social`.
+
+---
+
+## 25. Physical evidence, searches and arrests (milestone 8f)
+
+### 25.1 What a look shows, and what takes more
+
+| The player | Sees |
+|---|---|
+| visits a place | what lies in plain view. Of a private place, only the outside: cars and cameras |
+| enters a private place | the people there, things in plain view, and the signs events left |
+| searches a place | all that, and what takes a search. Takes every object and phone found |
+| searches a vehicle | what is `inside` it, and takes it |
+| collects an item | takes that one thing |
+
+| Name | On | Meaning |
+|---|---|---|
+| `needsSearch` | an object or phone | nobody notices it without a search (blood on a dark stair) |
+| `inside` | object or phone → vehicle | in its glovebox or trunk. It is wherever the car is, so it needs no `initialLocation`; give a phone one for the log |
+| `came_from` | object → person, vehicle, phone or object | what a trace comes from. **Hidden**, and only the lab finds out |
+| `part_of`, `private` | a location | as before (§5.1). Visiting a private place or an area doesn't show its parts |
+
+Never put in a thing's `name` or `description` what only the lab, or opening it, would tell. "Blood traces", not "Daniel's blood".
+
+### 25.2 What events leave behind
+
+```json
+{ "id": "case-000:evt.employee_hides_key", "t": -365, "type": "taken",
+  "actors": ["case-000:char.employee", "case-000:obj.spare_key", "case-000:phone.employee"], "location": "case-000:loc.employee_home",
+  "payload": { "scene": "Muddy shoes by the door, and a drawer left half open.", "condition": "Under the socks in the top drawer" },
+  "tags": ["core"], "facts": ["case-000:fact.employee_took_van"] }
+```
+
+| Payload | On | Shown |
+|---|---|---|
+| `scene` | an event at a place | to whoever enters or searches it, as a `scene` record. It supports the event's facts |
+| `condition` | an event with the thing among its actors | on the `item` record, once the police have it: how it was found |
+| `contents` | the same | what a document says |
+
+An event's `condition` and `contents` are about its objects, or about its phone if it names no object. The last one written before the thing is found counts.
+
+**Finding a person.** Whoever is at a place when the player goes in is found, and becomes a `person` record: people the log or a relocation keeps there, and people at home at that hour, as for a canvass. `personFound` then holds. Use it for a rescue rather than `visited`.
+
+### 25.3 The lab
+
+- **A reference sample** comes from a person or a vehicle, by consent or warrant. A person always has authority over a sample of themselves.
+- **Comparing** takes an object with `came_from`, and something of the same kind as what it came from: blood with people, a paint chip with cars. The result is `match`, `close_relative` (a parent, child or sibling of whoever it came from) or `no_match`. The lab is never wrong.
+- A match supports the facts of the events the trace is an actor in. So make the trace an actor of the event that left it.
+- What the police took without the right to is still theirs to compare, but the result is `improper` too, until they get it properly.
+
+### 25.4 Consent
+
+`consentAuthority` with `"subsystem": "physical"` lists places, things and vehicles someone may let the police into. Consent to a place covers what is in it. Two standard questions ask for it: a search or a thing, and a sample. Whoever agrees to a thing also says where it is. An organization is asked in writing, as for its records (§19.2).
+
+### 25.5 Reading a phone
+
+A phone the police hold gives its calls and texts, however old, under consent or a warrant. A thread deleted on that phone shows as deleted, as it does from the phone company (§21.2). Photos and app data aren't built.
+
+### 25.6 Search units (`search_ops`)
+
+`"terrain": "woods"` makes a location an area that units can be sent over: a name in world rules `search.chance`. Buildings in it are `part_of` it. Give it `reached_by`, so a visit to that point shows the player that the area is there.
+
+- The player picks a kind of unit and the hours. The result comes to the inbox when they are over. World rules say how many of each kind can be out at once.
+- **The chance is fixed at bake.** Each hour of one kind of unit in an area has its own draw, so reloading or doing something else first changes nothing. Hours add up, and another kind of unit has draws of its own.
+- They find only what is there: buildings, things, vehicles, people in the open. A building is found without its contents, with a record saying whether anyone was there within `search.recentMinutes`. That record is about the building, so it can be cited to go in.
+- Finding nothing is a record too, and says that it doesn't rule the area out.
+- A building gets found before anyone knows whose it is, so its `name` must not say.
+
+### 25.7 Arrests (`arrest`)
+
+```json
+"charges": [{ "charge": "Vehicle theft", "facts": ["case-000:fact.employee_took_van"] }]
+```
+
+- **The court** wants as many records about the person as for any warrant, and at least one that supports a fact in their `charges` and was properly obtained. A statement, a lookup and a mention in passing don't show what they did unless they support such a fact. For someone who runs a business, records about the business count. Otherwise the answer is `insufficient`, which is also the answer for someone with no `charges` at all.
+- **Then they have to be found.** Someone `unreachable` can't be arrested: the note says so, and the player can try again later.
+- **In custody**, what they would have done stops. Their later events are dropped, including those of their phone, car and accounts. Rules they `owner` neither fire nor land. They can always be interviewed, with the usual stance and refusals, and no longer answer a canvass.
+- **What others do goes on.** If it depends on them, say so: make them the rule's `owner`, or give it `"unless": { "inCustody": "…" }`. `case:check` warns where one rule mixes both.
+- A refused or pending request changes nothing in the world, and nobody hears of it.
+- The player's arrest is an `actionTaken`, and `inCustody` is a condition, so others can react to it.
+
+### 25.8 Records
+
+| Subsystem | Records |
+|---|---|
+| `physical` | `scene`, `person`, `item`, `sample` (a plain lookup), `comparison` |
+| `search_ops` | `area`, `building` |
+| `arrest` | `arrest` (a plain lookup: it can't be grounds for anything) |
+
+Each derives from a logged piece of police work (`police_entry`, `police_search`, `item_collected`, `sample_taken`, `lab_comparison`, `area_search`, `arrested`) and from the events it shows. The engine logs those. Never author them.

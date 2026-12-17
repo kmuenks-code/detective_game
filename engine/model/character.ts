@@ -76,6 +76,10 @@ export const RoutineBlock = z
   .refine((b) => b.to > b.from, { message: "`to` must be after `from` (split blocks that cross midnight)", path: ["to"] });
 export type RoutineBlock = z.infer<typeof RoutineBlock>;
 
+/** Something a character did that they can be arrested for, and the facts that make it up. Hidden. */
+export const Charge = z.strictObject({ charge: z.string().trim().min(1), facts: z.array(FactId).min(1) });
+export type Charge = z.infer<typeof Charge>;
+
 export const Profile = z.strictObject({
   age: z.number().int().min(0),
   /** Employer (organization entity), if any. */
@@ -107,6 +111,8 @@ export const Character = z.strictObject({
    * so: the records show who consented, and can't support a finding.
    */
   offers: z.array(ConsentAuthority).optional(),
+  /** What they can be arrested for. A court wants a cited record that supports one of these facts. */
+  charges: z.array(Charge).min(1).optional(),
   /** How they take to being interviewed, where it differs from world rules. */
   interview: InterviewProfile.optional(),
 });

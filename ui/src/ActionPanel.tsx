@@ -17,7 +17,8 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   const desk = deskId && open(deskId) ? deskId : (desks.find((d) => open(d.id))?.id ?? "");
   const deskOffers = offers.filter((o) => o.desk === desk);
   const offer = deskOffers.find((o) => o.id === actionId);
-  const [target, setTarget] = useState("");
+  const [picked, setTarget] = useState("");
+  const [pickedAgainst, setAgainst] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [basisKey, setBasisKey] = useState("");
@@ -29,6 +30,7 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
   useEffect(() => {
     if (!offer) return;
     setTarget(offer.targets?.[0]?.id ?? "");
+    setAgainst("");
     setBasisKey("");
     setCitations([]);
     setQuery({});
@@ -36,16 +38,22 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
     setTo(session.formatTime(player.clock));
   }, [actionId]);
 
-  const chosen = offer?.targets?.find((t) => t.id === target);
+  // What was picked may be gone by now (an item the police have since taken).
+  const chosen = offer?.targets?.find((t) => t.id === picked) ?? offer?.targets?.[0];
+  const target: string = chosen?.id ?? "";
+  const against: string = chosen?.against?.find((id) => id === pickedAgainst) ?? chosen?.against?.[0] ?? "";
   const travel = chosen?.travelMinutes ?? 0;
   const bases = chosen?.bases ?? [];
   const basis = bases.find((b) => keyOf(b) === basisKey) ?? bases[0];
-  const court = basis?.minCitations !== undefined;
+  const cites = basis?.minCitations !== undefined;
+  // Leave to do something on site is asked for first; going there comes once it is given.
+  const filing = offer?.onSite === true && basis?.minutes !== undefined;
 
   const submit = () => {
     if (!offer) return;
     const input: ActInput = { action: offer.id };
     if (offer.targets) input.target = target;
+    if (against) input.against = against;
     if (offer.needsWindow) {
       const f = session.parseTime(from);
       const t = session.parseTime(to);
@@ -57,7 +65,7 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
     }
     if (basis && basis.kind !== "none") input.authorization = basis.kind;
     if (basis?.from !== undefined) input.consentFrom = basis.from;
-    if (court && citations.length > 0) input.citations = citations;
+    if (cites && citations.length > 0) input.citations = citations;
     if (offer.queryFields) {
       const q: QueryValues = {};
       for (const f of offer.queryFields) if (query[f.name]) q[f.name] = query[f.name]!;
@@ -68,7 +76,7 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
     else {
       const res = r.result;
       const talking = session.player().interviews.find((i) => i.endedAt === undefined);
-      const lines = [talking ? `You are talking to ${labelOf(session, talking.character)}: see Interviews.` : `${offer.label}: done at ${session.formatTime(session.player().clock)}.`];
+      const lines = [talking ? `You are talking to ${labelOf(session, talking.character)}: see Interviews.` : filing ? `${offer.label}: asked for at ${session.formatTime(session.player().clock)}. You haven't gone there yet.` : `${offer.label}: done at ${session.formatTime(session.player().clock)}.`];
       if (res?.code === "not_there") lines.push("It wasn't there.");
       if (res?.code === "unreachable") lines.push(`You couldn't reach ${labelOf(session, target)}. Try again later.`);
       if (res?.code === "refused") lines.push(`${labelOf(session, target)} wouldn't talk to you.`);
@@ -130,11 +138,11 @@ export function ActionPanel({ session, player }: { session: Session; player: Pla
 
         {offer && (
           <div className="action-form">
-            <OfferFields session={session} offer={offer} {...{ target, setTarget, from, setFrom, to, setTo, query, setQuery }} />
+            <OfferFields session={session} offer={offer} {...{ target, setTarget, against, setAgainst, from, setFrom, to, setTo, query, setQuery }} />
             {offer.authorization && <Basis {...{ session, offer, bases, basis, setBasisKey, citations, setCitations }} />}
             <p className="cost">
-              Takes {formatDuration(offer.timeCost + travel)}
-              {travel ? ` (${formatDuration(travel)} travel)` : ""}
+              {filing ? "Asking takes a few minutes. Once the answer is yes, do this again to go there." : `Takes ${formatDuration(offer.timeCost + travel)}`}
+              {travel && !filing ? ` (${formatDuration(travel)} travel)` : ""}
               {offer.processingTime !== undefined ? `; results ${formatDuration(offer.processingTime)} later${basis?.minutes === undefined ? "" : ", once granted"}` : ""}
             </p>
             <button type="button" onClick={submit} disabled={offer.authorization !== undefined && basis === undefined}>
@@ -178,6 +186,8 @@ interface FieldProps {
   offer: ActionOffer;
   target: string;
   setTarget: (v: string) => void;
+  against: string;
+  setAgainst: (v: string) => void;
   from: string;
   setFrom: (v: string) => void;
   to: string;
@@ -188,6 +198,7 @@ interface FieldProps {
 
 function OfferFields(p: FieldProps) {
   const { session, offer } = p;
+  const against = offer.targets?.find((t) => t.id === p.target)?.against;
   return (
     <div className="fields">
       {offer.targets && (
@@ -198,6 +209,18 @@ function OfferFields(p: FieldProps) {
               <option key={t.id} value={t.id}>
                 {labelOf(session, t.id)}
                 {t.travelMinutes ? ` (${formatDuration(t.travelMinutes)} away)` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {against && (
+        <label>
+          Compare with{" "}
+          <select value={p.against} onChange={(e) => p.setAgainst(e.target.value)}>
+            {against.map((id) => (
+              <option key={id} value={id}>
+                {labelOf(session, id)}
               </option>
             ))}
           </select>
@@ -219,7 +242,7 @@ function OfferFields(p: FieldProps) {
           {f.optional ? "" : " *"}{" "}
           {f.kind === "select" ? (
             <select value={p.query[f.name] ?? ""} onChange={(e) => p.setQuery({ ...p.query, [f.name]: e.target.value })}>
-              <option value="">any</option>
+              <option value="">{f.optional ? "any" : "choose"}</option>
               {(f.options ?? []).map((o) => (
                 <option key={o} value={o}>
                   {o.replace(/_/g, " ")}
@@ -229,6 +252,7 @@ function OfferFields(p: FieldProps) {
           ) : (
             <input value={p.query[f.name] ?? ""} placeholder={f.hint ?? ""} onChange={(e) => p.setQuery({ ...p.query, [f.name]: e.target.value })} />
           )}
+          {f.kind === "select" && f.hint && <span className="muted"> {f.hint}</span>}
         </label>
       ))}
     </div>
@@ -238,6 +262,7 @@ function OfferFields(p: FieldProps) {
 const keyOf = (b: BasisOffer) => `${b.kind}|${b.from ?? ""}`;
 
 function basisText(session: Session, b: BasisOffer): string {
+  if (b.granted) return b.from === undefined ? "Warrant: granted" : `Consent: ${labelOf(session, b.from)} agreed`;
   const answer = b.minutes === undefined ? "" : ` (answer in ${formatDuration(b.minutes)})`;
   switch (b.kind) {
     case "none":
@@ -247,11 +272,14 @@ function basisText(session: Session, b: BasisOffer): string {
     case "subpoena":
       return `Subpoena${answer}`;
     case "warrant":
-      return `Search warrant${answer}`;
+      return `Warrant${answer}`;
     case "exigent":
       return "Emergency: someone is in danger now";
   }
 }
+
+/** The standard arrest action: its grounds are worded differently. */
+const ARREST = "campaign:act.arrest";
 
 interface BasisProps {
   session: Session;
@@ -273,7 +301,7 @@ function Basis({ session, offer, bases, basis, setBasisKey, citations, setCitati
       {basis === undefined ? (
         <p className="muted">You have no legal basis for this yet.</p>
       ) : free ? (
-        <p className="muted">No legal basis needed: they give this to the police freely.</p>
+        <p className="muted">{offer.onSite ? "No legal basis needed: anyone may look around there." : "No legal basis needed: they give this to the police freely."}</p>
       ) : (
         <label>
           Legal basis{" "}
@@ -286,12 +314,13 @@ function Basis({ session, offer, bases, basis, setBasisKey, citations, setCitati
           </select>
         </label>
       )}
+      {basis?.granted && basis.kind === "warrant" && <p className="muted">The court has granted this: go ahead.</p>}
       {askSomeone && <p className="muted">Someone may also agree to it in an interview: ask for their consent.</p>}
       {basis?.minCitations !== undefined && (
         <fieldset>
           <legend>Records to cite</legend>
           <p className="muted">
-            Cite at least {basis.minCitations} record(s) that connect this to your case. A plain lookup doesn't count.
+            {offer.id === ARREST ? `Cite at least ${basis.minCitations} records about them that show what they did.` : `Cite at least ${basis.minCitations} record(s) that connect this to your case.`} A plain lookup doesn't count.
           </p>
           {citations.length > 0 && (
             <ul className="to-show" aria-label="Cited records">
@@ -325,7 +354,7 @@ function Basis({ session, offer, bases, basis, setBasisKey, citations, setCitati
 function costHint(o: ActionOffer): string {
   const parts = [formatDuration(o.timeCost)];
   if (o.onSite) parts.push("+ travel");
-  if (o.processingTime !== undefined) parts.push(`· results ${formatDuration(o.processingTime)} later`);
+  if (o.processingTime) parts.push(`· results ${formatDuration(o.processingTime)} later`);
   return parts.join(" ");
 }
 
@@ -347,7 +376,8 @@ export function noteText(session: Session, n: ResultNote): string {
       return "No records found.";
     case "granted": {
       const who = n.by === "court" ? "The court granted it." : "They agreed.";
-      return n.readyAt === undefined ? who : `${who} The records will arrive at ${session.formatTime(n.readyAt)}.`;
+      if (n.standing) return `${who} You can go ahead whenever you are ready: pick the action again.`;
+      return n.readyAt === undefined ? who : `${who} What comes of it arrives at ${session.formatTime(n.readyAt)}.`;
     }
     case "denied":
       return DENIED[n.reason];
@@ -356,5 +386,15 @@ export function noteText(session: Session, n: ResultNote): string {
       return `You asked for ${n.doors} ${n.doors === 1 ? "person" : "people"}. ${n.answered} answered, and ${n.told === 0 ? "nobody" : n.told} had something to say.${n.answered < n.doors ? " Others may be in at another time." : ""}`;
     case "private_account":
       return "This account shows its posts only to its own connections.";
+    case "private_place":
+      return "This is a private place: you saw it from outside. Going in takes consent, a warrant or an emergency.";
+    case "nothing_found":
+      return "Nobody was there, and nothing that matters turned up.";
+    case "search_empty":
+      return "The search found nothing. That doesn't rule the area out: more hours, or another kind of unit, may still find something.";
+    case "arrested":
+      return "They are under arrest.";
+    case "not_located":
+      return "They couldn't be found, so nobody was arrested.";
   }
 }

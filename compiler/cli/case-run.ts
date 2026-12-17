@@ -49,6 +49,7 @@ function describe(c: Command): string {
   if (c.type === "timeline_delete") return `timeline: delete ${c.id}`;
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
+  if (c.against) parts.push(`against ${c.against}`);
   if (c.window) parts.push(`[${t(c.window.from)} … ${t(c.window.to)}]`);
   if (c.authorization) parts.push(`(${c.authorization}${c.consentFrom ? ` from ${c.consentFrom}` : ""}${c.citations.length ? `, citing ${c.citations.join(", ")}` : ""})`);
   return parts.join(" ");
@@ -85,8 +86,11 @@ function playerDiff(prev: GameState, next: GameState): string[] {
       out.push(`tip          ${t(item.at)}  from ${String(tip["from"] ?? "an unknown number")}${tip["name"] ? ` (${String(tip["name"])})` : ""}: “${String(tip["tip"])}”`);
       continue;
     }
-    out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)${item.notes.map((n) => `; ${n.code}${n.code === "denied" ? ` (${n.reason})` : ""}`).join("")}`);
+    out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)${item.notes.map((n) => `; ${n.code}${n.code === "denied" ? ` (${n.reason})` : n.code === "granted" && n.standing ? " (go and do it)" : ""}`).join("")}`);
   }
+  for (const h of next.player.held.slice(prev.player.held.length)) out.push(`taken        ${h.what}`);
+  for (const who of next.player.found.slice(prev.player.found.length)) out.push(`found        ${who}`);
+  for (const x of next.player.custody.slice(prev.player.custody.length)) out.push(`in custody   ${t(x.at)}  ${x.who}`);
   // What was said. The record an interview goes on in is the last one, or the one before a new one.
   next.player.interviews.forEach((i, n) => {
     for (const x of i.exchanges.slice(prev.player.interviews[n]?.exchanges.length ?? 0)) {

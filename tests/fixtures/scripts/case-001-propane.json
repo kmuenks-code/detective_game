@@ -1,5 +1,5 @@
 {
-  "description": "Ruth's alarm code at 23:21 is grounds for her bank records. Her card bought supplies in Harlan County on Day 1 and an emergency propane fill, and the propane company's order book says where it went.",
+  "description": "Ruth's alarm code at 23:21 is grounds for her bank records. Her card bought supplies in Harlan County on Day 1 and an emergency propane fill, and the propane company's order book says where it went: enough for an emergency entry.",
   "commands": [
     {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
     {"type":"interview_end"},
@@ -16,6 +16,7 @@
     {"type":"act","action":"campaign:act.request_business_records","target":"campaign:src.propane_orders","window":{"from":0,"to":800},"authorization":"consent","consentFrom":"campaign:org.harlan_propane"},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},
-    {"type":"act","action":"campaign:act.visit","target":"case-001:loc.kessler_cabin"}
+    {"type":"act","action":"campaign:act.visit","target":"case-001:loc.kessler_cabin"},
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r6_6"]}
   ]
 }

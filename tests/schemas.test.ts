@@ -154,7 +154,7 @@ describe("CaseSave", () => {
     // A version-1 save (before milestone 6) is upgraded: no bake hash, an empty timeline.
     bad(CaseSave, save);
     const parsed = CaseSave.parse(migrateSave(JSON.parse(JSON.stringify(save))));
-    expect(parsed).toMatchObject({ schemaVersion: 4, caseHash: null });
+    expect(parsed).toMatchObject({ schemaVersion: 5, caseHash: null });
     expect(parsed.player.timeline).toEqual([]);
     expect(parsed.player.log[0]!.citations).toEqual([]); // defaults filled
     expect(Rng.fromState(parsed.rng).next()).toBe(Rng.fromState(rng.getState()).next());
@@ -168,7 +168,10 @@ describe("CaseSave", () => {
     const back = { seq: 0, actionId: "campaign:act.request_footage", at: 130, evidence: [], notes: [] };
     const v4 = CaseSave.parse(migrateSave({ ...save, schemaVersion: 3, caseHash: "abc", player: { ...save.player, inbox: [back] } }));
     expect(v4.player.inbox).toMatchObject([{ kind: "request", seq: 0 }]);
-    bad(CaseSave, migrateSave({ ...save, schemaVersion: 5, caseHash: "abc" }));
+    // A version-4 save (before milestone 8f): nobody found, nothing held, nobody arrested.
+    const v5 = CaseSave.parse(migrateSave({ ...save, schemaVersion: 4, caseHash: "abc", player: { ...save.player, inbox: [{ ...back, kind: "request" }] } }));
+    expect(v5.player).toMatchObject({ authorities: [], found: [], held: [], custody: [] });
+    bad(CaseSave, migrateSave({ ...save, schemaVersion: 6, caseHash: "abc" }));
     expect(migrateSave("not a save")).toBe("not a save");
   });
 });

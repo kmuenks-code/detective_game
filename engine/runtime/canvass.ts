@@ -12,6 +12,7 @@ import { COVERS, LIVES_AT, PART_OF, PRIVATE } from "../subsystems/core.vocab";
 import { INTERVIEWS_ID } from "../subsystems/interviews";
 import { storyLog } from "../subsystems/phone";
 import { partsOf } from "../subsystems/places";
+import { arrestedAt } from "./custody";
 import { Talk, busyBetween, isAway, isUnwilling } from "./conversation";
 import * as talk from "./interview";
 import type { Sim } from "./sim";
@@ -89,7 +90,7 @@ export function canvass(sim: Sim, target: Thing, seq: number, from: GameTime): {
   const story = storyLog(sim.resolverWorld());
   const died = deathsIn([...b.events, ...sim.s.world.appendedEvents]);
   const isIn = ({ who, works }: Found): boolean => {
-    if ((died.get(who.id) ?? now) < now || isAway(sim, who) || isUnwilling(sim, who) || busyBetween(sim, who.id, from, now)) return false;
+    if ((died.get(who.id) ?? now) < now || arrestedAt(sim, who.id) !== undefined || isAway(sim, who) || isUnwilling(sim, who) || busyBetween(sim, who.id, from, now)) return false;
     for (let t = from; t <= now; t += KNOCKS) if ((works ? life.atWork(who.id, t) : life.atHome(who.id, t, story)) !== false) return true;
     return false;
   };

@@ -1,0 +1,13 @@
+{
+  "description": "Ruth's car passed the County Road 14 junction the night Daniel vanished. A team sent over the woods there finds a cabin used lately. What they report is the record cited for the emergency.",
+  "commands": [
+    {"type":"act","action":"campaign:act.find_person","query":{"name":"Kessler"}},
+    {"type":"act","action":"campaign:act.vehicles_by_owner","target":"case-001:char.ruth"},
+    {"type":"act","action":"campaign:act.search_plate_reads","query":{"plate":"DWT-5619"},"window":{"from":-2640,"to":0}},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.cr14_junction"},
+    {"type":"act","action":"campaign:act.area_search","target":"case-001:loc.cr14_woods","query":{"unit":"ground_team","hours":"4"}},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r4_2"]}
+  ]
+}

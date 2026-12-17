@@ -50,6 +50,8 @@ export interface ActionTargetOffer {
   travelMinutes?: number;
   /** For actions with `authorization`: every basis open to the player for this target. `none` alone: it needs none. */
   bases?: BasisOffer[];
+  /** For actions that compare two things: what this one can be compared with. */
+  against?: EntityId[];
 }
 
 /** An action the player can take now, as the UI shows it. Contains no hidden data. */
@@ -107,6 +109,10 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     entityNotes: {},
     interviews: [],
     consents: [],
+    authorities: [],
+    found: [],
+    held: [],
+    custody: [],
   };
   const state: GameState = {
     caseId: b.manifest.id,
@@ -255,6 +261,10 @@ export function availableActions(rt: Runtime, state: GameState): ActionOffer[] {
         const e = b.entities.get(id);
         if (!e || !s.targetMatches(a, e)) continue;
         const target: ActionTargetOffer = { id, ...(a.authorization ? { bases: basesFor(s, a, e) } : {}) };
+        if (a.params.against) {
+          target.against = state.player.knownEntities.filter((x) => s.fits(a.params.against, b.entities.get(x)!) && s.pairs(a, id, x));
+          if (target.against.length === 0) continue;
+        }
         if (a.onSite) {
           const site = s.siteFor(e);
           if (!site) continue;

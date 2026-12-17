@@ -23,6 +23,8 @@ export interface ConditionContext {
   entityLocation(id: EntityId): LocId | undefined;
   campaignFlag(id: FlagId): boolean;
   stance(id: CharId, axis: StanceAxis): number;
+  personFound(id: CharId): boolean;
+  inCustody(id: CharId): boolean;
 }
 
 export interface HistoryWindow {
@@ -87,6 +89,8 @@ export function evaluate(cond: Condition, ctx: ConditionContext): boolean {
     const v = ctx.stance(character, axis);
     return (atLeast === undefined || v >= atLeast) && (below === undefined || v < below);
   }
+  if ("personFound" in cond) return ctx.personFound(cond.personFound);
+  if ("inCustody" in cond) return ctx.inCustody(cond.inCustody);
 
   return assertNever(cond);
 }

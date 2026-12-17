@@ -317,10 +317,12 @@ Every subsystem follows the same pattern: **entities + world events → a resolv
   - Each search costs time and has a chance of finding what's there, based on terrain, weather, resource type and how much effort is spent. Searches never turn up something that isn't there, but a search that finds nothing never proves the area is empty.
   - Searching an area again with a different resource can find what an earlier search missed.
   - Without this, finding the person would come down to a single guess.
+  - *How it was built (8f):* units, hours and an area, with no map screen. Chances depend on terrain, unit and weather, and are fixed at bake, so reloading changes nothing. A building found this way can be cited to go in.
 - **Social media:** fictional platforms (photo, network, public-post, community-group). Posts, comments, tags, follower graphs, EXIF-like metadata, edit and delete history. Screenshots and reposts by others can preserve deleted content.
 - **Financial:** transactions for an account (time, merchant, amount, location). Business payments and deposits for organizations. Account records need a subpoena.
 - **Interviews:** see §6.4. Includes phone interviews with people out of town.
 - **Physical/forensic:** objects at locations; scene examination; lab analysis is async; results carry chain-of-custody reliability. Lab comparison is a generic action: compare item A against reference B (e.g. a trace sample against a relative's reference sample).
+  - *How it was built (8f):* a visit shows only what is in plain view, and only the outside of a private place. Going in, searching, and taking things are actions of their own, with their own legal basis. The lab is never wrong. Chain-of-custody reliability isn't built: every record of a kind has the same reliability, and how a thing was obtained is tracked as proper or improper.
 
 **Tier 2: extensions (add when a case needs them; mostly new sources for existing subsystems)**
 
@@ -346,6 +348,9 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
   - *Consent without authority carries no verdict.* The record shows who consented. That it was improper stays hidden until the debrief.
   - *Consent has to be asked for*, of a person in an interview or of the organization, unless the source is marked open.
   - *An unjustified emergency claim works*, but is secretly flagged and can't support a finding.
+  - *Going into a place in an emergency takes one real record connected to it* (8f, decided 2026-12-16). A plain lookup such as a deed is refused. No record is needed where the player can see the tie, such as the missing person's own home.
+  - *An arrest takes two records about the person, at least one properly obtained and showing something they really did* (8f, decided 2026-12-16). Otherwise the court says only that it isn't enough.
+  - *An arrest has natural consequences and no others* (8f, decided 2026-12-16): the person can be interviewed in custody, and what they would have done later doesn't happen.
   - Details: `docs/CASE_AUTHORING.md` §19.
 
 ### 6.4 Interviews (text-first, deterministic)
@@ -481,7 +486,8 @@ Each milestone should end with something runnable and with tests.
      - Open for milestone 10: how a finding counts something that isn't there (no ticket, no card use), since every record comes from an event.
    - **8d (built).** Deeds, business registrations, professional licenses, court filings, and public filings declared as data; police reports, calls, tickets, tows and warrants, searched by person, vehicle or place. Decided 2026-12-16: public registers need no legal basis but cost time; deeds, registrations and licenses can't be cited to a court; everyone in town has ordinary ones.
    - **8e (built).** Social media, the tip line, the canvass and media appeals, with ordinary posts and tips made on request. Decided 2026-12-16: whoever lives or works at a place and is in answers a canvass; a tip can't be cited to a court, the caller's statement can; a deleted post survives in shares of it and with the platform, which gives it up under a warrant.
-   - **8f.** Physical and lab, searches, emergency entry, and a generic arrest action. Ends with a walk through the whole evidence map of Case 001 and a scripted run from T0 to the rescue.
+   - **8f (built).** Going in, searching and collecting, the lab, reading a phone, search units, emergency entry and arrests. Every row of Case 001's evidence map plays except Ruth's own words (milestone 11), and a scripted run goes from T0 to Full resolution (`docs/cases/case-001-m8f-report.md`).
+     - Open for milestone 10: finding Daniel ends the case, so arrests after the rescue wait for the submission flow.
 9. **Board and notebook.**
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.

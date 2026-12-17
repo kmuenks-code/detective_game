@@ -1,0 +1,15 @@
+{
+  "entities": [
+    { "id": "case-000:obj.glove", "kind": "object", "attrs": { "name": "Work glove" }, "links": [{ "rel": "inside", "to": "case-000:veh.van" }, { "rel": "came_from", "to": "case-000:char.employee" }] },
+    { "id": "case-000:obj.ledger", "kind": "object", "attrs": { "name": "Bakery ledger" }, "links": [{ "rel": "owned_by", "to": "case-000:char.owner" }], "initialLocation": "case-000:loc.bakery" },
+    { "id": "case-000:obj.spare_key", "kind": "object", "attrs": { "name": "Spare van key", "needsSearch": true }, "initialLocation": "case-000:loc.employee_home" },
+
+    { "id": "case-000:loc.river_bank", "kind": "location", "attrs": { "name": "River bank", "terrain": "fields" }, "links": [{ "rel": "reached_by", "to": "case-000:loc.river_lot" }, { "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:loc.boat_shed", "kind": "location", "attrs": { "name": "Boat shed", "private": true }, "links": [{ "rel": "part_of", "to": "case-000:loc.river_bank" }, { "rel": "reached_by", "to": "case-000:loc.river_lot" }, { "rel": "served_by", "to": "case-000:src.tower_river" }] },
+    { "id": "case-000:obj.number_plate", "kind": "object", "attrs": { "name": "Bent number plate" }, "initialLocation": "case-000:loc.river_bank" }
+  ],
+  "travel": [
+    { "between": ["case-000:loc.river_lot", "case-000:loc.river_bank"], "minutes": 5 },
+    { "between": ["case-000:loc.river_lot", "case-000:loc.boat_shed"], "minutes": 6 }
+  ]
+}

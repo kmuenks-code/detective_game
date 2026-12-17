@@ -33,8 +33,9 @@ export const TopicDef = z
      */
     open: z.boolean().default(false),
     /**
-     * Asks for consent to have the subject's records (DESIGN §6.3). Offered for known sources whose
-     * records can be had by consent. The answer comes from who may, or would, hand them over, not
+     * Asks for consent (DESIGN §6.3): to have the subject's records, to search it, or to take it.
+     * Offered for what the player knows that can be had by consent. Without a subject it is about the
+     * person asked (a sample from them). The answer comes from who may, or would, agree to it, not
      * from knowledge.
      */
     consent: z.boolean().default(false),
@@ -48,7 +49,7 @@ export const TopicDef = z
     if (!t.subject && has("subject")) bad("ask", "{subject} needs `subject`: the kinds the player can pick");
     if (t.window !== (has("from") && has("to"))) bad("ask", "A question with a window uses both {from} and {to}, and only such a question does");
     if (t.open && !t.subject) bad("open", "An open question needs a subject");
-    if (t.consent && (t.open || t.window || !t.subject)) bad("consent", "A request for consent has a subject (what is asked for), and is neither open nor about a time window");
+    if (t.consent && (t.open || t.window)) bad("consent", "A request for consent is neither open nor about a time window");
   });
 export type TopicDef = z.infer<typeof TopicDef>;
 

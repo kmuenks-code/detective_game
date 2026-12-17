@@ -1,5 +1,6 @@
 import type { BakedCase } from "../../engine/bake/bake";
 import { checkAccounts } from "./accounts";
+import { checkCustody } from "./custody";
 import { checkDeaths } from "./deaths";
 import { checkGenerated } from "./generated";
 import { checkKnowledge } from "./knowledge";
@@ -24,6 +25,7 @@ export const VALIDATORS: readonly (readonly [string, Validator])[] = [
   ["deaths", checkDeaths],
   ["accounts", checkAccounts],
   ["social", checkSocial],
+  ["custody", checkCustody],
   ["noise", checkNoise],
   ["generated", checkGenerated],
   ["travel", checkTravel],

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass and background.social are placeholders for what callers, neighbors and people online say.",
+  "notes": "PROVISIONAL. search (units, chances, weather), requestTimes.lab_comparison and requestTimes.arrest are DRAFT (milestone 8f). Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass and background.social are placeholders for what callers, neighbors and people online say.",
   "retention": {
     "cctv": 43200,
     "plate_reader": 43200,
@@ -29,7 +29,10 @@
     "social_records": 360,
     "subpoena": 240,
     "warrant": 180,
-    "organization_consent": 240
+    "organization_consent": 240,
+    "lab_comparison": 720,
+    "arrest": 60,
+    "area_search": 0
   },
   "actionTimes": {
     "visit": 20,
@@ -51,12 +54,19 @@
     "court_search": 30,
     "filing_search": 30,
     "ticket_check": 10,
-    "institution_check": 20
+    "institution_check": 20,
+    "enter_place": 15,
+    "search_place": 60,
+    "search_vehicle": 30,
+    "collect_item": 15,
+    "reference_sample": 20,
+    "read_phone": 60
   },
   "legal": {
     "justification": {
       "subpoena": { "minCitations": 1 },
-      "warrant": { "minCitations": 2 }
+      "warrant": { "minCitations": 2 },
+      "exigent": { "minCitations": 1 }
     }
   },
   "travel": {
@@ -78,6 +88,9 @@
     "institutional": 0.95,
     "social": 0.95,
     "tips": 0.5,
+    "physical": 0.98,
+    "lab": 0.99,
+    "search_ops": 0.95,
     "witness": 0.7
   },
   "reliabilityBands": [
@@ -109,6 +122,24 @@
   "tips": {
     "appealMinutes": 2880,
     "appealTimes": 3
+  },
+  "search": {
+    "units": { "ground_team": 2, "dogs": 1, "drone": 1 },
+    "hours": [2, 4, 8],
+    "chance": {
+      "woods": { "ground_team": 0.15, "dogs": 0.25, "drone": 0.08 },
+      "fields": { "ground_team": 0.25, "dogs": 0.25, "drone": 0.4 },
+      "water": { "ground_team": 0.1, "dogs": 0.15, "drone": 0.2 },
+      "built_up": { "ground_team": 0.2, "dogs": 0.2, "drone": 0.1 }
+    },
+    "weather": {
+      "clear": {},
+      "overcast": {},
+      "rain": { "ground_team": 0.8, "dogs": 0.6, "drone": 0.5 },
+      "snow": { "ground_team": 0.6, "dogs": 0.5, "drone": 0 },
+      "hard_freeze": { "ground_team": 0.7, "dogs": 0.8, "drone": 0.3 }
+    },
+    "recentMinutes": 10080
   },
   "interviews": {
     "timeRounding": 15,
@@ -181,7 +212,9 @@
       { "id": "campaign:topic.state_of_mind", "label": "How someone seemed lately", "ask": "How has {subject} seemed to you lately?", "subject": ["character"] },
       { "id": "campaign:topic.left_anything", "label": "Anything someone left with them", "ask": "Did {subject} leave anything with you?", "subject": ["character"] },
       { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true },
-      { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source", "phone", "social_account"], "consent": true }
+      { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source", "phone", "social_account"], "consent": true },
+      { "id": "campaign:topic.consent_search", "label": "Consent to a search, or to take something", "ask": "Would you let us look through this, and take what we need: {subject}?", "subject": ["object", "location", "vehicle"], "consent": true },
+      { "id": "campaign:topic.consent_sample", "label": "Consent to a sample from them", "ask": "Would you give us a sample, for the lab to compare?", "consent": true }
     ]
   },
   "noise": {

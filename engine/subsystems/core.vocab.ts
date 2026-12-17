@@ -25,6 +25,8 @@ export const RELOCATED = "entity_relocated";
 export const OUT_OF_AREA = "outOfArea";
 export const OUT_OF_SIGHT = "outOfSight";
 export const SPOKEN_AS = "spokenAs";
+/** From a place to the point everyone passes on the way there. */
+export const REACHED_BY = "reached_by";
 
 /** Character attributes that describe a person in records. */
 export const PERSON_ATTR = { height: "heightCm", weight: "weightKg", build: "build", address: "homeAddress" } as const;
@@ -58,6 +60,7 @@ export const CORE_VOCABULARY: Vocabulary = {
   links: {
     [COVERS]: { from: ["source"], to: ["location"], connects: true, doc: "A camera or reader records what happens at this place." },
     [PART_OF]: { from: ["location", "organization"], to: ["location", "organization"], single: true, doc: "A smaller place inside a larger one; a branch of an organization." },
+    [REACHED_BY]: { from: ["location"], to: ["location"], single: true, connects: true, doc: "The only way to this place passes that point (a turn-off, a bridge), so a record of who passed there is grounds for going in here. Only for places with one way in: whoever passes there counts." },
     located_at: { from: ["organization", "object", "property"], to: ["location"], single: true, connects: true, doc: "Where an organization or thing is." },
     owned_by: { from: ["phone", "object", "social_account", "property", "source", "vehicle"], to: ["character", "organization"], single: true, connects: true, doc: "Who owns it." },
     [LIVES_AT]: { from: ["character"], to: ["location", "source"], single: true, doc: "Where they live: a place in the case, or just the cell tower whose area it is in. Their phone spends the night there. Drawn when left out." },
@@ -104,7 +107,7 @@ export const CORE_VOCABULARY: Vocabulary = {
     vehicle_taken: colocated("Someone takes a vehicle."),
     meeting: colocated("People meet in person.", { living: true }),
     conversation: colocated("People talk in person.", { living: true }),
-    struggle: colocated("A physical fight or assault."),
+    struggle: colocated("A physical fight or assault. Like any event at a place, it can leave `payload.scene`: what whoever goes in or searches there sees of it."),
     loading: colocated("Someone or something is loaded into a vehicle."),
     taken: colocated("Someone takes things (keys, a phone, a wallet)."),
     held: colocated("Someone is kept at a place against their will.", { living: true }),
@@ -116,9 +119,9 @@ export const CORE_VOCABULARY: Vocabulary = {
     sale: colocated("Something is sold in person.", { living: true }),
     photograph: colocated("Someone takes photographs.", { living: true }),
     after_hours_presence: colocated("Someone stays at a workplace after closing.", { living: true }),
-    search: colocated("Someone searches a place.", { living: true }),
+    search: colocated("Someone searches a place. `payload.scene` is what they left it looking like, for whoever goes in.", { living: true }),
     strike: colocated("An attack on someone (a case's escalation endpoint)."),
-    document_prepared: colocated("Someone prepares a document or package.", { living: true }),
+    document_prepared: colocated("Someone prepares a document or package. With the thing among the actors, `payload.contents` is what it says: shown once the police have it.", { living: true }),
     letter_received: colocated("Someone receives a letter.", { living: true }),
     announcement: colocated("An announcement made in person (a promotion, a schedule).", { living: true }),
     shift_missed: colocated("Someone fails to show up for a work shift (logged where they were expected)."),

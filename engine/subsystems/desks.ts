@@ -5,8 +5,8 @@
  * subsystem lands on the right desk with no UI code. The order here is the order the UI shows.
  */
 export const DESKS = [
-  { id: "field", label: "Field", doc: "Going places: visits and canvassing, and later searches and forensics." },
-  { id: "people", label: "People", doc: "Talking to people: interviews." },
+  { id: "field", label: "Field", doc: "Going places: visits, canvassing, searches, and what the lab makes of what they bring." },
+  { id: "people", label: "People", doc: "Talking to people: interviews, and arrests." },
   { id: "vehicles", label: "Vehicles / DMV", doc: "Registrations, driver's licenses and plate readers." },
   { id: "cameras", label: "Cameras", doc: "CCTV footage." },
   { id: "phones", label: "Phones & Digital", doc: "Phone records, location data, social media." },

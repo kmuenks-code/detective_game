@@ -12,6 +12,85 @@
       "resolve": "visit"
     },
     {
+      "id": "campaign:act.enter_place",
+      "label": "Enter a private place",
+      "subsystem": "physical",
+      "timeCost": { "rule": "enter_place" },
+      "target": { "kinds": ["location"], "attrs": { "private": true } },
+      "onSite": true,
+      "authorization": { "kinds": ["consent", "warrant", "exigent"], "citesEmergency": true },
+      "resolve": "enter_place"
+    },
+    {
+      "id": "campaign:act.search_place",
+      "label": "Search a place",
+      "subsystem": "physical",
+      "timeCost": { "rule": "search_place" },
+      "target": { "kinds": ["location"], "lacks": ["terrain"] },
+      "onSite": true,
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "search_place"
+    },
+    {
+      "id": "campaign:act.search_vehicle",
+      "label": "Search a vehicle",
+      "subsystem": "physical",
+      "timeCost": { "rule": "search_vehicle" },
+      "target": { "kinds": ["vehicle"] },
+      "onSite": true,
+      "authorization": { "kinds": ["consent", "warrant", "exigent"], "citesEmergency": true },
+      "resolve": "search_vehicle"
+    },
+    {
+      "id": "campaign:act.collect_item",
+      "label": "Collect an item",
+      "subsystem": "physical",
+      "timeCost": { "rule": "collect_item" },
+      "target": { "kinds": ["object"], "held": false },
+      "onSite": true,
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "collect_item"
+    },
+    {
+      "id": "campaign:act.reference_sample",
+      "label": "Take a reference sample",
+      "subsystem": "physical",
+      "timeCost": { "rule": "reference_sample" },
+      "target": { "kinds": ["character", "vehicle"] },
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "reference_sample"
+    },
+    {
+      "id": "campaign:act.lab_compare",
+      "label": "Compare in the lab",
+      "subsystem": "physical",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "lab_comparison" },
+      "target": { "kinds": ["object"], "held": true },
+      "params": { "against": { "kinds": ["character", "vehicle", "phone", "object"], "held": true } },
+      "resolve": "lab_compare"
+    },
+    {
+      "id": "campaign:act.area_search",
+      "label": "Send out search units",
+      "subsystem": "search_ops",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "area_search" },
+      "target": { "kinds": ["location"], "has": ["terrain"] },
+      "params": { "query": "search_units" },
+      "resolve": "area_search"
+    },
+    {
+      "id": "campaign:act.arrest",
+      "label": "Arrest someone",
+      "subsystem": "arrest",
+      "timeCost": { "rule": "request_filing" },
+      "processingTime": { "rule": "arrest" },
+      "target": { "kinds": ["character"] },
+      "authorization": { "kinds": ["warrant"], "needsCharge": true },
+      "resolve": "arrest"
+    },
+    {
       "id": "campaign:act.interview",
       "label": "Interview",
       "subsystem": "interviews",
@@ -250,6 +329,16 @@
       "params": { "window": true },
       "authorization": { "kinds": ["consent", "warrant"] },
       "resolve": "text_wording"
+    },
+    {
+      "id": "campaign:act.read_phone",
+      "label": "Read a recovered phone",
+      "subsystem": "phone",
+      "timeCost": { "rule": "read_phone" },
+      "target": { "kinds": ["phone"], "held": true },
+      "params": { "window": true },
+      "authorization": { "kinds": ["consent", "warrant"] },
+      "resolve": "read_phone"
     },
     {
       "id": "campaign:act.ping_phone",

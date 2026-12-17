@@ -1,0 +1,26 @@
+{
+  "description": "The court is shown two calls that have nothing to do with Wade. It says only that it isn't enough. Nothing changes: the strike comes when it always would.",
+  "commands": [
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
+    {"type":"interview_ask","topic":"campaign:topic.left_anything","subject":"case-001:char.daniel"},
+    {"type":"interview_ask","topic":"campaign:topic.consent_search","subject":"case-001:obj.envelope"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.collect_item","target":"case-001:obj.envelope","authorization":"consent","consentFrom":"case-001:char.erin"},
+    {"type":"act","action":"campaign:act.visit","target":"campaign:loc.hollis_drug"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.gary"},
+    {"type":"interview_ask","topic":"campaign:topic.consent","subject":"campaign:src.hollis_alarm"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.request_access_log","target":"campaign:src.hollis_alarm","window":{"from":-9120,"to":-1560},"authorization":"consent","consentFrom":"case-001:char.gary"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.numbers_of","target":"case-001:char.ruth"},
+    {"type":"act","action":"campaign:act.request_call_records","target":"case-001:phone.ruth","window":{"from":-9120,"to":0},"authorization":"subpoena","citations":["case-001:ev.r4_75"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"act","action":"campaign:act.business_search","query":{"name":"Pruitt"}},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-5632"}},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-5632"}},
+    {"type":"act","action":"campaign:act.arrest","target":"case-001:char.wade","authorization":"warrant","citations":["case-001:ev.r5_1","case-001:ev.r6_1"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","minutes":3402}
+  ]
+}

@@ -54,6 +54,7 @@ export function People({ session, player, selected, setSelected, onShowRecords, 
 function Page({ session, player, page, onShowRecords, onInvolving }: { page: PersonPage } & Pick<Props, "session" | "player" | "onShowRecords" | "onInvolving">) {
   const [notes, setNotes] = useState(page.notes);
   const [errors, setErrors] = useState<string[]>([]);
+  const custody = player.custody.find((c) => c.who === page.id);
   const save = () => {
     if (notes === page.notes) return;
     const r = session.setNote(page.id, notes);
@@ -67,6 +68,7 @@ function Page({ session, player, page, onShowRecords, onInvolving }: { page: Per
           all records
         </button>
       </div>
+      {custody && <p className="custody">In custody since {session.formatTime(custody.at)}</p>}
       {page.sections.map((s) => (
         <section key={s.id} aria-label={s.label}>
           <h3>{s.label}</h3>

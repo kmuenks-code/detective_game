@@ -351,6 +351,13 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     if (ch.initialLocation) refAt(l, ch.initialLocation, ["initialLocation"]);
     if (ch.profile.job) refAt(l, ch.profile.job, ["profile", "job"]);
     ch.profile.routine.forEach((r, i) => refAt(l, r.location, ["profile", "routine", i, "location"]));
+    ch.charges?.forEach((x, i) =>
+      x.facts.forEach((f, j) => {
+        refAt(l, f, ["charges", i, "facts", j]);
+        const at = place(l, ["charges", i, "facts", j]);
+        if (facts.get(f)?.truth === false) err(at.file, at.path, `A charge is made up of true facts; "${f}" is false`);
+      }),
+    );
     ch.secrets.forEach((s, i) => refAt(l, s.factId, ["secrets", i, "factId"]));
     ch.knowledge.forEach((k, i) => knowledgeEntry(ch.id, k, l.file, [...l.path, "knowledge", i]));
     for (const key of ["refuses", "unreachable"] as const) {
@@ -436,6 +443,7 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
   for (const { value: r, file, path } of c.rules) {
     if (r.owner) ref(r.owner, file, [...path, "owner"]);
     cond(r.trigger, file, [...path, "trigger"]);
+    if (r.unless) cond(r.unless, file, [...path, "unless"]);
     effects(r.effects, file, [...path, "effects"]);
   }
 

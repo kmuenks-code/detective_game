@@ -1,5 +1,6 @@
 import type { Resolver } from "../runtime/resolvers";
 import { ACCESS_LOGS_SUBSYSTEM } from "./access-logs";
+import { ARREST_SUBSYSTEM } from "./arrest";
 import { BUSINESS_RECORDS_SUBSYSTEM } from "./business-records";
 import type { CaseVocabulary } from "./case-vocabulary";
 import { CCTV_SUBSYSTEM } from "./cctv";
@@ -12,8 +13,10 @@ import { INTERVIEWS } from "./interviews";
 import { LICENSES_SUBSYSTEM } from "./licenses";
 import { LOCATION_SUBSYSTEM } from "./location-data";
 import { PHONE_SUBSYSTEM } from "./phone";
+import { PHYSICAL_SUBSYSTEM } from "./physical";
 import { POLICE_SUBSYSTEM } from "./police";
 import { PUBLIC_SUBSYSTEM } from "./public-records";
+import { SEARCH_OPS_SUBSYSTEM } from "./search-ops";
 import { SOCIAL_SUBSYSTEM } from "./social";
 import { MEDIA, TIPS_SUBSYSTEM } from "./tips";
 import { TRAVEL_SUBSYSTEM } from "./travel";
@@ -26,7 +29,7 @@ import { IMPLEMENTED_SUBSYSTEMS } from "./vocabulary";
  * not built yet register only their vocabulary (planned.vocab.ts).
  */
 export const SUBSYSTEMS: Readonly<Record<string, SubsystemDef>> = Object.fromEntries(
-  [FIELD, INTERVIEWS, CANVASS_SUBSYSTEM, SOCIAL_SUBSYSTEM, MEDIA, TIPS_SUBSYSTEM, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, PUBLIC_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM].map((s) => [s.id, s]),
+  [FIELD, INTERVIEWS, CANVASS_SUBSYSTEM, SOCIAL_SUBSYSTEM, MEDIA, TIPS_SUBSYSTEM, CCTV_SUBSYSTEM, VEHICLES_SUBSYSTEM, LICENSES_SUBSYSTEM, POLICE_SUBSYSTEM, PUBLIC_SUBSYSTEM, BUSINESS_RECORDS_SUBSYSTEM, ACCESS_LOGS_SUBSYSTEM, PHONE_SUBSYSTEM, LOCATION_SUBSYSTEM, FINANCIAL_SUBSYSTEM, TRAVEL_SUBSYSTEM, INSTITUTIONAL_SUBSYSTEM, PHYSICAL_SUBSYSTEM, SEARCH_OPS_SUBSYSTEM, ARREST_SUBSYSTEM].map((s) => [s.id, s]),
 );
 
 /** Fixed order for bake-time derived events. */
@@ -36,8 +39,8 @@ for (const id of IMPLEMENTED_SUBSYSTEMS) if (!SUBSYSTEMS[id]) throw new Error(`S
 
 for (const s of Object.values(SUBSYSTEMS)) {
   if (!DESKS.some((d) => d.id === s.desk)) throw new Error(`Subsystem "${s.id}" names unknown desk "${s.desk}"`);
-  for (const key of Object.keys({ ...s.personChecks, ...s.nameChecks })) {
-    if (!s.resolvers[key]) throw new Error(`${s.id}: personChecks or nameChecks names resolver "${key}", which it doesn't have`);
+  for (const key of Object.keys({ ...s.personChecks, ...s.nameChecks, ...s.pairs })) {
+    if (!s.resolvers[key]) throw new Error(`${s.id}: personChecks, nameChecks or pairs names resolver "${key}", which it doesn't have`);
   }
   for (const [subtype, spec] of Object.entries(s.evidence)) {
     for (const a of spec.about ?? []) {

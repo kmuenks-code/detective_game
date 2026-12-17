@@ -3,12 +3,14 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { EvidenceView } from "../model/evidence";
 import { PhoneLife } from "../generators/phone-life";
-import { parseId, type CharId, type EntityId } from "../model/ids";
+import { parseId, type CharId, type EntityId, type EvId } from "../model/ids";
 import { DECISION_TIMES, RELEASE_ATTR, type AuthorizationKind, type ImproperReason } from "../model/legal";
-import type { ActionLogEntry, ResultNote } from "../model/state";
+import type { ActionLogEntry, Authority, ResultNote } from "../model/state";
 import type { QueryContext } from "../query/context";
 import { involvement } from "../query/run";
-import { PART_OF } from "../subsystems/core.vocab";
+import { LIVES_AT, PART_OF, PRIVATE } from "../subsystems/core.vocab";
+import { partsOf } from "../subsystems/places";
+import { REGISTERED_TO } from "../subsystems/vehicles.vocab";
 import { evidenceSpec } from "../subsystems/registry";
 import type { ActCommand } from "./commands";
 import { knownContext } from "./known";
@@ -23,8 +25,11 @@ import type { Sim } from "./sim";
  *             records show who consented, but conditions see them as `improper`.
  *   subpoena, warrant   a court decides later. Enough of the records cited must count as grounds
  *             (plain lookups don't) and be about the target or whoever is tied to it.
- *   exigent   works at once. If nobody in danger (manifest `exigency`) is tied to the target, the
- *             records are `improper`.
+ *   exigent   works at once. If nobody in danger (manifest `exigency`) is tied to the target, or is
+ *             there, the records are `improper`. Going into a place also takes records to cite.
+ *
+ * Something done on site under a court's or an organization's leave takes two steps: the player asks
+ * for it, and once it is granted (PlayerState.authorities) goes and does it.
  *
  * A decision is made on what the player knows: a refusal never hints at a link they haven't found.
  */
@@ -34,17 +39,38 @@ type Thing = Entity | Character;
 const isCourt = (k: AuthorizationKind | undefined): k is "subpoena" | "warrant" => k === "subpoena" || k === "warrant";
 
 /** Whether an action on this target needs any basis at all. */
-export function needsBasis(action: ActionDef, target: Thing | undefined): boolean {
+export function needsBasis(sim: Sim, action: ActionDef, target: Thing | undefined): boolean {
   if (!action.authorization) return false;
-  return !(target?.kind === "source" && target.attrs[RELEASE_ATTR] === "open");
+  if (target?.kind === "source") return target.attrs[RELEASE_ATTR] !== "open";
+  // Public ground, and what lies about on it, is open to the police like to anyone.
+  if (target?.kind === "location") return !isOpenGround(sim, target);
+  const site = siteOfObject(sim, target);
+  return site === undefined || !isOpenGround(sim, sim.b.entities.get(site)!);
+}
+
+/** Where the player saw a thing: leave to go into that place covers what lies there too. */
+const siteOfObject = (sim: Sim, target: Thing | undefined): string | undefined => (target?.kind === "object" ? sim.siteFor(target) : undefined);
+/** What leave for a target can have been given for: the target, or the place it is at. */
+const covering = (sim: Sim, target: Thing): string[] => [target.id, siteOfObject(sim, target)].filter((x) => x !== undefined);
+
+/** The organizations whose premises a place is: those located at it, or at what it is part of. */
+function occupantsOf(sim: Sim, place: Thing): Thing[] {
+  const up = new Set<string>([place.id]);
+  for (const id of up) for (const l of sim.b.entities.get(id)?.links ?? []) if (l.rel === PART_OF) up.add(l.to);
+  return [...sim.b.entities.values()].filter((e) => e.kind === "organization" && e.links.some((l) => l.rel === "located_at" && up.has(l.to)));
+}
+
+/** Ground anyone may look around on: neither a private place nor a business's premises. */
+export function isOpenGround(sim: Sim, place: Thing): boolean {
+  return place.attrs[PRIVATE] !== true && occupantsOf(sim, place).length === 0;
 }
 
 /** Whether consent is ever any use for a thing's records: some action on it can run on consent. */
 export function takesConsent(sim: Sim, e: Thing): boolean {
-  return [...sim.b.actions.values()].some((a) => a.authorization?.kinds.includes("consent") && sim.targetMatches(a, e) && needsBasis(a, e));
+  return [...sim.b.actions.values()].some((a) => a.authorization?.kinds.includes("consent") && sim.targetMatches(a, e) && needsBasis(sim, a, e));
 }
 
-/** Organizations the player knows of that a thing belongs to: its owner, and what that is part of. */
+/** Organizations the player knows of that a thing belongs to (its owner, whose premises it is), and what those are part of. */
 export function keepersOf(sim: Sim, target: Thing): EntityId[] {
   const known = new Set<string>(sim.s.player.knownEntities);
   const seen = new Set<string>();
@@ -56,7 +82,8 @@ export function keepersOf(sim: Sim, target: Thing): EntityId[] {
     if (known.has(id)) out.push(org.id);
     for (const l of org.links) if (l.rel === PART_OF) walk(l.to);
   };
-  for (const l of target.links) if (l.rel === "owned_by") walk(l.to);
+  for (const l of target.links) if (l.rel === "owned_by" || l.rel === REGISTERED_TO) walk(l.to);
+  if (target.kind === "location") for (const org of occupantsOf(sim, target)) walk(org.id);
   return out;
 }
 
@@ -67,8 +94,10 @@ export interface BasisOffer {
   from?: EntityId;
   /** Minutes until a court or an organization answers. */
   minutes?: number;
-  /** For a court: records that must be cited, at least. */
+  /** For a court, or an emergency that takes grounds: records that must be cited, at least. */
   minCitations?: number;
+  /** A court or an organization has already given leave: nothing more to cite or to wait for. */
+  granted?: true;
 }
 
 const minCitations = (sim: Sim, kind: AuthorizationKind) => sim.b.worldRules.legal.justification[kind]?.minCitations ?? 0;
@@ -77,13 +106,18 @@ const decisionTime = (sim: Sim, rule: string) => sim.timeOf({ rule }, sim.b.worl
 
 /** Every basis open to the player for an action on a target now. `[{ kind: "none" }]` when it needs none. */
 export function basesFor(sim: Sim, action: ActionDef, target: Thing | undefined): BasisOffer[] {
-  if (!needsBasis(action, target)) return [{ kind: "none" }];
+  if (!needsBasis(sim, action, target)) return [{ kind: "none" }];
   return action.authorization!.kinds.flatMap((kind): BasisOffer[] => {
-    if (kind === "none" || kind === "exigent") return [{ kind }];
+    if (kind === "none") return [{ kind }];
+    if (kind === "exigent") {
+      const cite = groundsForEmergency(sim, action, target);
+      return [{ kind, ...(cite > 0 ? { minCitations: cite } : {}) }];
+    }
+    if (target && leave(sim, action, target, kind, undefined)) return [{ kind, granted: true }];
     if (isCourt(kind)) return [{ kind, minutes: decisionTime(sim, DECISION_TIMES[kind]), minCitations: minCitations(sim, kind) }];
     if (!target) return [];
-    const given = sim.s.player.consents.filter((c) => c.source === target.id).map((c) => ({ kind, from: c.from }));
-    const orgs = keepersOf(sim, target).map((from) => ({ kind, from, minutes: decisionTime(sim, DECISION_TIMES.organization) }));
+    const given = sim.s.player.consents.filter((c) => covering(sim, target).includes(c.source)).map((c) => ({ kind, from: c.from }));
+    const orgs = keepersOf(sim, target).map((from): BasisOffer => (leave(sim, action, target, kind, from) ? { kind, from, granted: true } : { kind, from, minutes: decisionTime(sim, DECISION_TIMES.organization) }));
     return [...given, ...orgs];
   });
 }
@@ -92,14 +126,21 @@ export function basesFor(sim: Sim, action: ActionDef, target: Thing | undefined)
 export function checkBasis(sim: Sim, action: ActionDef, target: Thing | undefined, cmd: ActCommand): string[] {
   const basis = cmd.authorization;
   const name = `"${action.label}"`;
-  if (!needsBasis(action, target)) {
+  if (!needsBasis(sim, action, target)) {
     if (basis && basis !== "none") return [`${name} needs no legal basis here`];
   } else {
     const { kinds } = action.authorization!;
     if (!basis || (basis === "none" && !kinds.includes("none"))) return [`${name} needs a legal basis (${kinds.join(", ")})`];
     if (!kinds.includes(basis)) return [`${name} can't be done under "${basis}" (allowed: ${kinds.join(", ")})`];
   }
-  if (cmd.citations.length > 0 && !isCourt(basis)) return ["Only a subpoena or a warrant cites records"];
+  const grounds = basis === "exigent" ? groundsForEmergency(sim, action, target) : 0;
+  if (cmd.citations.length > 0 && !isCourt(basis) && !(basis === "exigent" && action.authorization?.citesEmergency)) return ["Only a subpoena or a warrant cites records"];
+  if (grounds > 0) {
+    const held = cmd.citations.filter((id) => Object.hasOwn(sim.s.player.evidence, id));
+    if (connected(sim, action, target!, citable(sim, held)).length < grounds) {
+      return [`${name} in an emergency takes at least ${grounds} record${grounds === 1 ? "" : "s"} connected to the place. A plain lookup doesn't count.`];
+    }
+  }
   if (basis !== "consent") return cmd.consentFrom ? ["Only consent comes from someone"] : [];
   if (!cmd.consentFrom) return [`${name} needs someone's consent: ask a person in an interview, or ask the organization that keeps it`];
   const open = basesFor(sim, action, target).some((b) => b.kind === "consent" && b.from === cmd.consentFrom);
@@ -115,6 +156,65 @@ export function decisionFor(sim: Sim, basis: AuthorizationKind | undefined, from
   return undefined;
 }
 
+/** Who has to answer before this can go ahead, if anyone: nobody once they have given leave for it. */
+export function awaits(sim: Sim, action: ActionDef, target: Thing | undefined, cmd: ActCommand): ReturnType<typeof decisionFor> {
+  if (target && cmd.authorization && leave(sim, action, target, cmd.authorization, cmd.consentFrom)) return undefined;
+  return decisionFor(sim, cmd.authorization, cmd.consentFrom);
+}
+
+/** Leave already given to do things on site at this target. */
+function leave(sim: Sim, action: ActionDef, target: Thing, basis: AuthorizationKind, from: EntityId | undefined): Authority | undefined {
+  if (!action.onSite) return undefined;
+  return sim.s.player.authorities.find((a) => a.subsystem === action.subsystem && covering(sim, target).includes(a.target) && a.basis === basis && a.from === from);
+}
+
+/** The records among these that can be grounds for anything: a plain lookup can't. */
+function citable(sim: Sim, ids: readonly EvId[]): EvidenceView[] {
+  return [...new Set(ids)].map((id) => sim.s.player.evidence[id]!.item).filter((v) => !evidenceSpec(sim.b.vocabulary, v.category, v.subtype)?.reference);
+}
+
+/** Those that are about the target, or whoever the player knows is tied to it. */
+function connected(sim: Sim, action: ActionDef, target: Thing, cited: readonly EvidenceView[]): EvidenceView[] {
+  const ctx = knownContext(sim.b, sim.s.player);
+  const known = new Set<string>(sim.s.player.knownEntities);
+  const tied = tiedTo(sim, target, known);
+  // A case against someone can rest on what their business did.
+  if (action.authorization?.needsCharge) for (const l of target.links) if (["owns", "manages"].includes(l.rel) && known.has(l.to)) tied.add(l.to);
+  // Someone's home is theirs: a case about them is a case for going in there.
+  if (target.kind === "location") for (const id of known) if (sim.b.entities.get(id)?.links.some((l) => l.rel === LIVES_AT && l.to === target.id)) tied.add(id);
+  const around = withBelongings(sim, tied, known);
+  return cited.filter((v) => isAbout(sim, v, around, ctx, known));
+}
+
+/** Which facts each of these records really supports. One obtained improperly supports none. */
+export function citedSupport(sim: Sim, ids: readonly EvId[]): { id: string; supports: readonly string[] }[] {
+  return ids.map((id) => {
+    const hidden = sim.s.world.evidenceProvenance[id]!;
+    return { id, supports: hidden.improper ? [] : (hidden.supports ?? hidden.derivedFrom.flatMap((d) => sim.eventById(d)?.facts ?? [])) };
+  });
+}
+
+/** How many records an emergency has to rest on here: none for an action that asks for none, or where the player can see who is in danger. */
+function groundsForEmergency(sim: Sim, action: ActionDef, target: Thing | undefined): number {
+  if (!action.authorization?.citesEmergency || !target) return 0;
+  const known = new Set<string>(sim.s.player.knownEntities);
+  return endangered(sim, target, known).length > 0 ? 0 : minCitations(sim, "exigent");
+}
+
+/**
+ * Those in danger (manifest `exigency`) who are tied to a target or live there. `known` limits it to
+ * what the player can see; without it, someone who is there now counts too.
+ */
+function endangered(sim: Sim, target: Thing, known: ReadonlySet<string> | undefined) {
+  const around = tiedTo(sim, target, known);
+  const inside = target.kind === "location" ? partsOf(sim.b.entities.values(), target.id) : new Set<string>();
+  return (sim.b.manifest.exigency ?? []).filter((x) => {
+    if (known && !known.has(x.subject)) return false;
+    const lives = sim.b.entities.get(x.subject)?.links.some((l) => l.rel === LIVES_AT && inside.has(l.to));
+    return around.has(x.subject) || lives === true || (!known && inside.has(sim.s.world.entityLocations[x.subject] ?? ""));
+  });
+}
+
 /** The answer to a request that needed one: undefined if it is allowed. */
 export function decide(sim: Sim, action: ActionDef, entry: ActionLogEntry): Extract<ResultNote, { code: "denied" }> | undefined {
   const target = entry.target ? sim.b.entities.get(entry.target) : undefined;
@@ -124,19 +224,22 @@ export function decide(sim: Sim, action: ActionDef, entry: ActionLogEntry): Extr
   }
   const no = (reason: "insufficient" | "unconnected") => ({ code: "denied", by: "court", reason }) as const;
   const need = minCitations(sim, entry.authorization);
-  const cited = [...new Set(entry.citations)].map((id) => sim.s.player.evidence[id]!.item).filter((v) => !evidenceSpec(sim.b.vocabulary, v.category, v.subtype)?.reference);
+  const cited = citable(sim, entry.citations);
   if (cited.length < need) return no("insufficient");
   const shown = new Set<string>(cited.map((v) => v.id));
   if (!action.authorization!.justification.every((c) => sim.holds(c, shown))) return no("insufficient");
   if (!target) return undefined;
-  const ctx = knownContext(sim.b, sim.s.player);
-  const known = new Set<string>(sim.s.player.knownEntities);
-  const around = withBelongings(sim, tiedTo(sim, target, known), known);
-  return cited.filter((v) => isAbout(sim, v, around, ctx, known)).length < need ? no("unconnected") : undefined;
+  const about = connected(sim, action, target, cited);
+  if (!action.authorization!.needsCharge) return about.length < need ? no("unconnected") : undefined;
+  // An arrest: the records have to show something this person did. The answer says no more than that they don't.
+  const did = new Set<string>((target as Character).charges?.flatMap((c) => c.facts));
+  const shows = citedSupport(sim, about.map((v) => v.id)).some((c) => c.supports.some((f) => did.has(f)));
+  return about.length < need || !shows ? no("insufficient") : undefined;
 }
 
-/** Whether someone may consent to an action on a target. For a phone, that is everything the phone company has on it. */
+/** Whether someone may consent to an action on a target. For a phone, that is everything the phone company has on it. Everyone may consent for themselves. */
 function hasAuthority(who: Thing, action: ActionDef, target: string): boolean {
+  if (who.id === target) return true;
   const phone = parseId(target)?.kind === "phone";
   return (who.consentAuthority ?? []).some((a) => (phone || a.subsystem === action.subsystem) && (a.sourceIds as readonly string[]).includes(target));
 }
@@ -151,13 +254,25 @@ export function improperReason(
 ): ImproperReason | undefined {
   if (basis === "consent" && target && from) {
     const who = sim.b.entities.get(from)!;
-    return who.kind === "character" && !hasAuthority(who, action, target.id) ? "no_authority" : undefined;
+    return who.kind === "character" && !covering(sim, target).some((x) => hasConsented(sim, from, x) && hasAuthority(who, action, x)) ? "no_authority" : undefined;
   }
   if (basis !== "exigent") return undefined;
   // The real ties count here, found or not: whether there was an emergency isn't up to the player.
-  const around = target ? tiedTo(sim, target, undefined) : new Set<string>();
-  const real = (sim.b.manifest.exigency ?? []).some((x) => around.has(x.subject) && (x.when ?? []).every((c) => sim.holds(c)));
+  const real = target !== undefined && endangered(sim, target, undefined).some((x) => (x.when ?? []).every((c) => sim.holds(c)));
   return real ? undefined : "unjustified_exigent";
+}
+
+/**
+ * Hidden: what the lab makes of something the police had no right to take is no better than how they
+ * got it. Getting it again properly mends that.
+ */
+export function taintOf(sim: Sim, action: ActionDef, cmd: ActCommand): ImproperReason | undefined {
+  const uses = [action.target?.held ? cmd.target : undefined, action.params.against?.held ? cmd.against : undefined];
+  for (const what of uses) {
+    const how = sim.s.player.held.filter((h) => h.what === what).map((h) => sim.s.world.improperRequests[String(h.seq)]);
+    if (how.length > 0 && how.every((r) => r !== undefined)) return how[0];
+  }
+  return undefined;
 }
 
 // ---------- What a record is about ----------
@@ -219,6 +334,11 @@ function isAbout(sim: Sim, v: EvidenceView, around: ReadonlySet<string>, ctx: Qu
 
 export function giveConsent(sim: Sim, from: CharId, source: EntityId): void {
   sim.s.player.consents.push({ from, source, at: sim.now });
+  // Whoever lets the police have a thing tells them where it is.
+  const at = sim.b.entities.get(source)?.kind === "object" ? sim.s.world.entityLocations[source] : undefined;
+  if (at === undefined) return;
+  sim.s.player.knownLocations[source] = at;
+  sim.learnOf([at as EntityId]);
 }
 
 export function hasConsented(sim: Sim, from: string, source: string): boolean {

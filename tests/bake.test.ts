@@ -11,13 +11,13 @@ const MAIN = "case-000:gen.main_street_traffic";
  * expected after editing the toy case, the world rules or a generator; a bug otherwise (for
  * example a platform difference in arithmetic). Update it only when the change is intended.
  */
-const GOLDEN_HASH = "6279df8364555a447a919385483c4dde";
+const GOLDEN_HASH = "1e064a90dfd6288019bdaae589d84f6c";
 
 describe("bake", () => {
   const baked = bakeRaw();
 
   it("merges authored and generated events, sorted by time then id", () => {
-    expect(baked.bake.authoredEvents).toBe(24);
+    expect(baked.bake.authoredEvents).toBe(28);
     expect(baked.events).toHaveLength(baked.bake.authoredEvents + baked.bake.generatedEvents + baked.bake.derivedEvents);
     for (let i = 1; i < baked.events.length; i++) {
       const a = baked.events[i - 1]!;
@@ -84,7 +84,7 @@ describe("bake", () => {
     const of = (subsystem: string) => b.events.filter((e) => b.derivedBy.get(e.id) === subsystem).length;
     expect(["vehicles", "driver_licenses", "phone", "financial", "public_records"].map(of)).toEqual([1, 15, 21, 47, 15]);
     expect(b.bake.derivedEvents).toBe(113);
-    expect(b.events).toHaveLength(137);
+    expect(b.events).toHaveLength(141);
     const reg = b.events.find((e) => b.derivedBy.get(e.id) === "vehicles")!;
     expect(reg).toMatchObject({ type: "vehicle_registration", actors: ["case-000:veh.van", "case-000:org.bakery"], tags: ["background"] });
   });

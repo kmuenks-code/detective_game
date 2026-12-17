@@ -4,13 +4,15 @@
     { "id": "case-001:src.orchard_rd_doorbell", "kind": "source", "attrs": { "sourceType": "cctv", "description": "Doorbell camera of the neighbor across Orchard Rd", "release": "open", "outOfSight": true }, "links": [{ "rel": "covers", "to": "case-001:loc.ruth_home" }] },
     { "id": "case-001:loc.erin_house", "kind": "location", "attrs": { "private": true, "name": "Erin Mercer's house" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_orchard" }] },
     { "id": "case-001:loc.daniel_apartment", "kind": "location", "attrs": { "private": true, "name": "Daniel Mercer's apartment" }, "links": [{ "rel": "part_of", "to": "campaign:loc.linden_court" }] },
-    { "id": "case-001:loc.kessler_cabin", "kind": "location", "attrs": { "private": true, "name": "Kessler cabin", "county": "Harlan", "note": "nobody uses it in winter" }, "links": [{ "rel": "served_by", "to": "campaign:src.tower_harlan" }] }
+    { "id": "case-001:loc.kessler_cabin", "kind": "location", "attrs": { "private": true, "name": "Cabin off County Road 14", "county": "Harlan", "note": "Name DRAFT (milestone 8f report): a search team finds it before anyone knows whose it is" }, "links": [{ "rel": "part_of", "to": "case-001:loc.cr14_woods" }, { "rel": "reached_by", "to": "campaign:loc.cr14_junction" }, { "rel": "served_by", "to": "campaign:src.tower_harlan" }] },
+    { "id": "case-001:loc.cr14_woods", "kind": "location", "attrs": { "name": "Woods off County Road 14", "county": "Harlan", "terrain": "woods", "note": "DRAFT (milestone 8f report)" }, "links": [{ "rel": "reached_by", "to": "campaign:loc.cr14_junction" }, { "rel": "served_by", "to": "campaign:src.tower_harlan" }] }
   ],
   "travel": [
     { "between": ["case-001:loc.ruth_home", "campaign:loc.main_st"], "minutes": 8 },
     { "between": ["case-001:loc.erin_house", "campaign:loc.main_st"], "minutes": 10 },
     { "between": ["case-001:loc.daniel_apartment", "campaign:loc.linden_court"], "minutes": 1 },
     { "between": ["case-001:loc.kessler_cabin", "campaign:loc.cr14_junction"], "minutes": 15 },
+    { "between": ["case-001:loc.cr14_woods", "campaign:loc.cr14_junction"], "minutes": 10 },
     { "between": ["case-001:loc.kessler_cabin", "campaign:loc.harlan_feed"], "minutes": 18 }
   ]
 }

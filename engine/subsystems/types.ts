@@ -105,6 +105,8 @@ export interface QueryFieldContext {
   vocabulary: CaseVocabulary;
   /** The entities the player knows. */
   known: readonly (Entity | Character)[];
+  /** The weather now, where the case says. */
+  weather?: string;
 }
 
 export interface QuerySpec {
@@ -114,6 +116,10 @@ export interface QuerySpec {
    * for a `select` field must be one of its options.
    */
   fields(ctx: QueryFieldContext): QueryField[];
+  /** More minutes the results take, for what was chosen (how long a search goes on). */
+  minutes?(query: Readonly<Record<string, unknown>>): number;
+  /** Why this can't be asked now, given what the player already has under way with the same action. */
+  problems?(query: Readonly<Record<string, unknown>>, ctx: { rules: WorldRules; under: readonly { query: Readonly<Record<string, unknown>>; readyAt: number }[] }): string[];
 }
 
 /** What a run-time provenance check sees for one evidence item. */
@@ -151,6 +157,8 @@ export interface SubsystemDef {
   resolvers: Readonly<Record<string, Resolver>>;
   /** Query schemas actions can name with `params.query`. */
   queries?: Readonly<Record<string, QuerySpec>>;
+  /** Resolver key → whether two things make sense together, for actions that take two (`params.against`). As anyone can see. */
+  pairs?: Readonly<Record<string, (entities: ReadonlyMap<string, Entity | Character>, target: Entity | Character, against: Entity | Character) => boolean>>;
   /** Evidence subtypes this subsystem produces. */
   evidence: Readonly<Record<string, EvidenceSpec>>;
   /** More subtypes, from what the case declares as data. */

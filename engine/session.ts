@@ -78,12 +78,14 @@ export interface EvidenceKind extends KindRef, EvidenceColumns {}
 export interface ActInput {
   action: string;
   target?: string;
+  /** For actions that compare two things: the second one. */
+  against?: string;
   window?: TimeWindow;
   query?: QueryValues;
   authorization?: AuthorizationKind;
   /** For consent: the person who agreed, or the organization to ask. */
   consentFrom?: string;
-  /** For a subpoena or warrant: ids of the records cited as grounds. */
+  /** For a subpoena, a warrant or an emergency: ids of the records cited as grounds. */
   citations?: string[];
 }
 

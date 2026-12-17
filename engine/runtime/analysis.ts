@@ -87,7 +87,10 @@ export function analyze(b: BakedCase): CaseAnalysis {
     }
   };
 
-  for (const r of b.behaviorRules) walk(r.trigger);
+  for (const r of b.behaviorRules) {
+    walk(r.trigger);
+    if (r.unless) walk(r.unless);
+  }
   for (const s of b.schedule) if (s.when) walk(s.when);
   for (const o of b.outcomes) walk(o.trigger);
   for (const a of b.actions.values()) [...a.prerequisites, ...a.availability].forEach(walk);

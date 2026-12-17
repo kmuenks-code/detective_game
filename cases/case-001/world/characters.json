@@ -11,7 +11,7 @@
       "motivations": ["get out of Bellwether and start over", "get paid for what he found"],
       "secrets": [{ "factId": "case-001:fact.blackmail", "relatedToCase": true, "protectiveness": 0.5 }],
       "caseRole": "victim",
-      "interview": { "unreachable": [{ "not": { "visited": "case-001:loc.kessler_cabin" } }] }
+      "interview": { "unreachable": [{ "not": { "personFound": "case-001:char.daniel" } }] }
     },
     {
       "id": "case-001:char.erin",
@@ -22,7 +22,7 @@
       "profile": { "age": 33 },
       "motivations": ["find her brother"],
       "caseRole": "witness",
-      "consentAuthority": [{ "subsystem": "phone", "sourceIds": ["case-001:phone.erin"] }, { "subsystem": "physical", "sourceIds": ["case-001:obj.envelope"] }]
+      "consentAuthority": [{ "subsystem": "phone", "sourceIds": ["case-001:phone.erin"] }, { "subsystem": "physical", "sourceIds": ["case-001:obj.envelope", "case-001:loc.erin_house", "case-001:char.erin"] }]
     },
     {
       "id": "case-001:char.ruth",
@@ -37,6 +37,10 @@
         { "factId": "case-001:fact.abduction", "relatedToCase": true, "protectiveness": 0.95 }
       ],
       "caseRole": "perpetrator",
+      "charges": [
+        { "charge": "Drug diversion", "facts": ["case-001:fact.scheme"] },
+        { "charge": "Unlawful restraint", "facts": ["case-001:fact.abduction"] }
+      ],
       "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"], "when": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.scheme" } }] }]
     },
     {
@@ -48,7 +52,11 @@
       "profile": { "age": 26, "job": "campaign:org.tire_shop" },
       "motivations": ["shield Ruth"],
       "secrets": [{ "factId": "case-001:fact.car_staged", "relatedToCase": true, "protectiveness": 0.8 }],
-      "caseRole": "conspirator"
+      "caseRole": "conspirator",
+      "charges": [
+        { "charge": "Unlawful restraint", "facts": ["case-001:fact.abduction"] },
+        { "charge": "Evidence tampering", "facts": ["case-001:fact.car_staged"] }
+      ]
     },
     {
       "id": "case-001:char.wade",
@@ -59,7 +67,8 @@
       "profile": { "age": 47, "job": "campaign:org.pruitt_towing" },
       "motivations": ["keep the ring hidden"],
       "secrets": [{ "factId": "case-001:fact.wade_ring", "relatedToCase": true, "protectiveness": 1 }],
-      "caseRole": "perpetrator"
+      "caseRole": "perpetrator",
+      "charges": [{ "charge": "Drug conspiracy", "facts": ["case-001:fact.wade_ring"] }]
     },
     {
       "id": "case-001:char.travis",
@@ -70,7 +79,8 @@
       "profile": { "age": 34, "job": "campaign:org.pruitt_towing" },
       "secrets": [{ "factId": "case-001:fact.apartment_search", "relatedToCase": true, "protectiveness": 1 }],
       "caseRole": "conspirator",
-      "interview": { "refuses": true }
+      "charges": [{ "charge": "Burglary", "facts": ["case-001:fact.apartment_search"] }],
+      "interview": { "refuses": true, "unreachable": [{ "ruleFired": "case-001:rule.travis_leaves" }] }
     },
     {
       "id": "case-001:char.voss",
@@ -93,7 +103,8 @@
       "consentAuthority": [
         { "subsystem": "phone", "sourceIds": ["case-001:phone.gary"] },
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
-        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] }
+        { "subsystem": "cctv", "sourceIds": ["campaign:src.hollis_front_cam", "campaign:src.hollis_pharmacy_cam", "campaign:src.hollis_drive_thru_cam", "campaign:src.hollis_dock_cam"] },
+        { "subsystem": "physical", "sourceIds": ["campaign:loc.hollis_drug", "campaign:loc.hollis_drug_dock"] }
       ],
       "offers": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"] }]
     },
