@@ -32,6 +32,7 @@
       "label": "Driver identified: the report proves who was driving the pickup",
       "text": "The cyclist's family knows who was driving. Your report went to the county attorney that afternoon.",
       "priority": 20,
+      "goal": true,
       "terminal": false,
       "trigger": { "established": "case-002:fact.driver_was_driving" }
     },

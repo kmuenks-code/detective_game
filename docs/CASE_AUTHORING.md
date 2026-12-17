@@ -14,6 +14,7 @@ npm run case:check                                   # every case in cases/
 This loads every file, validates it against the schemas and runs the cross-reference checks, then **bakes** the world (authored events plus background generators, §11) and runs the world-consistency validators (§12). It reports each problem as `file: path: message`, for example `truth/events.json: events[3].actors[0]: Unknown entity "case-000:char.ghost"`.
 
 ```
+npm run case:solve -- cases/case-000                # prove it can be solved, by playing it (§12.5)
 npm run case:check -- cases/case-000 --seeds 20     # also bake and validate 20 other seeds
 npm run case:check -- cases/case-000 --out build/   # write build/case-000/baked.json to read the baked log
 npm run case:check -- cases/case-001 --copresence   # also list characters placed together with no event between them (§12.4)
@@ -29,7 +30,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 10): findings, the report, graded endings and the debrief (§27). Milestone 9: the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 11a): the solvability checker, `case:solve` (§12.5). Milestone 10: findings, the report, graded endings and the debrief (§27). Milestone 9: the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -82,7 +83,8 @@ An engine change is made once, for every case, and never mentions the case that 
 
 - `case:check` with `--seeds 20` and `--copresence` (§12). `npm test` and the checks on GitHub run every case on its own seed and three others.
 - A script per way the case can go (`case:run`, §12.3): a competent detective's, one that alarms the culprit, and one that runs out of time.
-- **By hand until the engine can** (milestone 11): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit; every absence a fact declares really holds (§27.4).
+- `case:solve` (§12.5), once the truth, the records and the interviews are in: each critical fact can be proven in two ways, lawfully, and the best ending reached in time. A case fresh from the template fails it, and so does `npm test`, until its main fact has a second route.
+- **By hand:** whether a player would think of a route. That a way exists doesn't make it findable.
 
 **Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); more than one police department, phone company, bank or set of public registers; a record of something that **isn't** there (a finding can cite the check instead, §27.4, but a court, the board and the timeline can't); plates from outside the US.
 
@@ -338,6 +340,7 @@ Additions may name case data. They can't change what the setting already says: a
 | `claims` | FactClaim[], default none | how a finding can state the fact (§27.3). True facts only |
 | `absences` | FactAbsence[], default none | checks that show it by finding nothing (§27.4). True facts only |
 | `about` | entity ids, default none | who and what it concerns. "What can you tell me about …?" reaches the fact through these (§18.1). Hidden from the player |
+| `refutedBy` | fact ids, optional | false facts only: the true ones that expose it. Needed for a false tip (a `tip_call` that conveys it). A lie is exposed by the fact it covers, so it needs this only if something else does it. Read by `case:solve` (§12.5), never by the game |
 
 ### 6.2 World events
 
@@ -604,6 +607,7 @@ Their times come from world rules (§9), so the same action costs the same in ev
 | `trigger` | Condition | can test the clock, counters, world events, player state |
 | `priority` | int, unique | checked from highest to lowest; the first match wins |
 | `terminal` | boolean | ends the case the moment its trigger holds (fail states, early successes). Such an ending comes before any report, so it can't use `established` or `reported` |
+| `goal` | boolean, default `false` | the best ending: at most one, and `case:solve` (§12.5) needs it. Priority can't say it, since a fail state often comes first. The game never reads it |
 
 A case closes in one of three ways:
 
@@ -1110,7 +1114,7 @@ Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the playe
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
 
-Still to come: evidence-level contradictions, red-herring fairness, solvability and the admissible path (milestone 11, DESIGN §10), and whether a declared absence really holds (§27.4).
+Whether the case can be solved is a check of its own, since it takes minutes: `case:solve` (§12.5).
 
 ### 12.3 Runs (milestone 3, `case:run`)
 
@@ -1123,6 +1127,44 @@ Events that rules and scheduled changes append during a game are checked like ba
 ### 12.4 Co-presence report (milestone 3b, `--copresence`)
 
 Lists pairs of characters that the baseline run's log places at the same location at overlapping times, with no event that has both of them as actors around then. Not an error: knowledge comes only from events (§6.3), so two people in one place learn nothing about each other unless an event says so. For each pair, either log the encounter (an event with both, carrying what they learned) or confirm they didn't meet by listing one in the other's event `unseen` (§6.2). The report is printed with the errors and warnings, even when the case fails.
+
+### 12.5 Whether it can be solved (milestone 11a, `case:solve`)
+
+```
+npm run case:solve -- cases/case-000
+npm run case:solve                                      # every case in cases/
+npm run case:solve -- cases/case-000 --write best.json  # save the run that reached the best ending, for case:run
+```
+
+It plays the real game, in three steps:
+
+1. **Survey.** At T0 and every 12 hours after, with the world left alone until then, it tries every useful action on everything the player could know by that time, and goes on until nothing new turns up. Time costs don't count here.
+2. **Routes.** From what each record took (a person known, a plate, a record to cite, somebody's consent, something shown in an interview) it works out the ways to each fact.
+3. **Replay.** It plays each of them from T0 with the clock running, where places close, people react and recordings are overwritten. **Only what works there counts.** So a gap in the survey can cause a false alarm, never a false pass.
+
+| Check | Fails when |
+|---|---|
+| Two ways | a critical fact can't be proven, or can't without one certain lead. For a supporting fact this is a warning |
+| Lawful | a critical fact, or one the best ending asks for, can only be proven with records obtained improperly |
+| Best ending | no run reaches it in time, with the counters as they start and with every counter at its `max` from T0 |
+| Red herrings | a character with `caseRole` `red_herring` can't be cleared: no fact with a claim that says they had no part in it, or no way to prove it |
+| Lies | nothing but the liar's own word shows the fact behind a `lieWith` (or its `refutedBy`) |
+| Mistakes | nothing but the witness's own word shows a fact of what they saw and got wrong (`distorted`) |
+| False tips | nothing shows what `refutedBy` names, or it names nothing |
+| Checks that find nothing | a declared absence (§27.4) never comes back empty |
+
+- **A lead** is one request, search or interview, whatever the hours, the basis or the questions. Looking up the same thing by part of a name or plate is the same lead. A visit to a place known from the start is a lead too, but hanging on it is only a warning.
+- **Proven** is what the report means by it (§27.5): enough proper records for a finding or a charge. A fact no finding can state takes one.
+
+The report names hidden facts, so it is for authors only. It lists two or more routes per fact, with the leads in them and when they were done, what a fact hangs on, and how early the best ending was reached. That is the time of someone who knows where to look, not of a player.
+
+**If it says something can't be done and you know a way,** play the way in a script first. If the script works, the survey has a gap: raise it. `tests/solve-cases.test.ts` runs the checks on every case, and fails if any script in `tests/fixtures/scripts/` found something the survey didn't.
+
+**It doesn't tell you** whether a player would think of a route, whether a text gives something away, or what a tower dump shows beyond a few minutes around the events that matter.
+
+It leaves out background people and things, and what nobody wrote into the case. It tries no second appeal, and no tactics: it can't know that waiting would calm someone down.
+
+**For subsystem authors:** a search field says what can be typed into it with `takes` (`plate`, `phone`, `name`: `QueryField` in `engine/subsystems/types.ts`). Without it, the survey can't use the search. Everything else it reads from the definition of the subsystem and its actions.
 
 ---
 
@@ -2152,7 +2194,7 @@ Some facts are shown by what isn't there. Nothing makes a record of it, so the p
 
 A check with something overwritten in the stretch that matters shows nothing, since what was lost could have been it. One that was obtained improperly doesn't count.
 
-**Nothing checks yet that a declared absence really holds.** If your own log has a ticket in that stretch, no player can ever show the fact this way. Play the check in a script.
+If your own log has a ticket in that stretch, no player can ever show the fact this way. `case:solve` makes the check and tells you (§12.5).
 
 The player can cite any answered check, with how many records it brought in. The form never says which ones mean something.
 

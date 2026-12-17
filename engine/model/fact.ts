@@ -20,5 +20,10 @@ export const Fact = z.strictObject({
   claims: z.array(FactClaim).default([]),
   /** Checks that show it by finding nothing (no ticket in their name). */
   absences: z.array(FactAbsence).default([]),
+  /**
+   * For a false fact: the true ones that expose it. A lie is exposed by the fact it covers, so only a
+   * false tip needs this. Only for tools (`case:solve`): the game never reads it.
+   */
+  refutedBy: z.array(FactId).min(1).optional(),
 });
 export type Fact = z.infer<typeof Fact>;

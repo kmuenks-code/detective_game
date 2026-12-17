@@ -16,5 +16,7 @@ export const OutcomeDef = z.strictObject({
   trigger: Condition,
   priority: z.number().int(),
   terminal: z.boolean(),
+  /** The best ending. `case:solve` proves it can be reached. Only for tools: the game never reads it. */
+  goal: z.boolean().default(false),
 });
 export type OutcomeDef = z.infer<typeof OutcomeDef>;

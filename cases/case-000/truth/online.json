@@ -6,7 +6,8 @@
       "type": "social_post",
       "actors": ["case-000:char.employee", "case-000:social.employee"],
       "payload": { "text": "Got wheels for the weekend. Don't ask." },
-      "tags": ["core"]
+      "tags": ["core"],
+      "facts": ["case-000:fact.employee_took_van"]
     },
     {
       "id": "case-000:evt.neighbor_shares",

@@ -59,6 +59,7 @@
       "label": "Full resolution",
       "text": "Daniel Mercer is alive, and the doctors expect him to recover fully. Everyone who had a hand in this faces charges.",
       "priority": 40,
+      "goal": true,
       "terminal": false,
       "trigger": {
         "all": [

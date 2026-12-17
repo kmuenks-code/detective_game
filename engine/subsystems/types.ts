@@ -96,6 +96,8 @@ export interface QueryField {
   label: string;
   kind: "text" | "select";
   optional: boolean;
+  /** For `text`: what it is meant to be given, if that is an identifier records show (a plate, a number, a name). */
+  takes?: IdentifierFormat;
   /** For `select`. */
   options?: readonly string[];
   hint?: string;

@@ -49,6 +49,7 @@
       "label": "Van recovered, taker identified",
       "text": "The van is back at the bakery before the weekend orders.",
       "priority": 20,
+      "goal": true,
       "terminal": true,
       "trigger": {
         "all": [

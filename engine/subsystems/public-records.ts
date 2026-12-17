@@ -341,7 +341,7 @@ function bakePublicRecords(ctx: BakeEventsContext): { events: WorldEvent[]; orig
 
 // ---------- The subsystem ----------
 
-const nameField: QueryField = { name: "name", label: "Name", kind: "text", optional: false, hint: NAME_HINT };
+const nameField: QueryField = { name: "name", label: "Name", kind: "text", optional: false, takes: "name", hint: NAME_HINT };
 
 const courtColumns: readonly ColumnSpec[] = [
   { key: "kind", label: "Kind", format: "enum" },
@@ -381,7 +381,7 @@ export const PUBLIC_SUBSYSTEM: SubsystemDef = {
       schema: FilingQuery,
       fields: ({ vocabulary }) => [
         { name: "type", label: "Kind of filing", kind: "select", optional: true, options: filingKindsIn(vocabulary) },
-        { name: "words", label: "Words in it", kind: "text", optional: true, hint: "A name, an address, or any word; * = any run of letters" },
+        { name: "words", label: "Words in it", kind: "text", optional: true, takes: "name", hint: "A name, an address, or any word; * = any run of letters" },
       ],
     },
   },

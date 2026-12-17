@@ -258,7 +258,7 @@ function bakeRegistrations(ctx: BakeEventsContext): { events: WorldEvent[]; orig
   return { events, origin };
 }
 
-const plateField = { name: "plate", label: "Plate", kind: "text" as const, hint: "? = one unknown character, * = any run (e.g. AB?-12*)" };
+const plateField = { name: "plate", label: "Plate", kind: "text" as const, takes: "plate" as const, hint: "? = one unknown character, * = any run (e.g. AB?-12*)" };
 const stateField = { name: "state", label: "State", kind: "select" as const, optional: true, options: [...US_STATES] };
 
 export const VEHICLES_SUBSYSTEM: SubsystemDef = {

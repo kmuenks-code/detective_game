@@ -141,7 +141,8 @@ function accepts(right: Accepted, given: Finding["answers"][string], tolerance: 
   return Array.isArray(right) && (Array.isArray(given) ? given : [given]).every((x) => right.includes(x));
 }
 
-interface Proof {
+/** Something cited that shows a fact: a record, or a check that came back empty. */
+export interface Proof {
   shows: readonly FactId[];
   testimony: boolean;
   improper: boolean;
@@ -149,15 +150,23 @@ interface Proof {
 
 function prove(sim: Sim, s: Sentence, f: Finding, facts: readonly FactId[]): Graded {
   if (f.evidence.length + f.checks.length === 0) return { reason: "uncited", shown: [] };
-  const proofs = [...recordProofs(sim, f.evidence, facts), ...checkProofs(sim, f.checks, facts)];
+  const proofs = proofsOf(sim, f.evidence, f.checks, facts);
   const good = proofs.filter((p) => !p.improper);
-  // A charge can be made up of several facts: each has to be shown.
-  const complete = (list: readonly Proof[]) => list.length >= s.records && facts.every((x) => list.some((p) => p.shows.includes(x)));
-  const enough = (list: readonly Proof[]) => complete(list) && (s.testimonyAlone || list.some((p) => !p.testimony));
+  const complete = (list: readonly Proof[]) => isComplete(s, facts, list);
+  const enough = (list: readonly Proof[]) => isEnough(s, facts, list);
   if (enough(good)) return { shown: facts };
   const reason = enough(proofs) ? "improper" : good.length === 0 ? "unrelated" : !complete(good) ? "too_few" : "testimony_only";
   return { reason, shown: [] };
 }
+
+/** Whether these are as many as the sentence takes and, for a charge made up of several facts, show each of them. */
+const isComplete = (s: Sentence, facts: readonly FactId[], list: readonly Proof[]) => list.length >= s.records && facts.every((x) => list.some((p) => p.shows.includes(x)));
+
+/** Whether these prove a finding with this sentence, which states these facts. */
+export const isEnough = (s: Sentence, facts: readonly FactId[], list: readonly Proof[]): boolean => isComplete(s, facts, list) && (s.testimonyAlone || list.some((p) => !p.testimony));
+
+/** What these records and checks show of these facts. Only for tools: `case:solve` has to judge as the report does. */
+export const proofsOf = (sim: Sim, ids: readonly EvId[], checks: readonly number[], facts: readonly FactId[]): Proof[] => [...recordProofs(sim, ids, facts), ...checkProofs(sim, checks, facts)];
 
 /** The cited records that show any of these facts. Two records of the very same thing count once. */
 function recordProofs(sim: Sim, ids: readonly EvId[], facts: readonly FactId[]): Proof[] {
@@ -183,7 +192,7 @@ function checkProofs(sim: Sim, seqs: readonly number[], facts: readonly FactId[]
 }
 
 /** Whether a check was this one, covered what it had to, and found nothing there. */
-function cameBackEmpty(sim: Sim, seq: number, a: FactAbsence): boolean {
+export function cameBackEmpty(sim: Sim, seq: number, a: FactAbsence): boolean {
   const { player, world } = sim.s;
   const entry = player.log[seq];
   if (!entry || entry.actionId !== a.action || (a.target !== undefined && entry.target !== a.target) || !isAnswered(player, entry)) return false;

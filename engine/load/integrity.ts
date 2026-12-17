@@ -390,6 +390,11 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
 
   for (const { value: f, file, path } of c.facts) {
     f.about.forEach((id, i) => ref(id, file, [...path, "about", i]));
+    f.refutedBy?.forEach((id, i) => {
+      ref(id, file, [...path, "refutedBy", i]);
+      if (facts.get(id)?.truth === false) err(file, [...path, "refutedBy", i], `"${id}" is false itself, so it exposes nothing`);
+    });
+    if (f.truth && f.refutedBy) err(file, [...path, "refutedBy"], "Only a false fact can be exposed");
     f.claims.forEach((x, i) => {
       for (const [key, list] of Object.entries(x.answers)) {
         if (Array.isArray(list)) list.forEach((id, j) => parseId(id) && ref(id, file, [...path, "claims", i, "answers", key, j]));
@@ -498,6 +503,7 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
   }
 
   const priorities = new Map<number, string>();
+  manifest.outcomes.filter((o) => o.goal).slice(1).forEach((o) => err(MANIFEST, ["outcomes", manifest.outcomes.indexOf(o), "goal"], "A case has one best ending, and another outcome is marked already"));
   manifest.outcomes.forEach((o, i) => {
     cond(o.trigger, MANIFEST, ["outcomes", i, "trigger"], true);
     const prev = priorities.get(o.priority);

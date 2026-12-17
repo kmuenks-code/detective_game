@@ -53,6 +53,7 @@
       "type": "vehicle_parked",
       "actors": ["case-000:char.employee", "case-000:veh.van", "case-000:phone.employee"],
       "location": "case-000:loc.river_lot",
+      "payload": { "scene": "Tire marks from a van in the mud, and an empty flour sack from the bakery." },
       "tags": ["core"],
       "facts": ["case-000:fact.van_at_river_lot"]
     },

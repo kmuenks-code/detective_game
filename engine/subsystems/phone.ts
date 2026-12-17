@@ -229,7 +229,7 @@ export const PHONE_SUBSYSTEM: SubsystemDef = {
   queries: {
     phone_number: {
       schema: NumberQuery,
-      fields: () => [{ name: "number", label: "Number", kind: "text", optional: false, hint: "? = one unknown digit, * = any run (e.g. 555-01??)" }],
+      fields: () => [{ name: "number", label: "Number", kind: "text", optional: false, takes: "phone", hint: "? = one unknown digit, * = any run (e.g. 555-01??)" }],
     },
   },
   personChecks: { numbers_of: ["phones"] },

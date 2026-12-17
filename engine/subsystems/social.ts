@@ -107,8 +107,9 @@ function deletions(world: ResolverWorld, at: number): Map<string, WorldEvent> {
   return out;
 }
 
-function postsOf(world: ResolverWorld, account: string, from: number, to: number, story = storyLog(world)): { posts: WorldEvent[]; ordinary: WorldEvent[] } {
-  const own = world.events().filter((e) => e.type === SOCIAL_POST && e.t >= from && e.t <= to && e.actors.includes(account as EntityId));
+/** `log` can be handed in when many accounts are gone through: only the posts in it count. */
+function postsOf(world: ResolverWorld, account: string, from: number, to: number, story = storyLog(world), log = world.events()): { posts: WorldEvent[]; ordinary: WorldEvent[] } {
+  const own = log.filter((e) => e.type === SOCIAL_POST && e.t >= from && e.t <= to && e.actors.includes(account as EntityId));
   const ordinary = SocialLife.of(world.baked).posts(account, from, to, story);
   return { posts: [...own, ...ordinary].sort((a, b) => a.t - b.t || cmpStr(a.id, b.id)), ordinary };
 }
@@ -182,7 +183,8 @@ const searchPosts: Resolver = (input, world) => {
   const matches = wordSearch(q.words);
   const gone = deletions(world, input.now);
   const story = storyLog(world);
-  const byId = new Map<string, WorldEvent>(world.events().filter((e) => e.type === SOCIAL_POST).map((e) => [e.id as string, e]));
+  const log = world.events().filter((e) => e.type === SOCIAL_POST);
+  const byId = new Map<string, WorldEvent>(log.map((e) => [e.id as string, e]));
   // A shared post is found by its wording and by whose it was.
   const searched = (e: WorldEvent): string => {
     const shared = byId.get(String(e.payload["repost_of"]));
@@ -191,7 +193,7 @@ const searchPosts: Resolver = (input, world) => {
   const [found, background]: [WorldEvent[], WorldEvent[]] = [[], []];
   for (const a of accounts(world)) {
     if (a.attrs[PRIVACY] === "private" || (q.platform !== undefined && world.entity(platformOf(a) ?? "")?.attrs["name"] !== q.platform)) continue;
-    const { posts, ordinary } = postsOf(world, a.id, input.window.from, input.window.to, story);
+    const { posts, ordinary } = postsOf(world, a.id, input.window.from, input.window.to, story, log);
     background.push(...ordinary);
     found.push(...posts.filter((e) => isPublic(a, e, gone) && matches(searched(e))));
   }
@@ -248,8 +250,8 @@ export const SOCIAL_SUBSYSTEM: SubsystemDef = {
   vocabulary: SOCIAL_VOCABULARY,
   resolvers: { find_accounts: findAccounts, view_posts: viewPosts, search_posts: searchPosts, platform_records: platformRecords },
   queries: {
-    social_name: { schema: AccountQuery, fields: (ctx) => [{ name: "name", label: "Name or handle", kind: "text", optional: false, hint: NAME_HINT }, ...platformField(ctx)] },
-    social_words: { schema: PostQuery, fields: (ctx) => [{ name: "words", label: "Words", kind: "text", optional: false, hint: "Posts with all of these words; * = any run of letters" }, ...platformField(ctx)] },
+    social_name: { schema: AccountQuery, fields: (ctx) => [{ name: "name", label: "Name or handle", kind: "text", optional: false, takes: "name", hint: NAME_HINT }, ...platformField(ctx)] },
+    social_words: { schema: PostQuery, fields: (ctx) => [{ name: "words", label: "Words", kind: "text", optional: false, takes: "name", hint: "Posts with all of these words; * = any run of letters" }, ...platformField(ctx)] },
   },
   nameChecks: { find_accounts: ["socials"] },
   bakeEvents: bakeAccounts,

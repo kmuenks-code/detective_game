@@ -100,7 +100,7 @@ export interface BasisOffer {
   granted?: true;
 }
 
-const minCitations = (sim: Sim, kind: AuthorizationKind) => sim.b.worldRules.legal.justification[kind]?.minCitations ?? 0;
+export const minCitations = (sim: Sim, kind: AuthorizationKind) => sim.b.worldRules.legal.justification[kind]?.minCitations ?? 0;
 
 const decisionTime = (sim: Sim, rule: string) => sim.timeOf({ rule }, sim.b.worldRules.requestTimes);
 
@@ -184,6 +184,11 @@ function connected(sim: Sim, action: ActionDef, target: Thing, cited: readonly E
   if (target.kind === "location") for (const id of known) if (sim.b.entities.get(id)?.links.some((l) => l.rel === LIVES_AT && l.to === target.id)) tied.add(id);
   const around = withBelongings(sim, tied, known);
   return cited.filter((v) => isAbout(sim, v, around, ctx, known));
+}
+
+/** Of these records, those that count towards what a court or an emergency asks for here. */
+export function groundsAmong(sim: Sim, action: ActionDef, target: Thing, ids: readonly EvId[]): EvId[] {
+  return connected(sim, action, target, citable(sim, ids)).map((v) => v.id);
 }
 
 /** Which facts each of these records shows, and whether it was obtained improperly: then it can't be used. */

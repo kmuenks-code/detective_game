@@ -98,7 +98,7 @@ export const LICENSES_SUBSYSTEM: SubsystemDef = {
   queries: {
     person_name: {
       schema: NameQuery,
-      fields: () => [{ name: "name", label: "Name", kind: "text", optional: false, hint: NAME_HINT }],
+      fields: () => [{ name: "name", label: "Name", kind: "text", optional: false, takes: "name", hint: NAME_HINT }],
     },
   },
   evidence: {

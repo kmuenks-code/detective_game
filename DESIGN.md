@@ -504,7 +504,10 @@ Each milestone should end with something runnable and with tests.
      - Arrests after the rescue have been possible since milestone 10.
 9. **Board and notebook (built).** A board of cards and player-drawn connections, a notebook of questions and notes, and flags, notes and tags on records. Nothing in it is graded, and case authors write nothing for it.
 10. **Assessment, outcomes and debrief (built):** findings and theories, the report, graded endings and the hint system (§6.7, `docs/cases/case-001-m10-report.md`).
-11. **Case 001 authoring** (starting with the automatic solvability checker, which builds on the claims made in milestone 10; then complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
+11. **Case 001 authoring**, in three slices, each planned on its own:
+    - **11a (built).** The solvability checker, `case:solve`: it plays the real game to prove that each critical fact can be reached in two ways, lawfully, that the best ending fits in the time limit, and that every lie, mistake, false tip and red herring can be seen through (§10, `docs/cases/case-001-m11a-report.md`).
+    - **11b.** All missing text (briefing, interview lines, hints, ordinary posts and tips), and the decisions still open in the case reports.
+    - **11c.** Playtests and tuning.
 12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.
 14. **Blind case (final test).** An LLM invents a full case, builds it as data and proves it can be solved, without telling Kevin the story. Kevin then plays it as a real player. This is the long-term goal of the engine: new cases that its owner can play without knowing how they end. (Added 2026-12-16.)
@@ -530,9 +533,9 @@ Automated checks, run by the compiler and in CI:
 - **Knowledge consistency:** a character can only "know" facts from events they took part in, witnessed, or were told about (by a logged communication).
 - **Determinism:** same seed + same action script → identical state hash, including counters and reactive events.
 - **Contradiction budget:** every conflict between two evidence items must trace to a specific authored lie or mistaken belief, and at least one evidence path must resolve it. The number of lies, witness inaccuracies, malicious tips and red herrings must stay within the case's noise settings. Records-to-records contradictions fail the build.
-- **Red herring fairness:** each red herring must be ruled out by at least one reachable evidence path.
-- **Solvability:** build a graph of action → evidence → newly unlocked actions. Assert that each critical fact is reachable by **at least 2 independent evidence paths**, and that a scripted "competent detective" run can reach the best outcome within the time limit. Run it with antagonist counters at their default and at their worst plausible values.
-- **Admissible path:** each charge in the best outcome must be supportable by properly obtained evidence on at least one path.
+- **Red herring fairness** (`case:solve`): each red herring must be ruled out by at least one reachable evidence path.
+- **Solvability** (`case:solve`): build a graph of action → evidence → newly unlocked actions. Assert that each critical fact is reachable by **at least 2 independent evidence paths** (whichever one request, search or interview the player misses, it can still be proven), and that a generated run can reach the best outcome within the time limit. Run it with antagonist counters at their default and at their maximum. Every path counts only once it has been played in the real game.
+- **Admissible path** (`case:solve`): each critical fact and each charge in the best outcome must be supportable by properly obtained evidence on at least one path.
 - **No leaks:** the UI layer never reads `relevance`, `derivedFrom`, truth tables, counters or behavior rules (enforce with types or lint).
 - **Debrief safety:** debrief hint text must not mention characters, locations or facts by id or name unless the player already holds evidence identifying them (lint the hint conditions).
 

@@ -944,11 +944,12 @@ export class Sim {
     p.knownEntities.sort(cmpStr);
   }
 
-  /** The world as resolvers see it. */
+  /** The world as resolvers see it, at this moment: nothing happens while one works. */
   resolverWorld(): ResolverWorld {
+    let log: readonly WorldEvent[] | undefined;
     return {
       baked: this.b,
-      events: () => [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now && !prevented(this, e, e.t)).sort(byTimeThenId),
+      events: () => (log ??= [...this.b.events, ...this.s.world.appendedEvents].filter((e) => e.t <= this.now && !prevented(this, e, e.t)).sort(byTimeThenId)),
       entity: (id) => this.b.entities.get(id),
       entityLocation: (id) => this.s.world.entityLocations[id as EntityId],
       retentionOf: (e) => this.retentionOf(e),
@@ -960,7 +961,7 @@ export class Sim {
  * Entity ids a record shows: its source, people, places and `entity` columns. Such a column may hold a
  * plain name instead (a payee who isn't in the case), which names nothing the player could look up.
  */
-function namedEntities(view: EvidenceDraft["view"], spec: EvidenceSpec): string[] {
+export function namedEntities(view: EvidenceDraft["view"], spec: EvidenceSpec): string[] {
   const out = [view.source, ...view.characters, ...view.locations];
   for (const c of spec.columns) {
     if (c.format !== "entity") continue;

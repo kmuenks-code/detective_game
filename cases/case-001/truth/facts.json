@@ -61,6 +61,6 @@
     { "id": "case-001:fact.lie_wade_barely_knows_ruth", "statement": "Wade barely knows Ruth; he towed her car once", "truth": false, "importance": "none", "about": ["case-001:char.ruth"] },
     { "id": "case-001:fact.lie_travis_at_tow_lot", "statement": "Travis was at the tow lot all Sunday afternoon", "truth": false, "importance": "none", "about": ["case-001:char.travis"] },
     { "id": "case-001:fact.daniel_took_payoff", "statement": "Ruth paid Daniel $10,000 and he left on the early bus", "truth": false, "importance": "none", "about": ["case-001:char.daniel"] },
-    { "id": "case-001:fact.columbus_sighting", "statement": "Daniel was seen at the Columbus bus station on Monday morning", "truth": false, "importance": "none", "about": ["case-001:char.daniel"] }
+    { "id": "case-001:fact.columbus_sighting", "statement": "Daniel was seen at the Columbus bus station on Monday morning", "truth": false, "importance": "none", "about": ["case-001:char.daniel"], "refutedBy": ["case-001:fact.location", "case-001:fact.abduction"] }
   ]
 }

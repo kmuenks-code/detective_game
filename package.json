@@ -17,6 +17,7 @@
     "case:new": "tsx compiler/cli/case-new.ts",
     "case:vocab": "tsx compiler/cli/case-vocab.ts",
     "case:run": "tsx compiler/cli/case-run.ts",
+    "case:solve": "tsx compiler/cli/case-solve.ts",
     "ui:dev": "vite --config ui/vite.config.ts",
     "ui:build": "vite build --config ui/vite.config.ts"
   },

@@ -17,6 +17,7 @@
       "label": "PLACEHOLDER: the report proves what happened",
       "text": "PLACEHOLDER: what the player reads when their report proves it. Give nothing away.",
       "priority": 20,
+      "goal": true,
       "terminal": false,
       "trigger": { "established": "case-NNN:fact.what_happened" }
     },
