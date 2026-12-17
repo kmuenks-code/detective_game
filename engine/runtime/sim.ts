@@ -852,7 +852,7 @@ export class Sim {
       const id = `${this.s.caseId}:ev.${slug(i + 1)}` as EvId;
       p.evidence[id] = {
         item: { ...jsonClone(d.view), id, acquiredAt: this.now, legalBasis: grant?.basis ?? "none", ...(grant?.consentBy ? { consentBy: grant.consentBy } : {}) },
-        stage: "raw",
+        flagged: false,
         notes: "",
         tags: [],
       };

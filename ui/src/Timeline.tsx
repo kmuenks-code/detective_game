@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { EntityCard, PlayerState, Session, TimelineCard, TimelineLane } from "../../engine/public";
 import { DEFAULT_GAP_MINUTES, TIMELINE_LANES } from "../../engine/public";
+import { BoardButton, ConfirmDelete } from "./parts";
 import { TimelineEntryForm } from "./TimelineEntryForm";
 import { editing as startEditing, draftOf, LANE_LABELS, type Editing } from "./timelineDraft";
 import { formatDuration, labelOf } from "./useSession";
@@ -11,6 +12,8 @@ interface Props {
   editing: Editing | null;
   setEditing: (e: Editing | null) => void;
   onShowRecords: (label: string, ids: readonly string[]) => void;
+  /** Show a card on the board. */
+  onShowCard: (cardId: string) => void;
 }
 
 /**
@@ -19,11 +22,10 @@ interface Props {
  * put the same person in two places) sit side by side; stretches with nothing on them show as gaps. Everything here is the player's own work: the lane
  * is their call, and a conflict only means two of their entries disagree.
  */
-export function Timeline({ session, player, editing, setEditing, onShowRecords }: Props) {
+export function Timeline({ session, player, editing, setEditing, onShowRecords, onShowCard }: Props) {
   const [focus, setFocus] = useState("");
   const [gap, setGap] = useState(String(DEFAULT_GAP_MINUTES));
   const [lanes, setLanes] = useState<TimelineLane[]>([...TIMELINE_LANES]);
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   const gapMinutes = Number.parseInt(gap, 10);
   const view = useMemo(
@@ -77,27 +79,8 @@ export function Timeline({ session, player, editing, setEditing, onShowRecords }
           <button type="button" className="link small" onClick={() => setEditing(startEditing(draftOf(e), e.id))}>
             edit
           </button>
-          {confirming === e.id ? (
-            <>
-              <button
-                type="button"
-                className="link small danger"
-                onClick={() => {
-                  session.deleteTimelineEntry(e.id);
-                  setConfirming(null);
-                }}
-              >
-                delete it
-              </button>
-              <button type="button" className="link small" onClick={() => setConfirming(null)}>
-                keep
-              </button>
-            </>
-          ) : (
-            <button type="button" className="link small" onClick={() => setConfirming(e.id)}>
-              delete
-            </button>
-          )}
+          <ConfirmDelete onDelete={() => session.deleteTimelineEntry(e.id)} />{" "}
+          <BoardButton session={session} to={{ kind: "event", entry: e.id }} onShowCard={onShowCard} small about={`entry ${e.id}`} />
         </div>
       </article>
     );

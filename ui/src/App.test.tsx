@@ -388,6 +388,119 @@ describe("UI smoke test", () => {
     expect(screen.getByRole("tab", { name: "Timeline (0)" })).toBeTruthy();
   });
 
+  it("marks records, builds a board with a cited connection, keeps a notebook, and has it all after closing", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    action(/^Visit/);
+    select("Target", /Main Street/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab("Cameras");
+    action(/^Request camera footage/);
+    select("Target", /main st camera/);
+    const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
+    type("From", "D-1 23:00", act);
+    type("To", "D0 01:00", act);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+    const clock = screen.getByLabelText("Clock").textContent!;
+
+    // Flag and tag the van's record, then find it by both.
+    fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "TOY-001" } });
+    const evidence = screen.getByRole("heading", { name: "Evidence" }).parentElement!;
+    const rows = () => within(within(evidence).getByRole("table")).getAllByRole("row").slice(1);
+    fireEvent.click(rows()[0]!);
+    const detail = screen.getByRole("complementary", { name: "Record" });
+    fireEvent.click(within(detail).getByRole("button", { name: /Flag/ }));
+    type("New tag", "van", detail);
+    fireEvent.submit(within(detail).getByLabelText("New tag").closest("form")!);
+    const note = within(detail).getByLabelText("Note on this record");
+    fireEvent.change(note, { target: { value: "Who is driving?" } });
+    fireEvent.blur(note);
+    fireEvent.click(within(detail).getByRole("button", { name: "Add to board" }));
+    expect(within(detail).getByRole("button", { name: "on the board" })).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("search all records…"), { target: { value: "" } });
+    expect(rows().length).toBeGreaterThan(1);
+    fireEvent.click(within(evidence).getByLabelText("Flagged"));
+    expect(rows()).toHaveLength(1);
+    expect(within(rows()[0]!).getByLabelText("flagged")).toBeTruthy();
+    fireEvent.click(within(evidence).getByLabelText("Flagged"));
+    fireEvent.change(within(evidence).getByLabelText("Tag"), { target: { value: "van" } });
+    expect(rows()).toHaveLength(1);
+
+    // A question that starts from the record.
+    fireEvent.click(within(detail).getByRole("button", { name: "Ask in notebook" }));
+    expect(screen.getByRole("tab", { name: /^Notebook/ }).getAttribute("aria-selected")).toBe("true");
+    const form = screen.getByRole("form", { name: "New question" });
+    fireEvent.change(within(form).getByLabelText("Question"), { target: { value: "Where was it going?" } });
+    expect(within(form).getByText("Records (1)")).toBeTruthy();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(within(screen.getByRole("region", { name: "Open questions" })).getByText("Where was it going?")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Marked records" })).getByText("Who is driving?")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("article", { name: "Notebook entry n1" })).getByRole("button", { name: "answer" }));
+    fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "To the river" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    expect(within(screen.getByRole("region", { name: "Answered" })).getByText("To the river")).toBeTruthy();
+
+    // Two things and the player's own words on the board, and a connection citing a record that has both.
+    tab(/^Board/);
+    for (const [find, name] of [["TOY-001", /TOY-001/], ["Main Street", /^Main Street$/]] as const) {
+      type("Find someone or something to add", find);
+      fireEvent.click(within(screen.getByRole("list", { name: "Found to add" })).getByRole("button", { name }));
+    }
+    type("A card in your own words", "someone in a cap");
+    fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+    expect(screen.getByRole("tab", { name: "Board (4)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Card: .*TOY-001/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Card: Main Street" }));
+    const link = screen.getByRole("form", { name: "New connection" });
+    type("Connection", "seen at", link);
+    fireEvent.click(within(link).getByLabelText("Backed by records"));
+    fireEvent.click(within(link).getByRole("button", { name: "Connect" }));
+    expect(within(link).getByRole("alert").textContent).toMatch(/needs at least one record/);
+    fireEvent.click(within(within(link).getByRole("list", { name: "Records that involve both" })).getAllByRole("checkbox")[0]!);
+    fireEvent.click(within(link).getByRole("button", { name: "Connect" }));
+    expect(screen.queryByRole("form", { name: "New connection" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Connection from .*TOY-001.* to Main Street: seen at, backed by records/ })).toBeTruthy();
+
+    // A theory, through the list instead of the pointer. It can be hidden; the other line stays.
+    fireEvent.click(screen.getByRole("button", { name: "Card: someone in a cap" }));
+    fireEvent.change(screen.getByLabelText("Connect to"), { target: { value: "b2" } });
+    fireEvent.click(within(screen.getByRole("form", { name: "New connection" })).getByRole("button", { name: "Connect" }));
+    expect(screen.getAllByRole("button", { name: /^Connection from/ })).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText("Show theories"));
+    expect(screen.getAllByRole("button", { name: /^Connection from/ })).toHaveLength(1);
+
+    // Moving: by dragging (kept on letting go, and the click that ends it picks nothing), and by arrow key.
+    const main = () => screen.getByRole("button", { name: "Card: Main Street" });
+    const [left, top] = [main().style.left, main().style.top].map(Number.parseFloat) as [number, number];
+    fireEvent.pointerDown(main(), { clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(main(), { clientX: 140, clientY: 130 });
+    expect(main().style.left).toBe(`${left + 40}px`);
+    fireEvent.pointerUp(main(), { clientX: 150, clientY: 130 });
+    fireEvent.click(main());
+    expect([main().style.left, main().style.top]).toEqual([`${left + 50}px`, `${top + 30}px`]);
+    expect(main().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.keyDown(main(), { key: "ArrowRight" });
+    fireEvent.keyUp(main(), { key: "ArrowRight" });
+    expect(main().style.left).toBe(`${left + 60}px`);
+
+    // None of it took game time, and all of it is there after closing.
+    expect(screen.getByLabelText("Clock").textContent).toBe(clock);
+    fireEvent.click(screen.getByRole("button", { name: "Close case" }));
+    expect(await screen.findByText(new RegExp(`in progress, ${clock}`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    expect(screen.getByRole("tab", { name: "Notebook (1)" })).toBeTruthy();
+    tab("Board (4)");
+    expect(main().style.left).toBe(`${left + 60}px`);
+    expect(screen.getAllByRole("button", { name: /^Connection from/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /^Card: Vehicle on camera/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open record" }));
+    expect(within(screen.getByRole("complementary", { name: "Record" })).getByRole("button", { name: "⚑ Flagged" })).toBeTruthy();
+  });
+
   it("searches open ground without a legal basis, then sends a search unit over the area it leads to", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));

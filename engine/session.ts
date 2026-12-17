@@ -12,12 +12,17 @@ import { act, availableActions, fromSave, interviewQuestions, makeRuntime, SaveE
 import type { Command, WorkspaceCommand } from "./runtime/commands";
 import type { EvidenceView } from "./model/evidence";
 import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
+import type { BoardEdgeInput, BoardNode, BoardPosition, BoardRefInput } from "./model/board";
+import type { NotebookEntry, NotebookEntryInput, RecordMarksInput } from "./model/notebook";
 import type { TimelineEntry, TimelineEntryInput } from "./model/timeline";
+import { boardCards, nodeFor, type BoardCard } from "./player/board";
+import { found, tagCounts, type TagCount } from "./player/notebook";
 import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./player/timeline";
 import { personPage, type PersonCheck, type PersonPage } from "./player/person";
 import type { PersonFieldId } from "./model/person";
-import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
+import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type Match, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
 import { identifierMatch } from "./query/identifiers";
+import { boardCheck } from "./runtime/workspace";
 import { playerTimeFormatter, entityLabel, knownContext, playerLabel } from "./runtime/known";
 import type { CaseVocabulary } from "./subsystems/case-vocabulary";
 import { DESKS } from "./subsystems/desks";
@@ -104,6 +109,24 @@ export type OpenResult = { ok: true; session: Session } | { ok: false; errors: L
 
 /** A timeline entry the player is writing: what `addTimelineEntry` and `editTimelineEntry` take. */
 export type TimelineDraft = TimelineEntryInput;
+/** A connection the player is drawing, and a notebook entry they are writing. */
+export type ConnectionDraft = BoardEdgeInput;
+export type NotebookDraft = NotebookEntryInput;
+
+/** A record offered for a connection, and how it involves the two things connected. */
+export interface SharedRecord {
+  id: string;
+  matches: Match[];
+}
+
+/** Everything in the notebook, or what a search of it finds. */
+export interface NotebookView {
+  entries: NotebookEntry[];
+  /** Records the player flagged, noted or tagged, in time order. */
+  marked: string[];
+  /** The player's notes on people and things, by name. */
+  about: { id: string; label: string; text: string }[];
+}
 
 /**
  * Loads, checks and bakes a case, and starts a game at T0, or, given a `save` from `Session.save`,
@@ -150,6 +173,7 @@ export class Session {
   readonly #format: (t: number) => string;
   readonly #listeners = new Set<() => void>();
   #ctx: QueryContext | undefined;
+  #offers: { world: GameState["world"]; list: ActionOffer[] } | undefined;
 
   /** Use `openCase`. */
   constructor(rt: Runtime, state: GameState) {
@@ -183,8 +207,11 @@ export class Session {
     return () => this.#listeners.delete(listener);
   }
 
+  /** What the player can do now. Workspace changes can't affect it (they leave the world alone), so it is kept through them. */
   offers(): ActionOffer[] {
-    return availableActions(this.#rt, this.#state);
+    const { world } = this.#state;
+    if (this.#offers?.world !== world) this.#offers = { world, list: availableActions(this.#rt, this.#state) };
+    return [...this.#offers.list];
   }
 
   act(input: ActInput): SessionStep {
@@ -417,6 +444,112 @@ export class Session {
     return this.#workspace({ type: "set_note", entity: entity as never, text });
   }
 
+  // ---------- Board and notebook (milestone 9) ----------
+
+  /** The cards on the board, with the words on them. Connections are in `player().board.edges`. */
+  boardCards(): BoardCard[] {
+    return boardCards(this.#state.player.board, boardCheck(this.#rt.baked, this.#state.player));
+  }
+
+  /** The card that stands for something, if it is on the board. */
+  cardFor(ref: BoardRefInput): BoardNode | undefined {
+    return nodeFor(this.#state.player.board, ref as BoardNode["ref"]);
+  }
+
+  /** Puts a known entity, a held record, a timeline entry or the player's own words on the board. No game time passes. */
+  addToBoard(ref: BoardRefInput, at?: BoardPosition): SessionStep {
+    return this.#workspace({ type: "board_add", ref: ref as never, ...(at ? { at } : {}) });
+  }
+
+  moveCard(id: string, at: BoardPosition): SessionStep {
+    return this.#workspace({ type: "board_edit", id, at });
+  }
+
+  /** Rewrites a card in the player's own words. */
+  rewriteCard(id: string, text: string): SessionStep {
+    return this.#workspace({ type: "board_edit", id, text });
+  }
+
+  /** Takes a card off the board, with its connections. */
+  removeCard(id: string): SessionStep {
+    return this.#workspace({ type: "board_remove", id });
+  }
+
+  connect(edge: ConnectionDraft): SessionStep {
+    return this.#workspace({ type: "board_connect", edge: edge as never });
+  }
+
+  editConnection(id: string, edge: ConnectionDraft): SessionStep {
+    return this.#workspace({ type: "board_edit_connection", id, edge: edge as never });
+  }
+
+  disconnect(id: string): SessionStep {
+    return this.#workspace({ type: "board_disconnect", id });
+  }
+
+  /**
+   * Held records to offer when the player connects two cards, in time order: those involving both
+   * things, the record a card stands for, and the records a timeline entry cites. Nothing for a
+   * card in the player's own words. What the records mean is for the player to say.
+   */
+  recordsFor(a: string, b: string): SharedRecord[] {
+    const { board, timeline } = this.#state.player;
+    const refs = [a, b].map((id) => board.nodes.find((n) => n.id === id)?.ref);
+    const matches = new Map<string, Match[]>();
+    const [x, y] = refs;
+    if (x?.kind === "entity" && y?.kind === "entity") {
+      const second = new Map(this.involving(y.entity).rows.map((r) => [r.id, r.matches]));
+      for (const r of this.involving(x.entity).rows) if (second.has(r.id)) matches.set(r.id, [...r.matches, ...second.get(r.id)!]);
+    }
+    for (const r of refs) {
+      const own = r?.kind === "record" ? [r.evidence] : r?.kind === "event" ? (timeline.find((e) => e.id === r.entry)?.evidence ?? []) : [];
+      for (const id of own) if (!matches.has(id)) matches.set(id, []);
+    }
+    return this.query({ ids: [...matches.keys()] }).rows.map((r) => ({ id: r.id, matches: matches.get(r.id)! }));
+  }
+
+  /** Replaces the flag, note and tags on a held record. No game time passes. */
+  markRecord(evidenceId: string, marks: RecordMarksInput): SessionStep {
+    return this.#workspace({ type: "mark_record", evidence: evidenceId as never, marks: marks as never });
+  }
+
+  /** Every tag in use and how many records have it. */
+  tags(): TagCount[] {
+    return tagCounts(Object.values(this.#state.player.evidence));
+  }
+
+  addNotebookEntry(entry: NotebookDraft): SessionStep {
+    return this.#workspace({ type: "notebook_add", entry: entry as never });
+  }
+
+  editNotebookEntry(id: string, entry: NotebookDraft): SessionStep {
+    return this.#workspace({ type: "notebook_edit", id, entry: entry as never });
+  }
+
+  deleteNotebookEntry(id: string): SessionStep {
+    return this.#workspace({ type: "notebook_delete", id });
+  }
+
+  /** The notebook: entries as written, marked records and notes on people and things, narrowed to those with every word of `find`. */
+  notebook(find = ""): NotebookView {
+    const ctx = this.#context();
+    const { player } = this.#state;
+    const label = (id: string) => ctx.entity(id)?.label ?? id;
+    const said = (id: string) => {
+      const v = player.evidence[id as keyof typeof player.evidence]!.item;
+      return `${ctx.spec(v.category, v.subtype)?.label ?? ""} ${label(v.source)} ${renderSummary(v, ctx)}`;
+    };
+    const marked = Object.entries(player.evidence).filter(([id, e]) => (e.flagged || e.notes !== "" || e.tags.length > 0) && found(find, [e.notes, ...e.tags, said(id)]));
+    return {
+      entries: player.notebook.filter((e) => found(find, [e.text, e.answer, ...e.entities.map(label), ...e.evidence.map(said)])),
+      marked: marked.length ? this.query({ ids: marked.map(([id]) => id) }).rows.map((r) => r.id) : [],
+      about: Object.entries(player.entityNotes)
+        .map(([id, text]) => ({ id, label: label(id), text }))
+        .filter((n) => found(find, [n.label, n.text]))
+        .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)),
+    };
+  }
+
   // ---------- Saving ----------
 
   /** The game so far, to give back to `openCase` later. Opaque: the UI must not read it. */
@@ -456,9 +589,14 @@ export class Session {
   }
 
   #commit(state: GameState): void {
+    const before = this.#state.player.evidence;
     this.#state = state;
     this.#ctx = undefined;
-    this.#snapshot = Object.freeze(jsonClone(state.player));
+    // A workspace command shares the records it leaves alone, so their copies are kept too. An action copies them all.
+    const { evidence, ...rest } = state.player;
+    const shared = this.#snapshot.evidence;
+    const copies = evidence === before ? shared : Object.fromEntries(Object.entries(evidence).map(([id, e]) => [id, e === before[id as keyof typeof before] ? shared[id as keyof typeof shared] : jsonClone(e)]));
+    this.#snapshot = Object.freeze({ ...jsonClone(rest), evidence: copies } as PlayerState);
     for (const l of this.#listeners) l();
   }
 }

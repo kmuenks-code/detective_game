@@ -19,6 +19,10 @@ export interface Filter {
   fieldKey: string;
   fieldOp: "contains" | "eq" | "plate";
   fieldValue: string;
+  /** Only records the player flagged. */
+  flagged: boolean;
+  /** One of the player's tags, or "". */
+  tag: string;
   /** Narrowed to a set of records (one inbox delivery, one group). */
   only: { label: string; ids: readonly string[] } | null;
   sort: SortSpec;
@@ -35,6 +39,8 @@ export const EMPTY_FILTER: Filter = {
   fieldKey: "",
   fieldOp: "contains",
   fieldValue: "",
+  flagged: false,
+  tag: "",
   only: null,
   sort: { key: "@time", dir: 1 },
 };
@@ -59,6 +65,8 @@ export function toQuery(f: Filter, session: Session): { query: EvidenceQueryInpu
   }
   if (window.from !== undefined || window.to !== undefined) q.window = window;
   if (f.fieldKey && f.fieldValue.trim()) q.fields = [{ key: f.fieldKey, op: f.fieldOp, value: f.fieldValue.trim() }];
+  if (f.flagged) q.flagged = true;
+  if (f.tag) q.tags = [f.tag];
   if (f.only) q.ids = [...f.only.ids];
   return { query: q, errors };
 }
@@ -77,6 +85,8 @@ export function fromQuery(q: EvidenceQueryInput, session: Session, label: string
     fieldKey: field?.key ?? "",
     fieldOp: field?.op ?? "contains",
     fieldValue: field?.value ?? "",
+    flagged: q.flagged ?? false,
+    tag: q.tags?.[0] ?? "",
     only: q.ids ? { label, ids: q.ids } : null,
     sort: q.sort ?? EMPTY_FILTER.sort,
   };

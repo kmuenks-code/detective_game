@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import type { ColumnSpec, EvidenceView, Match, PlayerState, Session } from "../../engine/public";
+import type { ColumnSpec, EvidenceView, PlayerState, Session } from "../../engine/public";
 import { FIXED_COLUMNS } from "../../engine/public";
 import { Feed } from "./Feed";
 import { EMPTY_FILTER, type Filter, toQuery } from "./filter";
 import { GroupTable } from "./GroupTable";
+import { matchWords } from "./parts";
 import { RecordDetail } from "./RecordDetail";
 import { SavedFilters } from "./SavedFilters";
 import { labelOf } from "./useSession";
@@ -17,6 +18,9 @@ interface Props {
   selected: string | null;
   setSelected: (id: string | null) => void;
   onAddToTimeline: (evidenceId: string) => void;
+  /** Start a notebook question about a record. */
+  onWrite: (evidenceId: string) => void;
+  onShowCard: (cardId: string) => void;
   onOpenEntry: (entryId: string) => void;
   onOpenPerson: (id: string) => void;
   onShownTo: () => void;
@@ -27,7 +31,6 @@ const PAGE = 200;
 const POSTS = "social/post";
 const fixed = (key: string) => FIXED_COLUMNS.find((c) => c.key === key)!;
 const SUMMARY: ColumnSpec = { key: "@summary", label: "Details", format: "text" };
-const VIA: Record<Match["via"], string> = { source: "source", person: "person", place: "place", named: "named", plate: "plate", phone: "phone number", account: "account digits", name: "same name" };
 /** Columns that hold a plate or number, which can be followed to other records. */
 const isNumber = (c: ColumnSpec) => c.format === "plate" || c.format === "phone" || c.format === "account";
 
@@ -37,7 +40,7 @@ const isNumber = (c: ColumnSpec) => c.format === "plate" || c.format === "phone"
  * by a column; open a record for its details and what else was nearby; save filters. It shows
  * how a record matched (the plate, the source…) but never whether it matters.
  */
-export function EvidenceBrowser({ session, player, filter, setFilter, selected, setSelected, onAddToTimeline, onOpenEntry, onOpenPerson, onShownTo }: Props) {
+export function EvidenceBrowser({ session, player, filter, setFilter, selected, setSelected, onAddToTimeline, onWrite, onShowCard, onOpenEntry, onOpenPerson, onShownTo }: Props) {
   const [groupKey, setGroupKey] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [asFeed, setAsFeed] = useState(true);
@@ -80,6 +83,7 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
   const groupKeys: ColumnSpec[] = [fixed("@source"), fixed("@place"), fixed("@person"), { key: "@day", label: "Day", format: "text" }, fixed("@kind"), ...kindColumns.values()];
   const sources = [...new Set(all.map((v) => v.source))].sort((a, b) => labelOf(session, a).localeCompare(labelOf(session, b)));
   const places = [...new Set(all.flatMap((v) => v.locations))].sort((a, b) => labelOf(session, a).localeCompare(labelOf(session, b)));
+  const tags = session.tags();
   const known = player.knownEntities.map((id) => session.entityCard(id)).filter((c) => c !== undefined);
 
   const cell = (v: EvidenceView, c: ColumnSpec) => (c.key === "@summary" ? session.summary(v) : session.cellText(v, c));
@@ -184,6 +188,24 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
             </>
           )}
           <label>
+            <input type="checkbox" checked={filter.flagged} onChange={(e) => set({ flagged: e.target.checked })} /> Flagged
+          </label>
+          {(tags.length > 0 || filter.tag) && (
+            <label>
+              Tag{" "}
+              <select value={filter.tag} onChange={(e) => set({ tag: e.target.value })}>
+                <option value="">any</option>
+                {/* A saved filter can name a tag no record has any more. */}
+                {filter.tag && !tags.some((t) => t.tag === filter.tag) && <option value={filter.tag}>{filter.tag}</option>}
+                {tags.map((t) => (
+                  <option key={t.tag} value={t.tag}>
+                    {t.tag} ({t.count})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
             Group by{" "}
             <select value={groupKey} onChange={(e) => setGroupKey(e.target.value)}>
               <option value="">—</option>
@@ -267,8 +289,13 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
                 <tbody>
                   {rows.slice(0, shown).map(({ v, matches }) => (
                     <tr key={v.id} className={v.id === selected ? "selected" : undefined} onClick={() => setSelected(v.id === selected ? null : v.id)}>
-                      {columns.map((c) => (
+                      {columns.map((c, i) => (
                         <td key={c.key} className={isNumber(c) ? "plate" : c.format === "money" ? "money" : c.key === "@summary" ? "summary" : undefined}>
+                          {i === 0 && player.evidence[v.id]?.flagged && (
+                            <span className="flag" role="img" aria-label="flagged">
+                              ⚑{" "}
+                            </span>
+                          )}
                           {isNumber(c) && typeof v.data[c.key] === "string" ? (
                             <button
                               type="button"
@@ -286,7 +313,7 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
                           )}
                         </td>
                       ))}
-                      {filter.involving && <td className="muted">{matches.map((m) => (m.partial ? `${VIA[m.via]} (partly read)` : VIA[m.via])).join(", ")}</td>}
+                      {filter.involving && <td className="muted">{matchWords(matches)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -309,6 +336,8 @@ export function EvidenceBrowser({ session, player, filter, setFilter, selected, 
           onClose={() => setSelected(null)}
           onSelect={setSelected}
           onAddToTimeline={() => onAddToTimeline(selectedItem.id)}
+          onWrite={() => onWrite(selectedItem.id)}
+          onShowCard={onShowCard}
           onOpenEntry={onOpenEntry}
           onOpenPerson={onOpenPerson}
           onShownTo={onShownTo}

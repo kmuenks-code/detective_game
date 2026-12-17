@@ -20,7 +20,7 @@ export function RecordPicker({ session, findLabel, listLabel, control }: { sessi
   const { evidence } = session.player();
   return (
     <>
-      <input aria-label={findLabel} placeholder="find a record…" value={find} onChange={(e) => setFind(e.target.value)} />
+      <input aria-label={findLabel} placeholder="find a record…" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
       {rows.length === 0 ? (
         <p className="muted">{find.trim() ? "No records match." : "You have no records yet."}</p>
       ) : (

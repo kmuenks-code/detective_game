@@ -2,6 +2,7 @@ import type { BakedCase } from "../bake/bake";
 import { anchorFrom, formatDayTime } from "../load/time-notation";
 import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
+import type { EvId } from "../model/ids";
 import type { PlayerState } from "../model/state";
 import { formatGameTime } from "../model/time";
 import type { KnownEntity, QueryContext } from "../query/context";
@@ -61,6 +62,7 @@ export function knownContext(baked: BakedCase, player: PlayerState, formatTime: 
     },
     entity: (id) => entities.get(id),
     phoneOwner: (number) => owners.get(number),
+    marks: (id) => player.evidence[id as EvId],
     placeWithParts: parts,
     formatTime,
     dayOf: (t) => formatTime(t).split(" ")[0]!,

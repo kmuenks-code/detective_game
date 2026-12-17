@@ -32,6 +32,8 @@ export interface QueryContext {
   entity(id: string): KnownEntity | undefined;
   /** Whose phone a number is, if the player knows. */
   phoneOwner?(number: string): string | undefined;
+  /** What the player put on a record they hold: whether it is flagged, and their tags. */
+  marks?(evidenceId: string): { flagged: boolean; tags: readonly string[] } | undefined;
   /** The place and every known place inside it (`part_of`, any depth). Just the place if it has none. */
   placeWithParts(id: string): ReadonlySet<string>;
   /** Time as the case writes it (`D-1 23:30`). */

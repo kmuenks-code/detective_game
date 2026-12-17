@@ -29,7 +29,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 8f): physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 9): the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -627,7 +627,7 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 
 Interviews have their own commands: `interview_ask`, `interview_present` and `interview_end` (§18.6).
 
-`save_query`, `delete_query` (milestone 5) and the `timeline_*` commands (milestone 6) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
+`save_query`, `delete_query` (milestone 5), the `timeline_*` commands (milestone 6), `set_note` (§17.4), and `mark_record`, the `board_*` and the `notebook_*` commands (milestone 9, §26.4) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16; notes, marks, the board and the notebook, §26) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
 
 **An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox. One that a court or an organization must allow first waits for the answer, which arrives in the inbox too (§19).
 
@@ -1116,11 +1116,11 @@ Lists pairs of characters that the baseline run's log places at the same locatio
 - Subsystems live in `engine/subsystems/` (§14). Each `SubsystemDef` (`types.ts`) declares its vocabulary, resolvers, queries, evidence subtypes (data schema + viewer columns), entity checks, case-wide checks (`checkCase`, e.g. "exactly one registry"), provenance check and derived events. Optional since milestone 6.5: an evidence subtype's `about` (which fields of a person's page it fills), `personChecks` (which fields an action answers, so an empty result shows as "nothing on file") and `recordOf` / `recordTypes` (one event's record, for `recordsAtStart`). It is registered in `registry.ts`. Event types, attributes, links and source types are registered in `*.vocab.ts` files; a name is registered once, by its owner. Subsystems not built yet register only their vocabulary (`planned.vocab.ts`).
 - The baked case is hidden world data. Generated ids reveal what's background (`veh.gen.…`), so player-facing evidence (milestone 4) must show attributes such as plates, never raw entity ids.
 - `ui/` may import only `engine/public.ts`, which exports no hidden data (ESLint-enforced). Evidence is split into `EvidenceView` (player-facing) and `EvidenceHidden` (`derivedFrom`, `relevance`, `identifies`, `requestSeq`, stored world-side). The engine validates every draft's `data` against its subsystem's schema for the subtype.
-- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15), the timeline's `timeline`, `addTimelineEntry` / `editTimelineEntry` / `deleteTimelineEntry`, `draftFromRecord`, `entriesLinking` (§16), the person pages' `people`, `personPage`, `setNote` (§17), and `save` (§16.3). Its state is in ES private fields. `tests/session.test.ts` walks everything it returns for hidden keys.
+- The UI drives a game through `Session` (`engine/session.ts`, exported by `public.ts`): `openCase(files)`, `caseInfo` (with the case's `desks`), `player` (a frozen snapshot, stable between changes, for `useSyncExternalStore`), `subscribe`, `offers` (with `desk` and `queryFields`), `act`, `wait`, `entityCard` (known entities, public attributes only), `evidenceColumns`, `evidenceKinds`, `actionLabel`, `formatTime` / `parseTime`, and the evidence browser's `query`, `involving`, `groupBy`, `nearby`, `columnsOf`, `cellText`, `summary`, `reliabilityLabel`, `saveQuery` / `deleteQuery` (§15), the timeline's `timeline`, `addTimelineEntry` / `editTimelineEntry` / `deleteTimelineEntry`, `draftFromRecord`, `entriesLinking` (§16), the person pages' `people`, `personPage`, `setNote` (§17), the board's `boardCards`, `cardFor`, `addToBoard`, `moveCard`, `rewriteCard`, `removeCard`, `connect`, `editConnection`, `disconnect`, `recordsFor`, the notebook's `notebook`, `addNotebookEntry` / `editNotebookEntry` / `deleteNotebookEntry`, `markRecord` and `tags` (§26), and `save` (§16.3). Its state is in ES private fields. `tests/session.test.ts` walks everything it returns for hidden keys.
 - The runtime is `engine/runtime/`. `game.ts` is the API for tests and the compiler: `makeRuntime(baked, extraResolvers?)`, `startGame`, `step` (one command), `availableActions`, `gameHash`, `toSave` / `fromSave`. Functions never mutate the state they get. `sim.ts` is the simulation (§7.6). `GameState` holds the hidden `WorldRuntime`, so it is not exported to `ui/`.
 - Resolvers are keyed by `ActionDef.resolve` and belong to subsystems. They read the log through `ResolverWorld` and return evidence drafts; the engine assigns evidence ids (`<case>:ev.r<action seq>_<n>`) and stores provenance world-side. Tests can replace one through `makeRuntime(baked, { cctv_pull: … })`.
 - `engine/query/` (milestone 5) is the evidence browser's engine: pure functions over `EvidenceView`s and a `QueryContext` built from known entities only (`engine/runtime/known.ts`, shared by the Session and the runtime's workspace commands). ESLint lets it import only `model/evidence` (not `EvidenceHidden`), `model/query`, `model/ids`, `model/time`, `model/person` and the subsystem type declarations, so it can't read provenance, the event log or truth.
-- `engine/player/` (milestone 6) is the player's workspace: the timeline's checks and layout (§16), and the person pages (§17). Like `engine/query/`, ESLint lets it read only player data: `model/timeline`, `model/evidence` (not `EvidenceHidden`), `model/ids`, `model/time`, `model/person`, `query/context` and `query/render`.
+- `engine/player/` (milestone 6) is the player's workspace: the timeline's checks and layout (§16), the person pages (§17), and the board and notebook (§26). Like `engine/query/`, ESLint lets it read only player data: `model/timeline`, `model/board`, `model/notebook`, `model/evidence` (not `EvidenceHidden`), `model/ids`, `model/time`, `model/person`, `query/context` and `query/render`.
 - When a result lands, the engine checks that every entity a record names (source, people, places, `entity` columns) is known to the player once the result's reveals and places are added. A resolver that breaks this is an engine bug (`RuntimeError`), so an unknown entity's id never reaches the UI.
 - Time breakpoints come from `engine/runtime/analysis.ts`. A new condition operator that depends on time must add its flip points there, or rules using it will fire late.
 
@@ -1242,6 +1242,8 @@ The player browses every record they hold in one place (DESIGN §6.5): search, f
 | `involving` | it involves the entity (the **pivot**, below) |
 | `window` | its event time is inside (records without one don't match) |
 | `fields` | a column, by key, across every kind that has it: `eq`, `contains`, or `plate` (the plate as read *could be* the pattern; an unread `?` fits anything) |
+| `flagged` | the player flagged it (§26.1) |
+| `tags` | it has any of these tags of the player's, whatever the case |
 | `ids` | it is one of these (an inbox delivery, a group) |
 
 Sorting is by any column; records without a value go last; ties keep a fixed order (time, then id).
@@ -1283,7 +1285,7 @@ The player keeps a timeline of what they think happened (DESIGN §6.6). Like the
 | `evidence` | held records the entry rests on. **At least one, except for a hypothesis** |
 | `sameAs` | optional: another entry this one is an account of (the same event, maybe at another time) |
 
-The engine refuses an entry that names an entity the player doesn't know, a record they don't hold, a place that isn't a location, a `sameAs` that doesn't exist or would make a loop, or an end before its start. Deleting an entry re-points entries that were accounts of it to whatever it pointed to, so groups hold together.
+The engine refuses an entry that names an entity the player doesn't know, a record they don't hold, a place that isn't a location, a `sameAs` that doesn't exist or would make a loop, or an end before its start. Deleting an entry re-points entries that were accounts of it to whatever it pointed to, so groups hold together. If it is on the board, its card stays, in the player's own words (§26.2).
 
 `Session.draftFromRecord(id)` fills a new entry from a record: its event time, its known people and named things (not sources or places), its first place, the record itself, lane `unverified`, and text from the record's kind and summary.
 
@@ -1301,9 +1303,9 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 
 `Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's IndexedDB, one per case, because a long case is too big for localStorage; saves found there are moved over) and never reads it: it holds the hidden world runtime.
 
-- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 5**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 6**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
 - `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
-- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. v4 → v5 starts with nothing found, held, granted or in custody. A new version adds a step to `MIGRATIONS`.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. v4 → v5 starts with nothing found, held, granted or in custody. v5 → v6 drops each record's unused `stage` and starts with no flags and an empty board and notebook. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
 ---
@@ -1954,3 +1956,79 @@ A phone the police hold gives its calls and texts, however old, under consent or
 | `arrest` | `arrest` (a plain lookup: it can't be grounds for anything) |
 
 Each derives from a logged piece of police work (`police_entry`, `police_search`, `item_collected`, `sample_taken`, `lab_comparison`, `area_search`, `arrested`) and from the events it shows. The engine logs those. Never author them.
+
+---
+
+## 26. The board, the notebook and marks on records (milestone 9)
+
+Three more places for the player to think (DESIGN §6.6). Like the timeline (§16) they are player state only: **case authors write nothing for them**, and nothing in them is checked against the truth or graded. The engine checks only that what the player names is known to them, or is a record they hold.
+
+### 26.1 Marks on a record
+
+Each held record can be flagged, given a note and given the player's own tags. `mark_record` replaces all three together.
+
+- A tag is at most 40 characters. Spaces are tidied, and case doesn't tell two tags apart: the spelling first used is the one kept.
+- `flagged` and `tags` filter the evidence browser (§15), and saved filters keep them.
+
+### 26.2 The board
+
+**Cards** (`b1`, `b2`…) have a place on the board in whole numbers and stand for one of:
+
+| `ref.kind` | Names | |
+|---|---|---|
+| `entity` | `entity` | any person, place or thing the player knows |
+| `record` | `evidence` | a held record |
+| `event` | `entry` | a timeline entry |
+| `text` | `text` | the player's own words, for someone or something with no page of its own |
+
+Each thing is on the board once. Cards in the player's own words may repeat. A card added without `at` goes to the first free spot, row by row.
+
+**Connections** (`l1`, `l2`…) are only ever drawn by the player:
+
+| Field | |
+|---|---|
+| `from`, `to` | two different cards. They can have several connections |
+| `label` | what connects them, in the player's words. May be empty |
+| `arrow` | whether it points from `from` to `to` |
+| `basis` | `evidence` (solid line) or `theory` (dashed line): the player's own judgment |
+| `evidence` | the records cited. **At least one when the basis is `evidence`** |
+
+- Removing a card removes its connections.
+- Deleting a timeline entry that is on the board turns its card into one in the player's own words with the same text, so its connections stay.
+
+**Records offered when connecting.** Once the player has picked two cards, `Session.recordsFor(a, b)` lists held records to cite, in time order and unranked:
+
+- Two known things: the records that involve both, with how each one matched (the pivot, §15).
+- A record's card: that record. A timeline entry's card: the records it cites.
+- A card in the player's own words: nothing. The player searches.
+
+This says only that a record names both. It never proposes a connection, and it offers nothing before the player picks two cards.
+
+### 26.3 The notebook
+
+Entries (`n1`, `n2`…) are a `question` or a `note`, with `text`, the known `entities` and held `evidence` they are about, and the game time they were written. A question with an `answer` is answered, and one without is open. Editing replaces the entry but keeps its time.
+
+The tab also gathers every marked record, and the player's notes on people and things (§17.4), under one search box.
+
+### 26.4 In a script
+
+```json
+{ "type": "mark_record", "evidence": "case-000:ev.r1_3", "marks": { "flagged": true, "notes": "…", "tags": ["van"] } }
+{ "type": "board_add", "ref": { "kind": "entity", "entity": "case-000:veh.van" } }
+{ "type": "board_add", "ref": { "kind": "text", "text": "…" }, "at": { "x": 240, "y": 40 } }
+{ "type": "board_edit", "id": "b2", "at": { "x": 480, "y": 40 } }
+{ "type": "board_connect", "edge": { "from": "b1", "to": "b2", "label": "…", "arrow": true, "basis": "theory" } }
+{ "type": "board_edit_connection", "id": "l1", "edge": { "from": "b1", "to": "b2", "basis": "evidence", "evidence": ["case-000:ev.r1_3"] } }
+{ "type": "board_disconnect", "id": "l1" }
+{ "type": "board_remove", "id": "b2" }
+{ "type": "notebook_add", "entry": { "kind": "question", "text": "…", "entities": ["case-000:veh.van"] } }
+{ "type": "notebook_edit", "id": "n1", "entry": { "kind": "question", "text": "…", "answer": "…" } }
+{ "type": "notebook_delete", "id": "n1" }
+```
+
+Edits to a connection or an entry replace the whole of it, so anything left out is gone.
+
+### 26.5 For engine contributors
+
+- Models are in `engine/model/board.ts` and `engine/model/notebook.ts`, the logic in `engine/player/board.ts` and `engine/player/notebook.ts` (fenced like the timeline), and the commands in `engine/runtime/workspace.ts`.
+- **Workspace commands share, they don't copy.** The new state reuses the old one's `world` and its unchanged records, and the Session reuses its frozen copies of them. A full case holds thousands of records, and copying them made each drag of a card slow. Never change a state in place: the copy someone else holds would change with it.

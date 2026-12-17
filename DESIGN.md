@@ -217,11 +217,12 @@ interface OutcomeDef {
 // ---------- Player state (separate store) ----------
 interface PlayerState {
   clock: GameTime;
-  evidence: Record<ID, { item: EvidenceItem; stage: "raw" | "lead" | "finding";
+  evidence: Record<ID, { item: EvidenceItem; flagged: boolean;
                          notes: string; tags: string[] }>;
   timeline: TimelineEntry[];    // category: confirmed | reported | unverified | hypothesis
   board: { nodes: BoardNode[]; edges: BoardEdge[] }; // every edge is player-authored
-  hypotheses: Hypothesis[];
+  notebook: NotebookEntry[];    // open and answered questions, notes
+  // written theories: designed with findings in milestone 10
   pendingRequests: { actionId: ID; readyAt: GameTime }[];
   log: ActionLogEntry[];        // full history, used by assessment
 }
@@ -378,7 +379,11 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
   - Heights use the same words as footage (short, average, tall), so a page can be compared with a figure on camera. The comparison is the player's to make.
   - A new subsystem adds fields for its records (phones, finances, property) when it is built, not before.
 - **Board:** a node graph of people, places, evidence, and events. Edges are player-made, and theory edges are styled differently from evidence-backed edges.
+  - *Connecting two cards lists the held records that name both* (decided 2026-12-17), in time order and unranked. Nothing is suggested before the player picks the two.
+  - *How it was built (9):* any known thing can be a card, and so can the player's own words, for someone with no page yet. A connection backed by evidence must cite at least one record.
 - **Notebook:** open questions, flags, and free notes.
+  - *Each record can be flagged, given a note and given the player's own tags* (decided 2026-12-17). Evidence filters by flag and tag. This replaces the raw / lead / finding stage, which nothing used: milestone 10 decides what a finding is.
+  - *Written theories wait for milestone 10* (decided 2026-12-17). Until then a theory is a theory line on the board or a hypothesis on the timeline.
 
 ### 6.7 Assessment and debrief
 
@@ -488,8 +493,9 @@ Each milestone should end with something runnable and with tests.
    - **8e (built).** Social media, the tip line, the canvass and media appeals, with ordinary posts and tips made on request. Decided 2026-12-16: whoever lives or works at a place and is in answers a canvass; a tip can't be cited to a court, the caller's statement can; a deleted post survives in shares of it and with the platform, which gives it up under a warrant.
    - **8f (built).** Going in, searching and collecting, the lab, reading a phone, search units, emergency entry and arrests. Every row of Case 001's evidence map plays except Ruth's own words (milestone 11), and a scripted run goes from T0 to Full resolution (`docs/cases/case-001-m8f-report.md`).
      - Open for milestone 10: finding Daniel ends the case, so arrests after the rescue wait for the submission flow.
-9. **Board and notebook.**
+9. **Board and notebook (built).** A board of cards and player-drawn connections, a notebook of questions and notes, and flags, notes and tags on records. Nothing in it is graded, and case authors write nothing for it.
 10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
+    - Written theories are designed here, together with findings (§6.6).
 11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
 12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.

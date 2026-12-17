@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { EvidenceView, NearbyScope, PlayerState, Session } from "../../engine/public";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
+import { BoardButton } from "./parts";
+import { RecordMarks } from "./RecordMarks";
 import { draftOf } from "./timelineDraft";
 import { labelOf } from "./useSession";
 
@@ -13,6 +15,10 @@ interface Props {
   onFilter: (f: Filter) => void;
   /** Start a timeline entry from this record. */
   onAddToTimeline: () => void;
+  /** Start a notebook question about this record. */
+  onWrite: () => void;
+  /** Show a card on the board. */
+  onShowCard: (cardId: string) => void;
   /** Open a timeline entry for editing. */
   onOpenEntry: (entryId: string) => void;
   /** Open a person's page. */
@@ -28,7 +34,7 @@ const signed = (m: number) => (m === 0 ? "same time" : m > 0 ? `+${m} min` : `${
  * obtained. From here the player can pivot to everything involving what it names, and list what
  * else they hold from around the same time and place.
  */
-export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onOpenEntry, onOpenPerson, onShownTo }: Props) {
+export function RecordDetail({ session, player, item, onClose, onSelect, onFilter, onAddToTimeline, onWrite, onShowCard, onOpenEntry, onOpenPerson, onShownTo }: Props) {
   const [minutes, setMinutes] = useState("15");
   const [linkError, setLinkError] = useState<string[]>([]);
   const [scope, setScope] = useState<NearbyScope>("place");
@@ -112,6 +118,15 @@ export function RecordDetail({ session, player, item, onClose, onSelect, onFilte
           </div>
         )}
       </dl>
+
+      <h3>Your marks</h3>
+      <RecordMarks key={`marks-${item.id}`} session={session} player={player} id={item.id} />
+      <div className="filters">
+        <BoardButton key={`board-${item.id}`} session={session} to={{ kind: "record", evidence: item.id }} onShowCard={onShowCard} />
+        <button type="button" onClick={onWrite}>
+          Ask in notebook
+        </button>
+      </div>
 
       <h3>Timeline</h3>
       <TimelineLinks session={session} player={player} item={item} onAdd={onAddToTimeline} onOpen={onOpenEntry} errors={linkError} setErrors={setLinkError} />

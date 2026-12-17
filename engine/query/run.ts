@@ -142,6 +142,7 @@ export function runQuery(items: Records, q: EvidenceQuery, ctx: QueryContext): Q
   const placeSet = places && new Set(places.flatMap((p) => [...ctx.placeWithParts(p)]));
   const kinds = q.kinds?.length ? new Set(q.kinds.map((k) => `${k.category}/${k.subtype}`)) : undefined;
   const only = q.ids && new Set<string>(q.ids);
+  const tags = q.tags?.length ? new Set(q.tags.map((t) => t.toLowerCase())) : undefined;
   const words = (q.text ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const from = q.window?.from;
   const to = q.window?.to;
@@ -149,6 +150,8 @@ export function runQuery(items: Records, q: EvidenceQuery, ctx: QueryContext): Q
   const rows: { v: EvidenceView; matches: Match[] }[] = [];
   for (const v of items) {
     if (only && !only.has(v.id)) continue;
+    if (q.flagged && !ctx.marks?.(v.id)?.flagged) continue;
+    if (tags && !ctx.marks?.(v.id)?.tags.some((t) => tags.has(t.toLowerCase()))) continue;
     if (kinds && !kinds.has(`${v.category}/${v.subtype}`)) continue;
     if (sources && !sources.includes(v.source)) continue;
     if (placeSet && !v.locations.some((l) => placeSet.has(l))) continue;

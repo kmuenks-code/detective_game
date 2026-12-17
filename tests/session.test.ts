@@ -1,22 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readCaseDir, readJsonFile } from "../compiler/read-case";
-import { openCase, type CaseFiles, type Session } from "../engine/public";
-import { STANDARD_ACTIONS_PATH, VOCABULARY_PATH, WORLD_RULES_PATH } from "./helpers";
+import { openCase } from "../engine/public";
+import { caseFiles, openSession as open, openToy } from "./session.helpers";
 
 const NS = "case-000";
 const MAIN_CAM = `${NS}:src.main_st_camera`;
-
-export function caseFiles(dir: string): CaseFiles {
-  const { raw, errors } = readCaseDir(dir);
-  if (!raw || errors.length) throw new Error(JSON.stringify(errors));
-  return { case: raw, worldRules: readJsonFile(WORLD_RULES_PATH, WORLD_RULES_PATH).file!, actions: readJsonFile(STANDARD_ACTIONS_PATH, STANDARD_ACTIONS_PATH).file!, vocabulary: readJsonFile(VOCABULARY_PATH, VOCABULARY_PATH).file! };
-}
-
-function open(dir = "cases/case-000"): Session {
-  const r = openCase(caseFiles(dir));
-  if (!r.ok) throw new Error(JSON.stringify(r.errors));
-  return r.session;
-}
 
 /** Keys that only hidden data has. Anything the session returns must be free of them. */
 const HIDDEN_KEYS = ["derivedFrom", "charges", "came_from", "needsSearch", "improperRequests", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview"];
@@ -184,6 +171,46 @@ describe("Session (UI facade)", () => {
     const files = caseFiles("cases/case-000");
     const changed = { ...files, case: { ...files.case, manifest: { path: "manifest.json", data: { ...(files.case.manifest.data as object), timeLimit: 4320 } } } };
     expect(openCase(changed, { save: blob })).toMatchObject({ ok: false, errors: [{ file: "save", message: expect.stringMatching(/changed since the save/) }] });
+  });
+
+  it("workspace changes keep the copies of records they leave alone, and never show a change made outside", () => {
+    const s = openToy();
+    const [a, b] = Object.keys(s.player().evidence) as [string, string];
+    const held = (id: string) => s.player().evidence[id as never] as { item: { data: object }; flagged: boolean };
+    const before = { all: s.player().evidence, a: held(a), b: held(b) };
+    s.addToBoard({ kind: "text", text: "x" });
+    expect(s.player().evidence).toBe(before.all);
+    s.markRecord(a, { flagged: true });
+    expect(held(a)).toEqual({ ...before.a, flagged: true });
+    expect(before.a.flagged).toBe(false);
+    expect(held(b)).toBe(before.b);
+    // The actions on offer are the same through all that, and worked out again after acting.
+    const offers = s.offers();
+    s.setNote(`${NS}:veh.van`, "seen twice");
+    expect(s.offers()).toEqual(offers);
+    const fresh = openCase(caseFiles("cases/case-000"), { save: s.save() });
+    expect(fresh.ok && fresh.session.offers()).toEqual(offers);
+    // Acting copies everything, so nothing the UI holds is the engine's own.
+    s.wait(5);
+    expect(held(b)).not.toBe(before.b);
+    expect(held(b)).toEqual(before.b);
+  });
+
+  it("the board, the notebook and the records offered for a connection carry nothing hidden", () => {
+    const s = openToy();
+    const record = s.query({ text: "TOY-001" }).rows[0]!.id;
+    const done = [
+      s.addToBoard({ kind: "entity", entity: `${NS}:veh.van` }),
+      s.addToBoard({ kind: "entity", entity: `${NS}:loc.main_street` }),
+      s.addToBoard({ kind: "record", evidence: record }),
+      s.connect({ from: "b1", to: "b2", basis: "evidence", evidence: [record] }),
+      s.addNotebookEntry({ kind: "question", text: "Why here?", evidence: [record] }),
+      s.markRecord(record, { flagged: true, tags: ["van"] }),
+    ];
+    expect(done.map((d) => d.ok)).toEqual(done.map(() => true));
+    const seen = [s.boardCards(), s.recordsFor("b1", "b2"), s.recordsFor("b1", "b3"), s.notebook(), s.tags(), s.player()];
+    expect(hiddenKeysIn(seen)).toEqual([]);
+    expect(JSON.stringify(seen)).not.toMatch(/:fact\.|:evt\.|:rule\.|misleading/);
   });
 
   it("interviews: questions, answers and transcripts, without what the person knows or feels", () => {

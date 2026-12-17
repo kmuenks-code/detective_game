@@ -1,25 +1,41 @@
-import { useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import type { Session } from "../../engine/public";
 import { ActionPanel } from "./ActionPanel";
+import { Board } from "./Board";
 import { EvidenceBrowser } from "./EvidenceBrowser";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
 import { Interviews } from "./Interviews";
 import { KnownEntities } from "./KnownEntities";
+import { Notebook, writing, type Writing } from "./Notebook";
 import { People } from "./People";
 import { Timeline } from "./Timeline";
 import { draftOf, editing as startEditing, type Editing } from "./timelineDraft";
 import { formatDuration, labelOf, usePlayer } from "./useSession";
 
-/** The workspaces in the main area. The board and notebook join them in milestone 9. */
+/** The workspaces in the main area. */
 const WORKSPACES = [
   { id: "evidence", label: "Evidence" },
   { id: "timeline", label: "Timeline" },
+  { id: "board", label: "Board" },
+  { id: "notebook", label: "Notebook" },
   { id: "people", label: "People" },
   { id: "interviews", label: "Interviews" },
   { id: "known", label: "Known" },
 ] as const;
 type Workspace = (typeof WORKSPACES)[number]["id"];
+
+/** One workspace. While hidden it keeps its state but isn't redrawn: a long case has thousands of records to go through. */
+const Panel = memo(
+  function Panel({ id, shown, children }: { id: Workspace; shown: boolean; children: ReactNode }) {
+    return (
+      <div role="tabpanel" aria-labelledby={`ws-${id}`} hidden={!shown}>
+        {children}
+      </div>
+    );
+  },
+  (before, now) => !before.shown && !now.shown,
+);
 
 export function GameScreen({ session, onClose, saveFailed = false }: { session: Session; onClose: () => void; saveFailed?: boolean }) {
   const player = usePlayer(session);
@@ -28,6 +44,8 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [person, setPerson] = useState<string | null>(null);
+  const [card, setCard] = useState<string | null>(null);
+  const [page, setPage] = useState<Writing | null>(null);
   // Starting an interview, or coming back to one, brings it up.
   const talkingSeq = player.interviews.find((i) => i.endedAt === undefined)?.seq;
   const [view, setView] = useState<Workspace>(talkingSeq === undefined ? "evidence" : "interviews");
@@ -51,8 +69,17 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
     setView("timeline");
   };
   const showRecords = (label: string, ids: readonly string[]) => showEvidence({ ...EMPTY_FILTER, only: { label, ids } }, ids.length === 1 ? ids[0]! : null);
+  const openEntity = (id: string) => (session.entityCard(id)?.kind === "character" ? openPerson(id) : showEvidence(pivotOn(id), null));
+  const openEntry = (id: string) => {
+    const e = player.timeline.find((x) => x.id === id);
+    if (e) editEntry(startEditing(draftOf(e), e.id));
+  };
+  const showCard = (id: string) => {
+    setCard(id);
+    setView("board");
+  };
   const people = session.people().length;
-  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, people, interviews: player.interviews.length, known: player.knownEntities.length - people };
+  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, board: player.board.nodes.length, notebook: player.notebook.length, people, interviews: player.interviews.length, known: player.knownEntities.length - people };
   const count = (id: Workspace) => (counts[id] === undefined ? "" : ` (${counts[id]})`);
 
   return (
@@ -110,8 +137,8 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
               </button>
             ))}
           </nav>
-          {/* All stay mounted, so switching keeps the browser's sort, grouping and open record. */}
-          <div role="tabpanel" aria-labelledby="ws-evidence" hidden={view !== "evidence"}>
+          {/* All stay mounted, so switching keeps the browser's sort, grouping and open record. Hidden ones aren't redrawn. */}
+          <Panel id="evidence" shown={view === "evidence"}>
             <EvidenceBrowser
               session={session}
               player={player}
@@ -123,32 +150,41 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
                 const draft = session.draftFromRecord(id);
                 if (draft) editEntry(startEditing(draft));
               }}
-              onOpenEntry={(id) => {
-                const e = player.timeline.find((x) => x.id === id);
-                if (e) editEntry(startEditing(draftOf(e), e.id));
+              onWrite={(id) => {
+                setPage(writing({ kind: "question", text: "", evidence: [id] }));
+                setView("notebook");
               }}
+              onShowCard={showCard}
+              onOpenEntry={openEntry}
               onOpenPerson={openPerson}
               onShownTo={() => setView("interviews")}
             />
-          </div>
-          <div role="tabpanel" aria-labelledby="ws-timeline" hidden={view !== "timeline"}>
+          </Panel>
+          <Panel id="timeline" shown={view === "timeline"}>
             <Timeline
               session={session}
               player={player}
               editing={editing}
               setEditing={setEditing}
               onShowRecords={showRecords}
+              onShowCard={showCard}
             />
-          </div>
-          <div role="tabpanel" aria-labelledby="ws-people" hidden={view !== "people"}>
-            <People session={session} player={player} selected={person} setSelected={setPerson} onShowRecords={showRecords} onInvolving={(id) => showEvidence(pivotOn(id))} />
-          </div>
-          <div role="tabpanel" aria-labelledby="ws-interviews" hidden={view !== "interviews"}>
+          </Panel>
+          <Panel id="board" shown={view === "board"}>
+            <Board session={session} player={player} selected={card} setSelected={setCard} onShowRecords={showRecords} onOpenEntity={openEntity} onOpenEntry={openEntry} />
+          </Panel>
+          <Panel id="notebook" shown={view === "notebook"}>
+            <Notebook session={session} player={player} editing={page} setEditing={setPage} onShowRecords={showRecords} onOpenEntity={openEntity} />
+          </Panel>
+          <Panel id="people" shown={view === "people"}>
+            <People session={session} player={player} selected={person} setSelected={setPerson} onShowRecords={showRecords} onInvolving={(id) => showEvidence(pivotOn(id))} onShowCard={showCard} />
+          </Panel>
+          <Panel id="interviews" shown={view === "interviews"}>
             <Interviews session={session} player={player} onShowRecords={showRecords} onOpenPerson={openPerson} />
-          </div>
-          <div role="tabpanel" aria-labelledby="ws-known" hidden={view !== "known"}>
-            <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} />
-          </div>
+          </Panel>
+          <Panel id="known" shown={view === "known"}>
+            <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} onShowCard={showCard} />
+          </Panel>
         </section>
       </div>
     </div>

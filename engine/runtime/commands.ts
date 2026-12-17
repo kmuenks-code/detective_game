@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { BoardEdgeId, BoardEdgeInput, BoardNodeId, BoardPosition, BoardRef } from "../model/board";
 import { ActId, EntityId, EvId, TopicId } from "../model/ids";
 import { AuthorizationKind } from "../model/legal";
+import { NotebookEntryId, NotebookEntryInput, RecordMarks } from "../model/notebook";
 import { EvidenceQuery } from "../model/query";
 import { TimeWindow } from "../model/state";
 import { TimelineEntryId, TimelineEntryInput } from "../model/timeline";
@@ -76,8 +78,45 @@ export type TimelineDeleteCommand = z.infer<typeof TimelineDeleteCommand>;
 export const SetNoteCommand = z.strictObject({ type: z.literal("set_note"), entity: EntityId, text: z.string() });
 export type SetNoteCommand = z.infer<typeof SetNoteCommand>;
 
-export type WorkspaceCommand = SetNoteCommand | SaveQueryCommand | DeleteQueryCommand | TimelineAddCommand | TimelineEditCommand | TimelineDeleteCommand;
-export const WORKSPACE_COMMANDS: readonly string[] = ["set_note", "save_query", "delete_query", "timeline_add", "timeline_edit", "timeline_delete"] satisfies WorkspaceCommand["type"][];
+/** Replaces what the player put on a record they hold: its flag, note and tags together (workspace). */
+export const MarkRecordCommand = z.strictObject({ type: z.literal("mark_record"), evidence: EvId, marks: RecordMarks });
+
+/** Puts a card on the board (workspace). Without `at` it goes to the first free spot. */
+export const BoardAddCommand = z.strictObject({ type: z.literal("board_add"), ref: BoardRef, at: BoardPosition.optional() });
+/** Moves a card, or rewrites one in the player's own words. */
+export const BoardEditCommand = z.strictObject({ type: z.literal("board_edit"), id: BoardNodeId, at: BoardPosition.optional(), text: z.string().trim().min(1, "Write something on the card").optional() });
+/** Takes a card off the board, with its connections. */
+export const BoardRemoveCommand = z.strictObject({ type: z.literal("board_remove"), id: BoardNodeId });
+export const BoardConnectCommand = z.strictObject({ type: z.literal("board_connect"), edge: BoardEdgeInput });
+/** Replaces the whole connection. */
+export const BoardEditConnectionCommand = z.strictObject({ type: z.literal("board_edit_connection"), id: BoardEdgeId, edge: BoardEdgeInput });
+export const BoardDisconnectCommand = z.strictObject({ type: z.literal("board_disconnect"), id: BoardEdgeId });
+
+/** Notebook entries (workspace). `edit` replaces the whole entry but keeps when it was written. */
+export const NotebookAddCommand = z.strictObject({ type: z.literal("notebook_add"), entry: NotebookEntryInput });
+export const NotebookEditCommand = z.strictObject({ type: z.literal("notebook_edit"), id: NotebookEntryId, entry: NotebookEntryInput });
+export const NotebookDeleteCommand = z.strictObject({ type: z.literal("notebook_delete"), id: NotebookEntryId });
+
+const WorkspaceCommand = z.discriminatedUnion("type", [
+  SetNoteCommand,
+  SaveQueryCommand,
+  DeleteQueryCommand,
+  TimelineAddCommand,
+  TimelineEditCommand,
+  TimelineDeleteCommand,
+  MarkRecordCommand,
+  BoardAddCommand,
+  BoardEditCommand,
+  BoardRemoveCommand,
+  BoardConnectCommand,
+  BoardEditConnectionCommand,
+  BoardDisconnectCommand,
+  NotebookAddCommand,
+  NotebookEditCommand,
+  NotebookDeleteCommand,
+]);
+export type WorkspaceCommand = z.infer<typeof WorkspaceCommand>;
+export const WORKSPACE_COMMANDS: readonly string[] = WorkspaceCommand.options.map((o) => o.shape.type.value);
 
 export const Command = z.union([
   ActCommand,
@@ -85,12 +124,7 @@ export const Command = z.union([
   InterviewAskCommand,
   InterviewPresentCommand,
   InterviewEndCommand,
-  SetNoteCommand,
-  SaveQueryCommand,
-  DeleteQueryCommand,
-  TimelineAddCommand,
-  TimelineEditCommand,
-  TimelineDeleteCommand,
+  WorkspaceCommand,
 ]);
 export type Command = z.infer<typeof Command>;
 

@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId, SubsystemId } from "./ids";
 import { EvidenceHidden, EvidenceView } from "./evidence";
+import { Board } from "./board";
 import { InterviewMemory, InterviewRecord } from "./interview";
 import { WorldEvent } from "./event";
 import { AuthorizationKind, ImproperReason } from "./legal";
+import { NotebookEntry, RecordMarks } from "./notebook";
 import { SavedQuery } from "./query";
 import { TimelineEntry } from "./timeline";
 import { GameTime } from "./time";
@@ -148,14 +150,8 @@ export const ActionLogEntry = z.strictObject({
 });
 export type ActionLogEntry = z.infer<typeof ActionLogEntry>;
 
-export const EvidenceStage = z.enum(["raw", "lead", "finding"]);
-
-export const PlayerEvidenceEntry = z.strictObject({
-  item: EvidenceView,
-  stage: EvidenceStage.default("raw"),
-  notes: z.string().default(""),
-  tags: z.array(z.string()).default([]),
-});
+/** A record the player holds, with what they put on it: a flag, a note and tags (milestone 9). */
+export const PlayerEvidenceEntry = z.strictObject({ item: EvidenceView, ...RecordMarks.shape });
 export type PlayerEvidenceEntry = z.infer<typeof PlayerEvidenceEntry>;
 
 /** Someone agreed, in an interview, to let the player have a source's records. */
@@ -263,7 +259,9 @@ export const PlayerState = z.strictObject({
   /** What the police hold: items collected, and the people and vehicles a reference sample was taken from. */
   held: z.array(HeldItem).default([]),
   custody: z.array(InCustody).default([]),
-  // board and notebook (milestone 9), hypotheses: added later.
+  /** The player's board and notebook (milestone 9). Workspace only. Theories wait for milestone 10. */
+  board: Board.default({ nodes: [], edges: [] }),
+  notebook: z.array(NotebookEntry).default([]),
 });
 export type PlayerState = z.infer<typeof PlayerState>;
 
@@ -286,7 +284,7 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
@@ -323,6 +321,18 @@ const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Rec
   },
   // v5 (milestone 8f): adds leave to act on site, people found, items held and arrests (all default to none).
   4: (s) => ({ ...s, schemaVersion: 5 }),
+  // v6 (milestone 9): records are flagged instead of staged (nothing ever set a stage); adds the board and notebook.
+  5: (s) => {
+    const player = s["player"] as { evidence?: Record<string, Record<string, unknown>> } | undefined;
+    const evidence = Object.fromEntries(
+      Object.entries(player?.evidence ?? {}).map(([id, e]) => {
+        const { stage: _stage, ...rest } = e;
+        void _stage;
+        return [id, rest];
+      }),
+    );
+    return { ...s, schemaVersion: 6, player: { ...player, evidence } };
+  },
 };
 
 /** Brings a save of any known version up to SAVE_VERSION. Anything else passes through for CaseSave to reject. */

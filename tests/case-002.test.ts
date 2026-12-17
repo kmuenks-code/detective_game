@@ -69,6 +69,26 @@ describe("case-002 (toy hit-and-run)", () => {
     expect(r.state.player.timeline).toMatchObject([{ id: "t1", lane: "confirmed", evidence: [record.id] }]);
   });
 
+  it("keeps a board, a notebook and marks over its records with no case-specific code", () => {
+    const record = items(solved, 2).find((v) => v.subtype === "vehicle")!;
+    const s = run(
+      rt,
+      [
+        { type: "board_add", ref: { kind: "entity", entity: `${NS}:char.driver` } },
+        { type: "board_add", ref: { kind: "record", evidence: record.id } },
+        { type: "board_connect", edge: { from: "b1", to: "b2", label: "his truck?", basis: "theory", evidence: [record.id] } },
+        { type: "notebook_add", entry: { kind: "question", text: "Did he stop?", answer: "Yes", entities: [`${NS}:char.driver`], evidence: [record.id] } },
+        { type: "mark_record", evidence: record.id, marks: { flagged: true, tags: ["pickup"] } },
+      ] as never,
+      {},
+      solved,
+    );
+    expect(s.player.board.edges).toHaveLength(1);
+    expect(s.player.notebook).toHaveLength(1);
+    expect(s.player.evidence[record.id]!.flagged).toBe(true);
+    expect(validateRun(rt.baked, s)).toEqual(validateRun(rt.baked, solved));
+  });
+
   it("is deterministic: same seed and commands, same hash; another seed, other traffic", () => {
     expect(gameHash(run(runtime(), readScript("case-002-solve")))).toBe(gameHash(solved));
     expect(runtime("other").baked.bake.hash).not.toBe(rt.baked.bake.hash);

@@ -89,7 +89,7 @@ export default tseslint.config(
     },
   },
 
-  // engine/player/: the player's own workspace (timeline, person pages; board and notebook later). Like queries,
+  // engine/player/: the player's own workspace (timeline, person pages, board, notebook). Like queries,
   // it reads only player data: its own model, ids, time and the query context (known entities).
   {
     files: ["engine/player/**/*.ts"],
@@ -106,8 +106,8 @@ export default tseslint.config(
               message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time and query/context.",
             },
             {
-              group: ["../model/*", "!../model/timeline", "!../model/evidence", "!../model/ids", "!../model/time", "!../model/person"],
-              message: "engine/player may read only player data: model/timeline, model/evidence (EvidenceView), model/ids, model/time, model/person.",
+              group: ["../model/*", "!../model/timeline", "!../model/board", "!../model/notebook", "!../model/evidence", "!../model/ids", "!../model/time", "!../model/person"],
+              message: "engine/player may read only player data: model/timeline, model/board, model/notebook, model/evidence (EvidenceView), model/ids, model/time, model/person.",
             },
             { group: ["../query/*", "!../query/context", "!../query/render", "!../query/identifiers"], message: "engine/player may import only the query context, how values are shown and how names match." },
             { group: ["../model/evidence"], importNames: ["EvidenceHidden", "Relevance"], message: "Hidden provenance and relevance never reach the player's workspace." },

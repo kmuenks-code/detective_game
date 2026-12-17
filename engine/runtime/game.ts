@@ -6,15 +6,14 @@ import type { GameTime } from "../model/time";
 import { Rng } from "../rng/rng";
 import { stateHash } from "../util/hash";
 import { jsonClone } from "../util/clone";
-import { checkEntry, nextEntryId, normalizeEntry, withoutEntry } from "../player/timeline";
 import { Command, INTERVIEW_COMMANDS, WORKSPACE_COMMANDS, type ActCommand, type InterviewCommand, type WorkspaceCommand } from "./commands";
 import { checkInterview, converse, endByPlayer, offeredTopics, openInterview, subjectsFor } from "./conversation";
-import { knownContext } from "./known";
 import { basesFor, type BasisOffer } from "./legal";
 import { INTERVIEW_TIMES } from "../subsystems/interviews";
 import { querySpec, subsystemDef } from "../subsystems/registry";
 import type { QueryField } from "../subsystems/types";
 import { resolverTable, type Resolver } from "./resolvers";
+import { workspace } from "./workspace";
 import { Sim, type ActionResult, type GameState } from "./sim";
 
 /**
@@ -106,6 +105,8 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     log: [],
     savedQueries: [],
     timeline: [],
+    board: { nodes: [], edges: [] },
+    notebook: [],
     entityNotes: {},
     interviews: [],
     consents: [],
@@ -148,7 +149,7 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   const cmd = parsed.data;
   // Workspace commands: they change only the player's own notes on the case, take no time and
   // work even once the case is over.
-  if (isWorkspace(cmd)) return workspace(rt, state, cmd);
+  if (isWorkspace(cmd)) return workspace(rt.baked, state, cmd);
   if (state.player.ended) return { ok: false, state, errors: ["The case is over"] };
 
   const s = sim(rt, state);
@@ -185,47 +186,6 @@ function isInterviewCommand(cmd: Command): cmd is InterviewCommand {
 
 function isWorkspace(cmd: Command): cmd is WorkspaceCommand {
   return WORKSPACE_COMMANDS.includes(cmd.type);
-}
-
-function workspace(rt: Runtime, state: GameState, cmd: WorkspaceCommand): StepResult {
-  const next = jsonClone(state);
-  const player = next.player;
-  switch (cmd.type) {
-    case "set_note": {
-      if (!player.knownEntities.includes(cmd.entity)) return { ok: false, state, errors: [`You don't know of "${cmd.entity}"`] };
-      if (cmd.text.trim()) player.entityNotes[cmd.entity] = cmd.text;
-      else delete player.entityNotes[cmd.entity];
-      return { ok: true, state: next };
-    }
-    case "save_query": {
-      const saved = player.savedQueries;
-      const n = Math.max(0, ...saved.map((q) => Number(q.id.slice(1)))) + 1;
-      saved.push({ id: `q${n}`, name: cmd.name, query: cmd.query });
-      return { ok: true, state: next };
-    }
-    case "delete_query": {
-      const i = player.savedQueries.findIndex((q) => q.id === cmd.id);
-      if (i < 0) return { ok: false, state, errors: [`No saved filter "${cmd.id}"`] };
-      player.savedQueries.splice(i, 1);
-      return { ok: true, state: next };
-    }
-    case "timeline_add":
-    case "timeline_edit": {
-      const self = cmd.type === "timeline_edit" ? cmd.id : undefined;
-      const i = self === undefined ? -1 : player.timeline.findIndex((e) => e.id === self);
-      if (self !== undefined && i < 0) return { ok: false, state, errors: [`No timeline entry "${self}"`] };
-      const errors = checkEntry(cmd.entry, { ctx: knownContext(rt.baked, player), holds: (id) => id in player.evidence, entries: player.timeline }, self);
-      if (errors.length) return { ok: false, state, errors };
-      if (self === undefined) player.timeline.push(normalizeEntry(nextEntryId(player.timeline), cmd.entry));
-      else player.timeline[i] = normalizeEntry(self, cmd.entry);
-      return { ok: true, state: next };
-    }
-    case "timeline_delete": {
-      if (!player.timeline.some((e) => e.id === cmd.id)) return { ok: false, state, errors: [`No timeline entry "${cmd.id}"`] };
-      player.timeline = withoutEntry(player.timeline, cmd.id);
-      return { ok: true, state: next };
-    }
-  }
 }
 
 /** Shorthand for an act command. */

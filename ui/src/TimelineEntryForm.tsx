@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { EntityCard, PlayerState, Session, TimelineDraft, TimelineLane } from "../../engine/public";
+import type { PlayerState, Session, TimelineDraft, TimelineLane } from "../../engine/public";
 import { TIMELINE_LANES } from "../../engine/public";
+import { CitedRecords, EntityChecks, knownCards } from "./parts";
 import { LANE_LABELS, type Editing } from "./timelineDraft";
-import { labelOf } from "./useSession";
 
 interface Props {
   session: Session;
@@ -26,15 +26,10 @@ export function TimelineEntryForm({ session, player, editing, onDone }: Props) {
   const [entities, setEntities] = useState<string[]>([...(d.entities ?? [])]);
   const [evidence, setEvidence] = useState<string[]>([...(d.evidence ?? [])]);
   const [sameAs, setSameAs] = useState(d.sameAs ?? "");
-  const [who, setWho] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
 
-  const cards = player.knownEntities.map((id) => session.entityCard(id)).filter((c): c is EntityCard => c !== undefined);
-  const places = cards.filter((c) => c.kind === "location").sort((a, b) => a.label.localeCompare(b.label));
-  const involved = cards
-    .filter((c) => c.kind !== "location" && c.kind !== "source")
-    .filter((c) => entities.includes(c.id) || !who.trim() || c.label.toLowerCase().includes(who.trim().toLowerCase()))
-    .sort((a, b) => Number(entities.includes(b.id)) - Number(entities.includes(a.id)) || a.label.localeCompare(b.label));
+  const cards = knownCards(session, player);
+  const places = cards.filter((c) => c.kind === "location");
   const others = player.timeline.filter((e) => e.id !== editing.id);
 
   const submit = () => {
@@ -102,49 +97,11 @@ export function TimelineEntryForm({ session, player, editing, onDone }: Props) {
         What happened <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} />
       </label>
 
-      <fieldset>
-        <legend>Who and what</legend>
-        <input className="search" aria-label="Find" placeholder="find…" value={who} onChange={(e) => setWho(e.target.value)} />
-        <div className="tl-checks">
-          {involved.map((c) => (
-            <label key={c.id}>
-              <input
-                type="checkbox"
-                checked={entities.includes(c.id)}
-                onChange={(e) => setEntities(e.target.checked ? [...entities, c.id] : entities.filter((x) => x !== c.id))}
-              />{" "}
-              {c.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <EntityChecks legend="Who and what" cards={cards.filter((c) => c.kind !== "location" && c.kind !== "source")} picked={entities} setPicked={setEntities} />
 
       <fieldset>
         <legend>Records ({evidence.length})</legend>
-        {evidence.length === 0 ? (
-          <p className="muted">None. Add records from a record's detail in Evidence. Only a hypothesis can stand without one.</p>
-        ) : (
-          <ul className="tl-records">
-            {evidence.map((id) => {
-              const v = player.evidence[id as keyof typeof player.evidence]?.item;
-              return (
-                <li key={id}>
-                  {v ? (
-                    <>
-                      <span className="muted">{session.evidenceColumns(v.category, v.subtype)?.label}</span> {labelOf(session, v.source)} · {v.eventTime === undefined ? "" : `${session.formatTime(v.eventTime)} · `}
-                      {session.summary(v)}
-                    </>
-                  ) : (
-                    id
-                  )}{" "}
-                  <button type="button" className="link small" onClick={() => setEvidence(evidence.filter((x) => x !== id))}>
-                    remove
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <CitedRecords session={session} ids={evidence} setIds={setEvidence} empty="None. Add records from a record's detail in Evidence. Only a hypothesis can stand without one." />
       </fieldset>
 
       {others.length > 0 && (

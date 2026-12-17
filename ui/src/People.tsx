@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PersonPage, PlayerState, Session } from "../../engine/public";
+import { BoardButton, EntityNote } from "./parts";
 
 interface Props {
   session: Session;
@@ -10,6 +11,8 @@ interface Props {
   onShowRecords: (label: string, ids: readonly string[]) => void;
   /** Everything involving this person. */
   onInvolving: (id: string) => void;
+  /** Show a card on the board. */
+  onShowCard: (cardId: string) => void;
 }
 
 /**
@@ -17,7 +20,7 @@ interface Props {
  * field by field, each value linked to the records behind it. Every page has the same fields. A
  * blank one is just blank: the page doesn't say how to fill it.
  */
-export function People({ session, player, selected, setSelected, onShowRecords, onInvolving }: Props) {
+export function People({ session, player, selected, setSelected, onShowRecords, onInvolving, onShowCard }: Props) {
   const [find, setFind] = useState("");
   const people = session.people();
   const want = find.trim().toLowerCase();
@@ -44,29 +47,25 @@ export function People({ session, player, selected, setSelected, onShowRecords, 
             </ul>
             {shown.length === 0 && <p className="muted">Nobody by that name.</p>}
           </div>
-          <Page key={page.id} session={session} player={player} page={page} onShowRecords={onShowRecords} onInvolving={onInvolving} />
+          <Page key={page.id} session={session} player={player} page={page} onShowRecords={onShowRecords} onInvolving={onInvolving} onShowCard={onShowCard} />
         </div>
       )}
     </section>
   );
 }
 
-function Page({ session, player, page, onShowRecords, onInvolving }: { page: PersonPage } & Pick<Props, "session" | "player" | "onShowRecords" | "onInvolving">) {
-  const [notes, setNotes] = useState(page.notes);
-  const [errors, setErrors] = useState<string[]>([]);
+function Page({ session, player, page, onShowRecords, onInvolving, onShowCard }: { page: PersonPage } & Pick<Props, "session" | "player" | "onShowRecords" | "onInvolving" | "onShowCard">) {
   const custody = player.custody.find((c) => c.who === page.id);
-  const save = () => {
-    if (notes === page.notes) return;
-    const r = session.setNote(page.id, notes);
-    setErrors(r.ok ? [] : r.errors);
-  };
   return (
     <article className="person-page" aria-label={page.label}>
       <div className="detail-head">
         <h2>{page.label}</h2>
-        <button type="button" className="link" onClick={() => onInvolving(page.id)}>
-          all records
-        </button>
+        <div>
+          <BoardButton session={session} to={{ kind: "entity", entity: page.id }} onShowCard={onShowCard} small about={page.label} />{" "}
+          <button type="button" className="link small" onClick={() => onInvolving(page.id)}>
+            all records
+          </button>
+        </div>
       </div>
       {custody && <p className="custody">In custody since {session.formatTime(custody.at)}</p>}
       {page.sections.map((s) => (
@@ -98,12 +97,7 @@ function Page({ session, player, page, onShowRecords, onInvolving }: { page: Per
         </section>
       ))}
       <h3>Your notes</h3>
-      <textarea aria-label={`Notes on ${page.label}`} rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={save} />
-      {errors.map((e) => (
-        <div key={e} className="error">
-          {e}
-        </div>
-      ))}
+      <EntityNote session={session} player={player} id={page.id} />
     </article>
   );
 }

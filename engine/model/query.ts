@@ -44,6 +44,10 @@ export const EvidenceQuery = z.strictObject({
   /** Event time, inclusive. Records without an event time don't match a window. */
   window: z.strictObject({ from: GameTime.optional(), to: GameTime.optional() }).optional(),
   fields: z.array(FieldFilter).optional(),
+  /** Only records the player flagged. */
+  flagged: z.literal(true).optional(),
+  /** Records with any of these tags of the player's (case ignored). */
+  tags: z.array(z.string().trim().min(1)).optional(),
   /** Only these records (one inbox delivery, one group). */
   ids: z.array(EvId).optional(),
   sort: SortSpec.optional(),

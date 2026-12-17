@@ -47,6 +47,16 @@ function describe(c: Command): string {
   if (c.type === "timeline_add") return `timeline: add ${c.entry.lane} entry at ${t(c.entry.from)} "${c.entry.text}"`;
   if (c.type === "timeline_edit") return `timeline: edit ${c.id} (${c.entry.lane}, ${t(c.entry.from)})`;
   if (c.type === "timeline_delete") return `timeline: delete ${c.id}`;
+  if (c.type === "mark_record") return `mark ${c.evidence}${c.marks?.flagged ? " flagged" : ""}${c.marks?.tags?.length ? ` [${c.marks.tags.join(", ")}]` : ""}`;
+  if (c.type === "board_add") return `board: add ${c.ref.kind === "entity" ? c.ref.entity : c.ref.kind === "record" ? c.ref.evidence : c.ref.kind === "event" ? c.ref.entry : `"${c.ref.text}"`}`;
+  if (c.type === "board_edit") return `board: ${c.text === undefined ? "move" : "rewrite"} ${c.id}`;
+  if (c.type === "board_remove") return `board: remove ${c.id}`;
+  if (c.type === "board_connect") return `board: connect ${c.edge.from} and ${c.edge.to} (${c.edge.basis}) "${c.edge.label}"`;
+  if (c.type === "board_edit_connection") return `board: edit connection ${c.id} (${c.edge.basis}) "${c.edge.label}"`;
+  if (c.type === "board_disconnect") return `board: delete connection ${c.id}`;
+  if (c.type === "notebook_add") return `notebook: add ${c.entry.kind} "${c.entry.text}"`;
+  if (c.type === "notebook_edit") return `notebook: edit ${c.id}`;
+  if (c.type === "notebook_delete") return `notebook: delete ${c.id}`;
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
   if (c.against) parts.push(`against ${c.against}`);
