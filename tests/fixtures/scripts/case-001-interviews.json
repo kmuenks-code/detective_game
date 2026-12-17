@@ -1,5 +1,5 @@
 {
-  "description": "Interviews from T0: Erin volunteers the dinner and the breakup, then gives up the envelope when asked what Daniel left with her. She named Maya, who has no text yet and so says nothing useful. Nobody has named Cody or Jonah, so they can't be interviewed this early.",
+  "description": "Interviews from T0: Erin volunteers the dinner and the breakup, then gives up the envelope when asked what Daniel left with her. She named Maya, who talks about the breakup, his plans to leave, and their last call, which she puts a day late. Nobody has named Cody or Jonah, so they can't be interviewed this early.",
   "commands": [
     { "type": "act", "action": "campaign:act.interview", "target": "case-001:char.erin" },
     { "type": "interview_ask", "topic": "campaign:topic.about", "subject": "case-001:char.daniel" },

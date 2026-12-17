@@ -39,6 +39,12 @@ export const TopicDef = z
      * from knowledge.
      */
     consent: z.boolean().default(false),
+    /**
+     * What anyone says who has no answer to it, where the general lines for not knowing would sound
+     * wrong ("Where were you?" - "I have no idea."). Worded to claim nothing: it also covers what
+     * someone keeps secret, and no statement is taken down from it.
+     */
+    nothing: z.array(z.string().trim().min(1)).min(1).optional(),
     /** All must hold before the question is offered (to everyone). */
     availableWhen: z.array(Condition).default([]),
   })
@@ -49,6 +55,8 @@ export const TopicDef = z
     if (!t.subject && has("subject")) bad("ask", "{subject} needs `subject`: the kinds the player can pick");
     if (t.window !== (has("from") && has("to"))) bad("ask", "A question with a window uses both {from} and {to}, and only such a question does");
     if (t.open && !t.subject) bad("open", "An open question needs a subject");
+    if (t.consent && t.nothing) bad("nothing", "A request for consent is answered with the lines for agreeing and declining");
+    if (t.nothing?.some((l) => /[{}]/.test(l))) bad("nothing", "These lines are said by anyone, so they name nothing: no { or }");
     if (t.consent && (t.open || t.window)) bad("consent", "A request for consent is neither open nor about a time window");
   });
 export type TopicDef = z.infer<typeof TopicDef>;

@@ -220,7 +220,7 @@ function ask(sim: Sim, rec: InterviewRecord, cmd: Extract<InterviewCommand, { ty
   const lines = [...said.lines];
   if (lines.length === 0 && a.repeat.length > 0) lines.push(t.generic("repeat"), ...t.earlier(a.repeat));
   if (a.evasive) lines.push(t.generic("evasive"));
-  if (lines.length === 0) lines.push(t.generic("unknown"));
+  if (lines.length === 0) lines.push(t.generic("unknown", topic.nothing));
   record(
     t,
     rec,
@@ -369,8 +369,8 @@ export class Talk {
     return t.ask.replace(/\{(subject|from|to)\}/g, (raw, k: string) => fill[k] ?? raw);
   }
 
-  generic(pool: Parameters<typeof talk.genericLine>[1]): string {
-    return this.render(talk.genericLine(this.speaker, pool, this.at.turn)).text;
+  generic(pool: Parameters<typeof talk.genericLine>[1], instead?: readonly string[]): string {
+    return this.render(talk.genericLine(this.speaker, pool, this.at.turn, instead)).text;
   }
 
   own(w: Parameters<typeof talk.wordingNow>[0] | undefined): string | undefined {

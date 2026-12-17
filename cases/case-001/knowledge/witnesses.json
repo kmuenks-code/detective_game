@@ -64,13 +64,18 @@
     },
     {
       "character": "case-001:char.driver_a",
-      "entries": [{ "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } }]
+      "entries": [{ "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "if_confronted" } }]
     },
     {
       "character": "case-001:char.driver_b",
       "entries": [
-        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "never" } },
-        { "factId": "case-001:fact.columbus_sighting", "belief": "false", "asserts": true, "disclosure": { "default": "never" } }
+        { "factId": "case-001:fact.wade_ring", "belief": "true", "disclosure": { "default": "if_confronted" } },
+        {
+          "factId": "case-001:fact.columbus_sighting",
+          "belief": "false",
+          "asserts": true,
+          "disclosure": { "default": "if_confronted", "unlockedBy": [{ "hasEvidenceMatching": { "derivedFromEvent": "case-001:evt.malicious_tip" } }] }
+        }
       ]
     }
   ]

@@ -42,7 +42,7 @@ export function checkAssessment(parsed: ParsedCase, rules: WorldRules, vocabular
   const taken: { fact: string; claim: FactClaim }[] = [];
   const known = new Map([...parsed.standardActions, ...actions.map((l) => l.value)].map((x) => [x.id as string, x]));
   for (const { value: f, file, path } of facts) {
-    if (!f.truth && (f.claims.length > 0 || f.absences.length > 0)) err(file, path, "A false fact can't be shown, so it has no claims or absences");
+    if (!f.truth && (f.claims.length > 0 || f.absences.length > 0 || f.pointers.length > 0)) err(file, path, "A false fact can't be shown, so it has no claims, absences or pointers");
     f.claims.forEach((c, i) => {
       const at = [...path, "claims", i];
       const s = a.sentences.find((x) => x.id === c.sentence);

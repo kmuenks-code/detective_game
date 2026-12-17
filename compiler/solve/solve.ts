@@ -19,7 +19,7 @@ import { survey, type Survey } from "./survey";
  * seen through. Every route in the result was played from the start in the real game.
  */
 
-export type CheckName = "two_ways" | "lawful" | "best_ending" | "red_herring" | "lie" | "mistake" | "false_tip" | "absence";
+export type CheckName = "two_ways" | "lawful" | "best_ending" | "red_herring" | "lie" | "mistake" | "false_tip" | "absence" | "pointer";
 
 export interface Problem {
   severity: "error" | "warning";
@@ -109,6 +109,7 @@ class Solver {
     this.checkRedHerrings();
     this.checkFalsehoods();
     this.checkAbsences();
+    this.checkPointers(s);
     return { ok: !this.problems.some((p) => p.severity === "error"), problems: this.problems, facts: this.facts, best, survey: s, replays: this.memo.size };
   }
 
@@ -264,6 +265,14 @@ class Solver {
         const empty = atom.empty(f.id, i);
         const label = `${this.b.actions.get(a.action)!.label}${a.target ? `: ${labelOf(this.b, a.target)}` : ""}`;
         if (!this.attempt(empty, [[[{ n: 1, any: [[empty]] }]]], (_sim, have) => have(empty))) this.problem("error", "absence", f.id, `This check is meant to find nothing, and never comes back that way: ${label}`);
+      });
+    }
+  }
+
+  private checkPointers(s: Survey): void {
+    for (const f of this.b.facts.values()) {
+      f.pointers.forEach((m, i) => {
+        if (s.matching({ hasEvidenceMatching: m }).length === 0) this.problem("warning", "pointer", f.id, `No record the player can get matches pointers[${i}]: ${JSON.stringify(m)}`);
       });
     }
   }

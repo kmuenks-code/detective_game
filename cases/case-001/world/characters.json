@@ -37,8 +37,10 @@
         { "factId": "case-001:fact.abduction", "relatedToCase": true, "protectiveness": 0.95 }
       ],
       "caseRole": "perpetrator",
+      "interview": { "stance": { "cooperation": 2, "nervousness": 2, "trust": 0 } },
       "charges": [
         { "charge": "Drug diversion", "facts": ["case-001:fact.scheme"] },
+        { "charge": "Drug conspiracy", "facts": ["case-001:fact.scheme"] },
         { "charge": "Unlawful restraint", "facts": ["case-001:fact.abduction"] }
       ],
       "consentAuthority": [{ "subsystem": "business_records", "sourceIds": ["campaign:src.hollis_dispensing"], "when": [{ "hasEvidenceMatching": { "establishesFact": "case-001:fact.scheme" } }] }]
@@ -68,6 +70,7 @@
       "motivations": ["keep the ring hidden"],
       "secrets": [{ "factId": "case-001:fact.wade_ring", "relatedToCase": true, "protectiveness": 1 }],
       "caseRole": "perpetrator",
+      "interview": { "stance": { "cooperation": 1, "nervousness": 0, "trust": 0 } },
       "charges": [{ "charge": "Drug conspiracy", "facts": ["case-001:fact.wade_ring"] }]
     },
     {
@@ -100,6 +103,7 @@
       "motivations": ["hit corporate targets"],
       "secrets": [{ "factId": "case-001:fact.gary_fudges_shrink", "relatedToCase": false, "protectiveness": 0.7 }],
       "caseRole": "red_herring",
+      "interview": { "stance": { "nervousness": 2 } },
       "consentAuthority": [
         { "subsystem": "phone", "sourceIds": ["case-001:phone.gary"] },
         { "subsystem": "access_logs", "sourceIds": ["campaign:src.hollis_alarm", "campaign:src.hollis_registers"] },
@@ -135,7 +139,8 @@
       "attrs": { "heightCm": 170, "build": "medium", "weightKg": 64 },
       "profile": { "age": 27, "job": "campaign:org.hollis_drug" },
       "secrets": [{ "factId": "case-001:fact.kendra_angry_posts", "relatedToCase": false, "protectiveness": 0.4 }],
-      "caseRole": "witness"
+      "caseRole": "witness",
+      "interview": { "stance": { "cooperation": 2, "trust": 0 } }
     },
     {
       "id": "case-001:char.lyle",

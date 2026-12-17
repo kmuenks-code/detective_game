@@ -175,9 +175,12 @@ export function confront(s: Speaker, before: ReadonlySet<string>): Answer {
   return out;
 }
 
-/** A generic line. `n` picks one, so people don't repeat themselves; the choice needs no randomness. */
-export function genericLine(s: Speaker, pool: LinePoolId, n: number): string {
-  const own = pool === "evasive" ? s.text?.evasive : pool === "unknown" ? s.text?.unknown : undefined;
+/**
+ * A generic line. `n` picks one, so people don't repeat themselves; the choice needs no randomness.
+ * A question's own lines (`instead`) go before anyone's.
+ */
+export function genericLine(s: Speaker, pool: LinePoolId, n: number, instead?: readonly string[]): string {
+  const own = instead ?? (pool === "evasive" ? s.text?.evasive : pool === "unknown" ? s.text?.unknown : undefined);
   const p = s.rules.lines[pool];
   const list = own ?? (s.memory.stance.nervousness >= s.rules.stance.nervousFrom ? (p.nervous ?? p.calm) : p.calm);
   return list[n % list.length]!;

@@ -51,7 +51,7 @@ Twelve named characters: four inside the scheme, two red-herring anchors, and si
 | --- | --- | --- | --- | --- | --- |
 | Daniel Mercer | 29 | Victim | Everything about the scheme and the abduction | n/a (found at the end) | None: in hospital after the rescue, can't be interviewed (decided 2026-12-17) |
 | Erin Mercer | 33 | Reporting party, Daniel's sister | Daniel missed Sunday dinner; he gave her a sealed envelope on Day -4 | Doesn't know what the envelope is; thinks Daniel may have left over Maya (he told her on Day -4 that they had just broken up) | Volunteers basics; mentions the envelope only if asked about anything Daniel gave her or seemed worried about |
-| Ruth Kessler | 56 | Perpetrator (sympathetic), captor | The scheme, Wade, the abduction, the cabin | Lies that Daniel resigned in person and said he was leaving town; protects Cody above all | Stonewalls early. Breaks when shown that Wade's people are hunting Daniel or that Cody is exposed |
+| Ruth Kessler | 56 | Perpetrator (sympathetic), captor | The scheme, Wade, the abduction, the cabin | Lies that Daniel resigned in person and said he was leaving town; protects Cody above all | Stonewalls early. Breaks when shown that Wade's people are hunting Daniel or that Cody is exposed. A ransacked apartment alone doesn't do it: the record has to point to Wade's people (the neighbor's statement, the tow truck, Wade's calls with Travis). She then says where the cabin is, and no more: she doesn't go there (decided 2026-12-17) |
 | Cody Kessler | 26 | Accomplice, Ruth's son | The grab, the car drop, the cabin | Lies about his whereabouts on the night of Day -1 (claims he was home) | Cracks when confronted with depot CCTV or his cell-site data; gives up the cabin to shield Ruth |
 | Wade Pruitt | 47 | Ring handler, owner of Pruitt Towing | The scheme; believes Daniel took a payoff, growing suspicious | Denies knowing Ruth beyond "towed her car once" | Never confesses; caught by records and by Ruth and Cody flipping |
 | Travis Dunn | 34 | Wade's enforcer, tow driver, pill pickup "patient" | Tossed Daniel's apartment; tails Ruth after T+48 | Denies being near Linden Court | Refuses interview; evidence-only |
@@ -204,11 +204,13 @@ Twelve facts define the solution; six are critical, and the assessment grades th
 
 ## Evidence map
 
+**What each record proves (decided 2026-12-17).** Most records below only *point to* a fact: a car going by, a call without its words, a deposit, a code used at a door. Pointers of two different kinds prove a finding, and of three an accusation. A few records *show* it by themselves: a confession, a blood match, the envelope, the dispensing log for the scheme, a thing found in place. Which is which is in `truth/facts.json`, and the differences from this map are in `case-001-m11b-report.md`.
+
 Every critical fact has at least two independent paths, and the cabin location has four; testimony from Ruth or Cody is always a bonus path, never the only one.
 
 | Fact | Path A | Path B | Path C (and more) | Legal basis |
 | --- | --- | --- | --- | --- |
-| fact.not\_voluntary | **Travel + CCTV:** no ticket bought in Daniel's name or card; depot CCTV at 00:22 shows a hooded driver, visibly shorter and heavier than Daniel, leaving the car and walking away from the depot; no bus departs until 05:40 | **Financial + phone:** no card activity after Day -1; $3,100 savings untouched; Daniel's phone's last ping is at the depot, then nothing | **Car search:** Daniel's phone, powered off, in the glovebox; his wallet is missing (Cody kept it) | None for CCTV and ticket checks; subpoena for financial; exigent for the phone ping and car search |
+| fact.not\_voluntary | **Travel + CCTV:** no ticket bought in Daniel's name or card; depot CCTV at 00:22 shows a hooded driver, visibly shorter and heavier than Daniel, leaving the car and walking away from the depot; no bus departs until 05:40 | **Financial + phone:** no card activity after Day -1; $3,100 savings untouched; Daniel's phone's last ping is at the depot, then nothing | **Car search:** Daniel's phone, powered off, in the glovebox; his wallet is missing (Cody kept it: the wallet and keys are under the driver's seat of his pickup, parked at the tire shop where he works, and take a warrant. Decided 2026-12-17) | None for CCTV and ticket checks; subpoena for financial; exigent for the phone ping and car search |
 | fact.car\_staged | **Plate readers:** Cody's plate near the depot at 22:50 and leaving at 00:41 | **Location data:** Cody's historical cell-site data at the depot sector 00:20 to 00:40 | **Interview:** Cody confesses when shown A or B | None for plate readers; subpoena for cell-site |
 | fact.scheme | **Business records:** dispensing log shows about two Voss prescriptions a week for 14 months, all cash, all drive-thru pickups | **Public records + interview:** Voss's license went inactive 3 years ago; Voss confirms by phone he wrote none of them | **Physical:** Erin's envelope holds Daniel's photos of the log. **Interview:** Ruth, once broken | Subpoena for dispensing records (the tutorial's legal moment) |
 | fact.wade\_ring | **Registration + records:** the "patients" in the dispensing log match the three drivers listed on the registrations of Pruitt Towing's tow trucks (registered to its LLC); drive-thru CCTV shows Pruitt tow trucks at pickup times | **Phone records:** Ruth calls Pruitt Towing's business line Day -3 at 22:40 and Day 0 at 09:30 | **Financial:** Pruitt Towing cash deposits track the pickup schedule. **Police records:** Cody's field contact 14 months ago, with Travis Dunn in the same car | Subpoena for phone and bank records; the bank subpoena adds threat-clock suspicion |
@@ -356,9 +358,10 @@ The debrief hints at what could have gone better without revealing the solution,
 
 ## Open questions
 
-- [ ] Alternate climax: can a broken Ruth drive the player to the cabin herself, or does she only give the location?
+- [x] Alternate climax: can a broken Ruth drive the player to the cabin herself, or does she only give the location? Decided 2026-12-17: she only says where it is.
+- [x] What does Ron Tillis say when asked? Decided 2026-12-17: he repeats the Columbus story, turns evasive about Wade, and never admits it was a lie.
 - [x] Is the malicious Columbus tip worth its complexity in a tutorial case, or should it be cut? Decided 2026-12-16: it stays.
-- [ ] Should the threat clock be readable only through records (current design), or get a subtle diegetic hint?
-- [ ] Volume targets for generators: dispensing-log size over 14 months, drive-thru traffic, depot lot turnover, tip count without an appeal.
-- [ ] Calendar dates: which date Day 1 (a Monday) falls on.
+- [x] Should the threat clock be readable only through records (current design), or get a subtle diegetic hint? Decided 2026-12-17: only through records.
+- [ ] Volume targets for generators: dispensing-log size over 14 months, drive-thru traffic, depot lot turnover, tip count without an appeal. Today's numbers stay until the playtests (11c).
+- [x] Calendar dates: which date Day 1 (a Monday) falls on. December 14 (in the manifest and the briefing).
 - [ ] Cast names are placeholders until approved; location names are approved for now.

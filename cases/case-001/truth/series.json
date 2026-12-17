@@ -42,7 +42,7 @@
           "location": "campaign:loc.hollis_drug_pharmacy",
           "payload": { "patient": "$pickup.driver", "prescriber": "case-001:char.voss", "drug": "$script.drug", "quantity": "$script.quantity", "payment": "cash", "pickup": "drive_thru" },
           "tags": ["conspiracy"],
-          "facts": ["case-001:fact.scheme"]
+          "facts": ["case-001:fact.scheme", "case-001:fact.wade_ring"]
         },
         {
           "id": "case-001:evt.forged_pickup",
@@ -62,7 +62,7 @@
           "location": "campaign:loc.route9",
           "payload": { "vehicle": "$pickup.truck" },
           "tags": ["conspiracy"],
-          "facts": ["case-001:fact.wade_ring"]
+          "facts": []
         },
         {
           "id": "case-001:evt.pruitt_cash_deposit",

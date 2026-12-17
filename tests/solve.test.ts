@@ -60,6 +60,24 @@ describe("a case that can't", () => {
     expect(s.facts.find((f) => f.fact === id("fact.van_at_river_lot"))!.hangsOn.join()).toMatch(/Interview: Toy Employee/);
   });
 
+  it("a main fact that records only point to: enough kinds prove it, and then it hangs on each", () => {
+    const LOT = id("fact.van_at_river_lot");
+    const pointing = (kinds: number) => {
+      const rules = rulesCopy();
+      rules.assessment!.sentences.find((x) => x.id === "kept_at")!.pointerKinds = kinds;
+      return solve((raw) => (fact(raw, "van_at_river_lot").pointers = ["physical", "interviews"].map((category) => ({ category, establishesFact: LOT }))), rules).facts.find((f) => f.fact === LOT)!;
+    };
+    const two = pointing(2);
+    expect(two.routes.length).toBeGreaterThan(0);
+    expect(two.hangsOn.join()).toMatch(/Interview: Toy Employee/);
+    expect(pointing(3).routes).toEqual([]);
+  });
+
+  it("warns about a pointer that nothing matches", () => {
+    const s = solve((raw) => (fact(raw, "employee_took_van").pointers = [{ category: "cctv", derivedFromEvent: id("evt.rent_reminder") }]));
+    expect(s.problems).toContainEqual(expect.objectContaining({ check: "pointer", severity: "warning" }));
+  });
+
   it("a deadline nobody can make", () => {
     const s = solve((raw) => {
       const { outcomes } = fileData(raw, "manifest.json");

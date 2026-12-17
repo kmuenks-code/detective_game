@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "case-001",
-  "title": "Case 001: Daniel Mercer (truth stress test)",
-  "briefing": "PLACEHOLDER (milestone 3b; briefing text is authored at milestone 11). Monday, 08:00: Erin Mercer reports her brother Daniel, 29, missing. He missed Sunday dinner at her house and isn't answering his phone. He is the newly promoted assistant manager at Hollis Drug on Main St and lives at Linden Court.",
+  "title": "Sunday Dinner",
+  "briefing": "Monday, December 14, 8:00. Erin Mercer is at the front desk. Her brother Daniel, 29, didn't come to Sunday dinner, and he isn't answering his phone. Three weeks ago he was made assistant manager at Hollis Drug on Main Street. He lives at Linden Court. Nobody has heard from him since the weekend. You have 72 hours.",
   "timeLimit": "3d",
   "t0Calendar": "2026-12-14T08:00",
   "t0DayNumber": 1,
@@ -57,7 +57,7 @@
     {
       "id": "case-001:outcome.full_resolution",
       "label": "Full resolution",
-      "text": "Daniel Mercer is alive, and the doctors expect him to recover fully. Everyone who had a hand in this faces charges.",
+      "text": "Daniel Mercer is alive, and the doctors expect him to recover fully. The case reaches past the people who took him, to the man behind it.",
       "priority": 40,
       "goal": true,
       "terminal": false,

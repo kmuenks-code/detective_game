@@ -23,6 +23,8 @@ export const UNSUPPORTED_REASONS = [
   "improper",
   /** Right, with some proof, but less than this sentence takes. */
   "too_few",
+  /** Right, but what was cited only points to it, and too few kinds of record do. */
+  "only_points",
   /** Right, with only what people said to show for something that takes more. */
   "testimony_only",
 ] as const;

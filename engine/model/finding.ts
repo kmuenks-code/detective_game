@@ -42,6 +42,8 @@ export const Sentence = z
     records: z.number().int().min(1),
     /** Whether what people say is enough by itself. */
     testimonyAlone: z.boolean().default(true),
+    /** How many kinds of record (subsystems) that only point to a fact show it together. */
+    pointerKinds: z.number().int().min(2).default(2),
     /** It clears someone. One about a person no fact is about is left out of the overall line. */
     clears: z.boolean().default(false),
   })
@@ -95,6 +97,7 @@ export const AssessmentRules = z
     const accusations = r.sentences.filter((s) => s.blanks.some((b) => b.type === "offense"));
     if (accusations.length > 1) issue("Only one sentence can be an accusation", ["sentences"]);
     r.sentences.forEach((s, i) => s.records > r.maxCitations && issue("It takes more records than a finding can cite", ["sentences", i, "records"]));
+    r.sentences.forEach((s, i) => s.pointerKinds > r.maxCitations && issue("It takes more kinds of record than a finding can cite", ["sentences", i, "pointerKinds"]));
     const names = r.offenses.map((o) => o.name);
     names.forEach((o, i) => names.indexOf(o) !== i && issue(`Duplicate offense "${o}"`, ["offenses", i]));
   });
@@ -162,5 +165,7 @@ export const FactAbsence = z.strictObject({
     .optional(),
   /** Only records like this count as something found: a kind, or values of its fields (`{ "kind": ["card"] }`). */
   of: z.strictObject({ subtype: Slug.optional(), data: z.record(z.string(), z.array(z.json()).min(1)).optional() }).optional(),
+  /** Finding nothing here only points to the fact, like a record among its `pointers`. */
+  pointsOnly: z.boolean().default(false),
 });
 export type FactAbsence = z.infer<typeof FactAbsence>;

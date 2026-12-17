@@ -5,6 +5,7 @@
     { "id": "case-001:evt.bus_departs_0540", "t": "D0 05:40", "type": "bus_departure", "actors": ["case-001:char.bus_passenger", "case-001:phone.bus_passenger"], "location": "campaign:loc.bus_depot", "payload": { "route": "Columbus" }, "tags": ["coincidental"], "facts": ["case-001:fact.passenger_boarded_0540"] },
     { "id": "case-001:evt.bus_passenger_in_columbus", "t": "D0 07:05", "tEnd": "D4 08:00", "type": "bus_arrival", "actors": ["case-001:char.bus_passenger", "case-001:phone.bus_passenger"], "location": "campaign:loc.columbus_station", "payload": { "route": "Columbus" }, "tags": ["coincidental"] },
 
+    { "id": "case-001:evt.cody_car_at_work", "t": "D1 07:50", "type": "vehicle_parked", "actors": ["case-001:veh.cody_car"], "location": "campaign:loc.tire_shop", "tags": ["background"] },
     { "id": "case-001:evt.ruth_tells_cody", "t": "D0 07:30", "tEnd": "D0 07:38", "type": "call", "actors": ["case-001:char.ruth", "case-001:phone.ruth", "case-001:char.cody", "case-001:phone.cody"], "tags": ["core"], "conveys": ["case-001:fact.location"] },
 
     { "id": "case-001:evt.ruth_calls_pruitt_d0", "t": "D0 09:30", "tEnd": "D0 09:36", "type": "call", "actors": ["case-001:char.ruth", "case-001:phone.ruth", "case-001:char.wade", "case-001:phone.pruitt_business"], "tags": ["core"], "facts": ["case-001:fact.wade_ring"], "conveys": ["case-001:fact.daniel_took_payoff"] },

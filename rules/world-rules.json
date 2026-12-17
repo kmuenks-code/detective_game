@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. search (units, chances, weather), requestTimes.lab_comparison and requestTimes.arrest are DRAFT (milestone 8f). Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass and background.social are placeholders for what callers, neighbors and people online say. assessment (sentences, offenses, limits, overall lines, hints) is DRAFT (milestone 10).",
+  "notes": "PROVISIONAL. search (units, chances, weather), requestTimes.lab_comparison and requestTimes.arrest are DRAFT (milestone 8f). Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass, background.social and the questions' `nothing` lines are DRAFT (milestone 11b), for review. assessment (sentences, offenses, limits, overall lines, hints) is DRAFT (milestone 10).",
   "retention": {
     "cctv": 43200,
     "plate_reader": 43200,
@@ -211,7 +211,7 @@
       { "id": "campaign:topic.last_contact", "label": "Last contact with someone", "ask": "When did you last see or talk to {subject}?", "subject": ["character"] },
       { "id": "campaign:topic.state_of_mind", "label": "How someone seemed lately", "ask": "How has {subject} seemed to you lately?", "subject": ["character"] },
       { "id": "campaign:topic.left_anything", "label": "Anything someone left with them", "ask": "Did {subject} leave anything with you?", "subject": ["character"] },
-      { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true },
+      { "id": "campaign:topic.whereabouts", "label": "Where they were", "ask": "Where were you between {from} and {to}?", "window": true, "nothing": ["I'd have to think. Nothing stands out.", "I'm not sure. I don't keep track.", "I couldn't say, not offhand."] },
       { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source", "phone", "social_account"], "consent": true },
       { "id": "campaign:topic.consent_search", "label": "Consent to a search, or to take something", "ask": "Would you let us look through this, and take what we need: {subject}?", "subject": ["object", "location", "vehicle"], "consent": true },
       { "id": "campaign:topic.consent_sample", "label": "Consent to a sample from them", "ask": "Would you give us a sample, for the lab to compare?", "consent": true }
@@ -234,7 +234,8 @@
         ],
         "matter": "offense",
         "records": 2,
-        "testimonyAlone": false
+        "testimonyAlone": false,
+        "pointerKinds": 3
       },
       {
         "id": "went_missing",
@@ -402,6 +403,7 @@
       { "priority": 94, "when": { "improper": { "reason": "unjustified_exigent" } }, "text": "You claimed an emergency where there was none. What you got that way couldn't support your findings." },
       { "priority": 90, "when": { "requestNote": { "code": "overwritten" } }, "text": "Some recordings or logs had been overwritten by the time you asked for them. Some recorders keep footage for only a day or two." },
       { "priority": 85, "when": { "reported": { "reason": "testimony_only" } }, "text": "A conclusion in your report rests on what people said and nothing else. Records could have backed it up." },
+      { "priority": 84, "when": { "reported": { "reason": "only_points" } }, "text": "A conclusion in your report rests on records that only point to it. Records of other kinds could have settled it." },
       { "priority": 80, "when": { "reported": { "grade": "unsupported" } }, "text": "Not every finding is shown by the records you cited for it. Look again at what each record really says." },
       { "priority": 50, "when": { "requestNote": { "code": "denied" } }, "text": "A request was refused. A court wants records about the person or place you name, and a plain lookup isn't enough." },
       { "priority": 45, "when": { "requestNote": { "code": "too_many_matches" } }, "text": "A search matched too much to give an answer. Narrowing it down would have got you one." },
@@ -644,23 +646,32 @@
           "I think I've seen {about} around before. Months ago, though. I couldn't tell you where.",
           "Is there any news about {about}? I don't have anything. I just wanted to say people are asking.",
           "You should talk to the neighbors about {about}. Neighbors always know something.",
-          "My cousin says everybody is talking about {about}. That's all I've got."
+          "My cousin says everybody is talking about {about}. That's all I've got.",
+          "I wanted to ask about {about}. I keep thinking about it, that's all.",
+          "This is about {about}. I don't have anything to tell you. I only want to know whether it's safe around here.",
+          "I went to school with somebody by that name, or close to it. About {about}. It may not be the same person.",
+          "I had a dream about {about}. I know how that sounds."
         ],
         "seen": [
           "I'm calling about {about}. It's probably nothing. There was {vehicle} on {place} on {day}, around {time}, with somebody about that age in it.",
           "About {about}: I saw {vehicle} go by at {place}, {day} around {time}. Whoever was driving could have been that age. I didn't get a good look.",
-          "I don't know if it has anything to do with {about}. {day}, about {time}, {vehicle} went past {place}. It stuck in my mind."
+          "I don't know if it has anything to do with {about}. {day}, about {time}, {vehicle} went past {place}. It stuck in my mind.",
+          "You're asking about {about}. I was walking past {place} on {day}. I saw {vehicle} around {time}. I didn't think anything of it then."
         ]
       },
       "vehicle": {
         "vague": [
           "It's about {about}. You see those everywhere. I'm sure I've seen one this week.",
           "I'm calling about {about}. My neighbor used to have one, but he sold it.",
-          "About {about}: have you tried the repair shops?"
+          "About {about}: have you tried the repair shops?",
+          "I'm calling about {about}. Is there a reward?",
+          "It's about {about}. I couldn't tell one from another, to be honest."
         ],
         "seen": [
           "You're looking for {about}. I saw {vehicle} at {place} on {day}, around {time}. I didn't get the plate.",
-          "It's about {about}. There was {vehicle} on {place}, {day}, maybe {time}. It might not be the one."
+          "It's about {about}. There was {vehicle} on {place}, {day}, maybe {time}. It might not be the one.",
+          "I don't know much about cars. But you want {about}, and there was {vehicle} going past {place}, {day}, about {time}.",
+          "I'm calling about {about}. {day}, around {time}, {place}. I saw {vehicle}. That's all I can tell you."
         ]
       }
     },
@@ -669,7 +680,14 @@
       "lines": [
         "I saw {vehicle} go by {day}, around {time}. I don't know whose it was.",
         "There was {vehicle} out at {place} on {day}. {time}, maybe. That's all I noticed.",
-        "{day}, about {time}, I was at the window and {vehicle} went past. I don't suppose it matters."
+        "{day}, about {time}, I was at the window and {vehicle} went past. I don't suppose it matters.",
+        "I was taking the trash out {day}, around {time}. There was {vehicle} going by. I didn't know the driver.",
+        "Only {vehicle}, {day}, about {time}. People come through here all the time.",
+        "I heard an engine {day}, around {time}, and looked out. It was {vehicle}. It didn't stop.",
+        "I was out front {day}, about {time}, and I saw {vehicle} go by. That's the only thing I remember.",
+        "I remember {vehicle} on {day}. It must have been around {time}. It needed a wash.",
+        "There was {vehicle} at {place}, {day}, around {time}. I only noticed because I was waiting for somebody.",
+        "You mean like a car? There was {vehicle}, {day}, about {time}. I couldn't tell you more than that."
       ]
     },
     "social": {
@@ -679,24 +697,89 @@
       "postsPerDay": 1.2,
       "closePosts": 0.15,
       "texts": [
-        "Cold enough this morning.",
         "Does anybody know a good plumber?",
         "Long week. Glad it's over.",
         "Made soup. Too much soup.",
         "Happy birthday to my favorite person.",
         "The line at the post office today. Unreal.",
         "Who else lost power last night?",
-        "First snow always gets me.",
         "Looking for someone to split firewood with.",
         "Found a glove on the sidewalk. Left hand, blue.",
         "Back to work tomorrow. No comment.",
         "What a game.",
         "Couch is free to anyone who can carry it.",
-        "Three cups of coffee and still tired."
+        "Three cups of coffee and still tired.",
+        "Whoever returned my shopping cart, thank you.",
+        "Finally tried making the good chili recipe. It was good.",
+        "Does anyone else's internet go out when it rains?",
+        "Ordered a small. Got a large. Best day of the week.",
+        "Who decided Mondays go first?",
+        "Third red light in a row. I'm taking it personally.",
+        "If you're missing a brown dog, he's on our porch and he's fine.",
+        "Dog has been picked up. Thanks, everybody.",
+        "Tried to fix the sink. Called a plumber.",
+        "Good book, good chair, phone off.",
+        "Who has a ladder I can borrow?",
+        "Ladder found. You people are great.",
+        "Walked all the way home before I remembered I'd driven.",
+        "Four tries to parallel park. There was an audience.",
+        "Looking for a used dryer that works. The last word matters.",
+        "Somebody left a whole pie on the wrong porch. It was the right porch.",
+        "Free to a good home: one treadmill, barely used.",
+        "Selling two tickets for Friday. Message me.",
+        "Bake sale at the church on Saturday. I'm bringing the lemon bars.",
+        "Somebody at work keeps eating my lunch. I will find out.",
+        "Does the laundromat take cards now?",
+        "Haircut. Nobody noticed.",
+        "Not one good thing on TV.",
+        "Anyone have a truck I can borrow for an hour?",
+        "I have been on hold for forty minutes. I know the song now.",
+        "The new stop sign is doing its best.",
+        "Garage sale Saturday, eight to noon. No early birds.",
+        "I said no early birds.",
+        "Why is every song on the radio from when I was in school?",
+        "Pancakes for dinner. I'm an adult.",
+        "The good scissors are missing again.",
+        "Cleaned out the garage. Found a second garage.",
+        "Trying to remember the name of that diner that closed.",
+        "Burned the rice again.",
+        "Does anyone want banana bread? Please want banana bread.",
+        "Wrong number called again. We had a nice talk.",
+        "Looking for the other half of a set of bookends.",
+        "Could the person with the loud truck please not, at five in the morning?",
+        "Anybody know who does good gutters?",
+        "Won four dollars on a scratch ticket. I'm buying lunch.",
+        "Finally fixed the porch light.",
+        "Meeting could have been an email.",
+        "Reunion photos are up. We all got old.",
+        "Left my umbrella somewhere. If you find a green one, it's mine.",
+        "The bakery was out of rye by nine.",
+        "Whoever plays trumpet on Elm, you're getting better.",
+        "Is the bridge open again?",
+        "Five more minutes."
       ],
       "photos": {
         "share": 0.3,
-        "of": ["A plate of food on a kitchen table", "A dog asleep on a couch", "Trees along a road in low sun", "Two people smiling at the camera", "A cup of coffee by a window", "A truck bed full of firewood"]
+        "of": [
+          "A plate of food on a kitchen table",
+          "A dog asleep on a couch",
+          "Trees along a road in low sun",
+          "Two people smiling at the camera",
+          "A cup of coffee by a window",
+          "A truck bed full of firewood",
+          "A cat on a windowsill",
+          "A birthday cake with too many candles",
+          "A half-painted bedroom wall",
+          "A child on a new bike",
+          "Somebody's shoes at the edge of a lake",
+          "A row of jars on a shelf",
+          "A sunset over a parking lot",
+          "A hand holding a small fish",
+          "A table set for six",
+          "An old photo of a wedding, held up to the camera",
+          "A pile of laundry",
+          "A cake that fell in the middle"
+        ]
       }
     },
     "publicRecords": {

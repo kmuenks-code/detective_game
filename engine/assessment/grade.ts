@@ -1,4 +1,5 @@
 import type { BakedCase } from "../bake/bake";
+import type { EvidenceHidden, EvidenceView } from "../model/evidence";
 import type { Fact } from "../model/fact";
 import { isAccusation, type Accepted, type AssessmentRules, type FactAbsence, type Finding, type Sentence } from "../model/finding";
 import type { FindingGrade, OverallGrade, UnsupportedReason } from "../model/grade";
@@ -141,9 +142,14 @@ function accepts(right: Accepted, given: Finding["answers"][string], tolerance: 
   return Array.isArray(right) && (Array.isArray(given) ? given : [given]).every((x) => right.includes(x));
 }
 
-/** Something cited that shows a fact: a record, or a check that came back empty. */
+/** Something cited that speaks for a fact: a record, or a check that came back empty. */
 export interface Proof {
+  /** What it shows by itself. */
   shows: readonly FactId[];
+  /** What it only points to. */
+  points: readonly FactId[];
+  /** The subsystem it is from: pointers count together only if they are of different kinds. */
+  kind: string;
   testimony: boolean;
   improper: boolean;
 }
@@ -155,30 +161,42 @@ function prove(sim: Sim, s: Sentence, f: Finding, facts: readonly FactId[]): Gra
   const complete = (list: readonly Proof[]) => isComplete(s, facts, list);
   const enough = (list: readonly Proof[]) => isEnough(s, facts, list);
   if (enough(good)) return { shown: facts };
-  const reason = enough(proofs) ? "improper" : good.length === 0 ? "unrelated" : !complete(good) ? "too_few" : "testimony_only";
+  const ifShown = good.map((p) => ({ ...p, shows: [...p.shows, ...p.points] }));
+  const reason = enough(proofs) ? "improper" : good.length === 0 ? "unrelated" : complete(good) ? "testimony_only" : complete(ifShown) ? "only_points" : "too_few";
   return { reason, shown: [] };
 }
 
+/** Whether one of these shows the fact, or enough kinds of them point to it. */
+const isShown = (s: Sentence, fact: FactId, list: readonly Proof[]) => list.some((p) => p.shows.includes(fact)) || new Set(list.filter((p) => p.points.includes(fact)).map((p) => p.kind)).size >= s.pointerKinds;
+
 /** Whether these are as many as the sentence takes and, for a charge made up of several facts, show each of them. */
-const isComplete = (s: Sentence, facts: readonly FactId[], list: readonly Proof[]) => list.length >= s.records && facts.every((x) => list.some((p) => p.shows.includes(x)));
+const isComplete = (s: Sentence, facts: readonly FactId[], list: readonly Proof[]) => list.length >= s.records && facts.every((x) => isShown(s, x, list));
 
 /** Whether these prove a finding with this sentence, which states these facts. */
 export const isEnough = (s: Sentence, facts: readonly FactId[], list: readonly Proof[]): boolean => isComplete(s, facts, list) && (s.testimonyAlone || list.some((p) => !p.testimony));
 
-/** What these records and checks show of these facts. Only for tools: `case:solve` has to judge as the report does. */
+/** What these records and checks show of these facts, or point to. Only for tools: `case:solve` has to judge as the report does. */
 export const proofsOf = (sim: Sim, ids: readonly EvId[], checks: readonly number[], facts: readonly FactId[]): Proof[] => [...recordProofs(sim, ids, facts), ...checkProofs(sim, checks, facts)];
 
-/** The cited records that show any of these facts. Two records of the very same thing count once. */
+/** Which of these facts a record only points to, whatever its events establish. */
+export const pointsTo = (sim: Sim, view: EvidenceView, hidden: EvidenceHidden, facts: readonly FactId[]): FactId[] => facts.filter((f) => sim.b.facts.get(f)!.pointers.some((m) => sim.matches(view, hidden, m)));
+
+/** The cited records that speak for any of these facts. Two records of the very same thing count once. */
 function recordProofs(sim: Sim, ids: readonly EvId[], facts: readonly FactId[]): Proof[] {
   const out = new Map<string, Proof>();
   for (const { id, supports, improper } of citedSupport(sim, ids)) {
-    const shows = facts.filter((x) => supports.includes(x));
-    if (shows.length === 0) continue;
     const { item } = sim.s.player.evidence[id]!;
-    const from = [...sim.s.world.evidenceProvenance[id]!.derivedFrom].sort().join();
-    const key = `${item.category}/${item.subtype}|${from}`;
-    if (out.get(key)?.improper === false) continue;
-    out.set(key, { shows, improper, testimony: evidenceSpec(sim.b.vocabulary, item.category, item.subtype)?.testimony === true });
+    const hidden = sim.s.world.evidenceProvenance[id]!;
+    const points = pointsTo(sim, item, hidden, facts);
+    const shows = facts.filter((x) => supports.includes(x) && !points.includes(x));
+    if (shows.length + points.length === 0) continue;
+    const key = `${item.category}/${item.subtype}|${[...hidden.derivedFrom].sort().join()}`;
+    const had = out.get(key);
+    if (had && improper && !had.improper) continue;
+    // Somebody can say several things about one event: one record, for all they say.
+    const also = had && had.improper === improper ? had : undefined;
+    const all = facts.filter((x) => shows.includes(x) || also?.shows.includes(x));
+    out.set(key, { shows: all, points: facts.filter((x) => !all.includes(x) && (points.includes(x) || also?.points.includes(x))), kind: item.category, improper, testimony: evidenceSpec(sim.b.vocabulary, item.category, item.subtype)?.testimony === true });
   }
   return [...out.values()];
 }
@@ -186,8 +204,12 @@ function recordProofs(sim: Sim, ids: readonly EvId[], facts: readonly FactId[]):
 /** The cited checks that show any of these facts by what they didn't find. */
 function checkProofs(sim: Sim, seqs: readonly number[], facts: readonly FactId[]): Proof[] {
   return seqs.flatMap((seq) => {
-    const shows = facts.filter((id) => sim.b.facts.get(id)!.absences.some((a) => cameBackEmpty(sim, seq, a)));
-    return shows.length === 0 ? [] : [{ shows, testimony: false, improper: sim.s.world.improperRequests[String(seq)] !== undefined }];
+    const empty = (id: FactId, pointsOnly: boolean) => sim.b.facts.get(id)!.absences.some((a) => a.pointsOnly === pointsOnly && cameBackEmpty(sim, seq, a));
+    const shows = facts.filter((id) => empty(id, false));
+    const points = facts.filter((id) => !shows.includes(id) && empty(id, true));
+    if (shows.length + points.length === 0) return [];
+    const kind = sim.b.actions.get(sim.s.player.log[seq]!.actionId)!.subsystem;
+    return [{ shows, points, kind, testimony: false, improper: sim.s.world.improperRequests[String(seq)] !== undefined }];
   });
 }
 

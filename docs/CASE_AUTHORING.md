@@ -30,7 +30,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 11a): the solvability checker, `case:solve` (§12.5). Milestone 10: findings, the report, graded endings and the debrief (§27). Milestone 9: the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 11b): records that only point to a fact (`pointers`, §6.1 and §27.5), a question's own lines for not answering (`nothing`, §18.1), and people who dodge a subject for good (§18.2). Milestone 11a: the solvability checker, `case:solve` (§12.5). Milestone 10: findings, the report, graded endings and the debrief (§27). Milestone 9: the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -339,8 +339,23 @@ Additions may name case data. They can't change what the setting already says: a
 | `importance` | `critical` `supporting` `minor` `none` | |
 | `claims` | FactClaim[], default none | how a finding can state the fact (§27.3). True facts only |
 | `absences` | FactAbsence[], default none | checks that show it by finding nothing (§27.4). True facts only |
+| `pointers` | EvidenceMatch[], default none | records that only **point to** the fact and don't show it by themselves (below). True facts only |
 | `about` | entity ids, default none | who and what it concerns. "What can you tell me about …?" reaches the fact through these (§18.1). Hidden from the player |
 | `refutedBy` | fact ids, optional | false facts only: the true ones that expose it. Needed for a false tip (a `tip_call` that conveys it). A lie is exposed by the fact it covers, so it needs this only if something else does it. Read by `case:solve` (§12.5), never by the game |
+
+**Showing and pointing.** A record shows a fact if its event establishes it (`facts`), unless it matches one of the fact's `pointers`. Then it only points to it, and the report needs pointers of several kinds (§27.5).
+
+```json
+"pointers": [
+  { "category": "vehicles", "establishesFact": "case-002:fact.driver_was_driving" },
+  { "category": "interviews", "establishesFact": "case-002:fact.some_other_fact" }
+]
+```
+
+- Each entry takes the fields of `hasEvidenceMatching` (§10). The second example adds records that aren't tagged with the fact at all.
+- Ask of each kind of record: **if this were all the player had, would it settle the matter?** A car going by, a call without its words and a cash deposit don't. A confession, a blood match and a thing found in place do.
+- **Pointers matter only to the report.** A court, an arrest and a person shown the record treat it like any other.
+- Leave at least one way to show each critical fact, or pointers of enough kinds. `case:solve` proves it, and warns about a pointer that matches nothing.
 
 ### 6.2 World events
 
@@ -1152,6 +1167,7 @@ It plays the real game, in three steps:
 | Mistakes | nothing but the witness's own word shows a fact of what they saw and got wrong (`distorted`) |
 | False tips | nothing shows what `refutedBy` names, or it names nothing |
 | Checks that find nothing | a declared absence (§27.4) never comes back empty |
+| Pointers | no record the player can get matches an entry in a fact's `pointers` (a warning) |
 
 - **A lead** is one request, search or interview, whatever the hours, the basis or the questions. Looking up the same thing by part of a name or plate is the same lead. A visit to a place known from the start is a lead too, but hanging on it is only a warning.
 - **Proven** is what the report means by it (§27.5): enough proper records for a finding or a charge. A fact no finding can state takes one.
@@ -1473,6 +1489,7 @@ A case adds its own in a `knowledge/` file:
 | `window` | `true` if the player gives a time window |
 | `open` | `true` to reach every fact `about` the subject |
 | `availableWhen` | conditions, all required. Once they hold, the question is offered for **everyone** |
+| `nothing` | optional lines for whoever has no answer to this question, where "I have no idea" would sound wrong ("Where were you?"). They are used before the person's own `unknown` lines. They also cover what somebody keeps secret, so word them to claim nothing ("I'd have to think. Nothing stands out."). No tokens, and not on a request for consent |
 
 The list depends only on what the player knows, never on who is being interviewed. Word a label so that it gives nothing away, because the player sees it before anyone answers.
 
@@ -1491,6 +1508,7 @@ The list depends only on what the player knows, never on who is being interviewe
 - **`unlockedBy` inside an interview looks at what this person was shown.** `hasEvidenceMatching` there means a record the player showed *them*, not one the player holds. Other conditions work as usual.
 - **Be careful with `establishesFact` in an unlock.** It accepts any record of any event behind the fact. If a suspect should break only on a record of *their* car, name the events (`derivedFromEvent`) or what the record identifies (`shows`).
 - While it is locked, an entry with `lieWith` gives the lie. A locked `if_pressed` or `if_confronted` entry without one gives a dodge ("I'd rather not get into that."). A locked `never` entry sounds exactly like not knowing.
+- **Somebody who never talks about a subject:** `if_confronted` with neither `unlockedBy` nor `lieWith`. They dodge every question that reaches the fact, and nothing opens them up. It needs no lines. Use it when the player should notice that there is something, and `never` when they shouldn't.
 - Nobody tells what they haven't learned yet: the fact needs its source in the log by then.
 - Asked again about something they told, they repeat it. That brings no new record.
 - **No lines, no statement.** A fact without text is never told: the person answers as if they didn't know. `case:check` lists who still needs lines.
@@ -1928,7 +1946,7 @@ A platform is a source with `"sourceType": "social_platform"` and a `popularity`
 - Consent is the account's own: list it in `consentAuthority` with `"subsystem": "social"` for someone who may be asked.
 - A post is also a record of when it was posted, with its event's facts.
 
-**Ordinary posts** come from one `social_life` generator with only a `window`. Like `phone_life` it is made on request. After T0 the case's own people post only what the story says. The words are in world rules `background.social`.
+**Ordinary posts** (wording: anyone may post any of them, also the people in a case, so nothing about the writer's family, job or pets, the season or the crime) come from one `social_life` generator with only a `window`. Like `phone_life` it is made on request. After T0 the case's own people post only what the story says. The words are in world rules `background.social`.
 
 ---
 
@@ -2141,6 +2159,7 @@ If no sentence can say something your case turns on, add one to world rules. It 
 | `blanks` | `entity` (with `kinds`, and `many` if several can be named), `time`, `choice` (with `options`) or `offense` |
 | `matter` | the blank that says what it is about. Without one, the sentence alone decides |
 | `records` | how many records have to show it. 1, or 2 for an accusation |
+| `pointerKinds` | how many kinds of record that only point to a fact show it together: 2, or 3 for an accusation. A kind is a category (`cctv`, `vehicles`, `phone`…) |
 | `testimonyAlone` | whether what people say is enough. `false` for an accusation, otherwise `true` |
 | `clears` | it clears someone. One about a person the case says nothing about is left out of the overall line |
 
@@ -2191,6 +2210,7 @@ Some facts are shown by what isn't there. Nothing makes a record of it, so the p
 | `action`, `target` | the check, and what it was aimed at |
 | `during` | optional: only this stretch has to be empty, and the check has to cover it. Without it, the check must bring in nothing at all |
 | `of` | optional `{ subtype?, data? }`: only records like this count as something found |
+| `pointsOnly` | `true` if finding nothing only points to the fact (§6.1). It counts as the kind its action belongs to |
 
 A check with something overwritten in the stretch that matters shows nothing, since what was lost could have been it. One that was obtained improperly doesn't count.
 
@@ -2202,7 +2222,15 @@ The player can cite any answered check, with how many records it brought in. The
 
 **Filing** is final. An open case then runs on to the time limit without the player: nothing reaches them any more, and whatever was going to happen does. The player is told so before they confirm. If the case closed by itself first, the report can still be filed from what they hold (§7.5).
 
-**Each finding** is *supported* or *unsupported*. A record shows a fact if it derives from an event that establishes it, as in `establishesFact` (§10). Two records of the very same thing count once, and improperly obtained ones not at all. The player is never told why one is unsupported. Hint and ending conditions can ask (`reported.reason`):
+**Each finding** is *supported* or *unsupported*. A record shows a fact if it derives from an event that establishes it, as in `establishesFact` (§10). A record among the fact's `pointers` only points to it (§6.1).
+
+**Enough proof** means all of this:
+
+- For each fact the finding states: one record that shows it, or pointers of `pointerKinds` different kinds. Three pictures of the same truck are one kind.
+- At least `records` records in all, whether they show it or point to it.
+- For an accusation, not only what people say.
+
+Two records of the very same thing count once, and improperly obtained ones not at all. Two statements one person made about the same event count as one record, for everything they said. The player is never told why one is unsupported. Hint and ending conditions can ask (`reported.reason`):
 
 | Reason | The finding is |
 |---|---|
@@ -2212,6 +2240,7 @@ The player can cite any answered check, with how many records it brought in. The
 | `unrelated` | right, but nothing cited shows it |
 | `improper` | right, and the records would do if they had been obtained properly |
 | `too_few` | right, with less proof than the sentence takes |
+| `only_points` | right, but what was cited only points to it, and too few kinds do |
 | `testimony_only` | right, with only people's word for something that takes more |
 
 **Missing** counts the critical facts whose matter the report doesn't touch. A wrong finding about a matter touches it, so the count can't tell a wrong finding from an unproven one.

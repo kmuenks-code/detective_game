@@ -263,6 +263,10 @@ export const BackgroundSocial = z.strictObject({
   postsPerDay: z.number().min(0),
   /** Share of a public account's posts that only its connections see. */
   closePosts: z.number().min(0).max(1),
+  /**
+   * Anyone can come to post any of these, at any time in the last years, a case's own people too. So
+   * none says anything about who they are, what they have or do, the season, or a crime.
+   */
   texts: Lines,
   /** Share of posts that are a photo, and what those show. */
   photos: z.strictObject({ share: z.number().min(0).max(1), of: Lines }),

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { RawCaseFiles } from "../engine/load/case-package";
 import type { Command } from "../engine/runtime/commands";
 import { assessmentOf, debriefOf, step, type GameState, type Runtime } from "../engine/runtime/game";
-import { by, fileData, getConsent, I, readScript, run, toyRaw, toyRuntime, V } from "./helpers";
+import { citedSupport } from "../engine/runtime/legal";
+import { Sim } from "../engine/runtime/sim";
+import { by, fileData, formatErrors, getConsent, I, loadErrors, readScript, run, toyRaw, toyRuntime, V } from "./helpers";
 
 /** Grading a filed report, its endings and the debrief (milestone 10), on the toy case. */
 
@@ -86,6 +88,23 @@ describe("accusations", () => {
     expect(reasons([accuse([word, id("ev.copy")])], twice)).toEqual(["testimony_only"]);
   });
 
+  it("two things somebody says about one event both count, as one record", () => {
+    const raw = toyRaw();
+    fileData(raw, "world/characters.json").characters.find((c: { id: string }) => c.id === EMPLOYEE).charges[0].facts.push(id("fact.van_at_river_lot"));
+    const game = toyRuntime(raw);
+    const also = id("ev.also");
+    const { player, world } = solved;
+    const both = {
+      ...solved,
+      player: { ...player, evidence: { ...player.evidence, [also]: { ...player.evidence[word as never]!, item: { ...player.evidence[word as never]!.item, id: also } } } },
+      world: { ...world, evidenceProvenance: { ...world.evidenceProvenance, [also]: { ...world.evidenceProvenance[word as never]!, evidenceId: also, supports: [id("fact.van_at_river_lot")] } } },
+    } as GameState;
+    expect(reasons([accuse([film, word])], both, game)).not.toEqual(["supported"]);
+    expect(reasons([accuse([film, word, also])], both, game)).toEqual(["supported"]);
+    expect(reasons([accuse([film, also, word])], both, game)).toEqual(["supported"]);
+    expect(reasons([accuse([word, also])], both, game)).not.toEqual(["supported"]);
+  });
+
   it("the same footage asked for twice is one record", () => {
     const again = run(rt, [footage(-420, -400), INBOX], {}, held);
     const films = items(again).filter((v) => v.data["plate"] === "TOY-001").map((v) => v.id as string);
@@ -96,6 +115,89 @@ describe("accusations", () => {
   it("name the person and the offense they are charged with", () => {
     expect(reasons([accuse([film, word], OWNER)], solved)).toEqual(["wrong"]);
     expect(reasons([accuse([film, word], EMPLOYEE, "Burglary")], solved)).toEqual(["wrong"]);
+  });
+});
+
+describe("records that only point to a fact", () => {
+  const TOOK = id("fact.employee_took_van");
+  /** The street camera, a bank record and an order each point to who took the van. Neither of the last two has that fact. */
+  const pointing = (pointers: object[], extra: (raw: RawCaseFiles) => void = () => undefined, who = OWNER) => {
+    const raw = toyRaw();
+    fileData(raw, "truth/facts.json").facts.find((f: { id: string }) => f.id === TOOK).pointers = pointers;
+    extra(raw);
+    const game = toyRuntime(raw);
+    return { game, s: run(game, [...readScript("case-000-interviews").slice(0, -1), V(id("loc.bakery")), ...getConsent(who, id("src.bakery_books")), act("request_business_records", { target: id("src.bakery_books"), window: { from: -1440, to: -300 }, ...by(who) }), INBOX]) };
+  };
+  const CAMERA = { category: "cctv", establishesFact: TOOK };
+  const ORDER = { category: "business_records", derivedFromEvent: id("evt.phone_order") };
+  const WORD = { category: "interviews", establishesFact: TOOK };
+  const pick = (s: GameState, category: string, when: (v: ReturnType<typeof items>[number]) => boolean = () => true) => items(s).filter((v) => v.category === category && when(v)).map((v) => v.id as string);
+  const film = (s: GameState) => pick(s, "cctv", (v) => v.data["plate"] === "TOY-001")[0]!;
+  const order = (s: GameState) => pick(s, "business_records", (v) => s.world.evidenceProvenance[v.id]!.derivedFrom.includes(id("evt.phone_order") as never))[0]!;
+  const word = (s: GameState) => pick(s, "interviews", (v) => /took the v/.test(String(v.data["statement"])))[0]!;
+  const accuse = (evidence: readonly string[]) => add("accused", { who: [EMPLOYEE], offense: "Vehicle theft" }, evidence);
+
+  it("one doesn't prove it, however much its event establishes", () => {
+    const { game, s } = pointing([CAMERA]);
+    expect(reasons([took([film(s)])], s, game)).toEqual(["only_points"]);
+    expect(grade([took([film(s)])], s, game).established).toEqual([]);
+    expect(debriefOf(game, file([took([film(s)])], s, game))!.report!.hints.join()).toMatch(/only point to it/);
+  });
+
+  it("two kinds do together, and one of them may be a record of something else", () => {
+    const { game, s } = pointing([CAMERA, ORDER]);
+    expect(reasons([took([order(s)])], s, game)).toEqual(["only_points"]);
+    expect(reasons([took([film(s), order(s)])], s, game)).toEqual(["supported"]);
+    expect(reasons([took([film(s), order(s)])], s, pointing([CAMERA]).game)).toEqual(["only_points"]);
+  });
+
+  it("two of one kind don't", () => {
+    const passes = { category: "cctv" };
+    const { game, s } = pointing([passes]);
+    const two = pick(s, "cctv").slice(0, 2);
+    expect(two).toHaveLength(2);
+    expect(reasons([took(two)], s, game)).toEqual(["only_points"]);
+  });
+
+  it("an accusation takes three kinds, or one record that shows it", () => {
+    const three = pointing([CAMERA, ORDER, WORD]);
+    expect(reasons([accuse([film(three.s), order(three.s)])], three.s, three.game)).toEqual(["only_points"]);
+    expect(reasons([accuse([film(three.s), order(three.s), word(three.s)])], three.s, three.game)).toEqual(["supported"]);
+    const { game, s } = pointing([CAMERA]);
+    expect(reasons([accuse([film(s), word(s)])], s, game)).toEqual(["supported"]);
+  });
+
+  it("one obtained improperly doesn't count", () => {
+    // The employee hands over books that aren't theirs to give.
+    const { game, s } = pointing([CAMERA, ORDER], undefined, EMPLOYEE);
+    expect(reasons([took([film(s), order(s)])], s, game)).toEqual(["improper"]);
+  });
+
+  it("a check can be a pointer too", () => {
+    const { game, s } = pointing([CAMERA], (raw) => {
+      fileData(raw, "truth/facts.json").facts.find((f: { id: string }) => f.id === TOOK).absences = [{ action: "campaign:act.check_tickets", target: EMPLOYEE, pointsOnly: true }];
+    });
+    const asked = run(game, [act("check_tickets", { target: EMPLOYEE })], {}, s);
+    const checks = [asked.player.log.at(-1)!.seq];
+    expect(reasons([took([], {}, { checks })], asked, game)).toEqual(["only_points"]);
+    expect(reasons([took([film(s)], {}, { checks })], asked, game)).toEqual(["supported"]);
+  });
+
+  it("a court takes one like any other record", () => {
+    const { game, s } = pointing([CAMERA]);
+    expect(citedSupport(new Sim(game.baked, s, game.resolvers), [film(s) as never])[0]!.supports).toContain(TOOK);
+  });
+
+  it("only a true fact has them, and they name what exists", () => {
+    const errorsOf = (what: string, pointers: object[]) => {
+      const raw = toyRaw();
+      fileData(raw, "truth/facts.json").facts.find((f: { id: string }) => f.id === id(what)).pointers = pointers;
+      return formatErrors(loadErrors(raw));
+    };
+    expect(errorsOf("fact.employee_took_van", [CAMERA, ORDER])).toBe("");
+    expect(errorsOf("fact.employee_home_all_night", [{ category: "cctv" }])).toMatch(/false fact/i);
+    expect(errorsOf("fact.employee_took_van", [{ derivedFromEvent: id("evt.nothing") }])).toMatch(/pointers\[0\].*evt\.nothing/);
+    expect(errorsOf("fact.employee_took_van", [{ category: "nonsense" }])).toMatch(/nonsense/);
   });
 });
 

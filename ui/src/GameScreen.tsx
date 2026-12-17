@@ -49,6 +49,8 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
   const [person, setPerson] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [page, setPage] = useState<Writing | null>(null);
+  // A new game starts with the briefing open. From then on it is as the player leaves it.
+  const [isNew] = useState(player.log.length === 0);
   // Starting an interview, or coming back to one, brings it up.
   const talkingSeq = player.interviews.find((i) => i.endedAt === undefined)?.seq;
   const [view, setView] = useState<Workspace>(talkingSeq === undefined ? "evidence" : "interviews");
@@ -109,7 +111,7 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
 
       <Debrief session={session} player={player} onReport={() => setView("report")} />
 
-      <details className="briefing">
+      <details className="briefing" open={isNew}>
         <summary>Briefing</summary>
         <p>{info.briefing}</p>
       </details>

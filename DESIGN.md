@@ -420,6 +420,7 @@ The report distinguishes "right by luck," "excellent but unproven," and "well su
 - *A check that found nothing can be cited.* The case says which checks show which fact.
 - *Finding a missing person doesn't end a case.* Play goes on until the report is filed or the time runs out. Filing early lets the world run on to the time limit without the player.
 - *Grades are supported or unsupported.* No finding's grade says whether it was wrong or only unproven, and the count of what is missing can't tell either. Only the overall line does, for the report as a whole.
+- *Pointing isn't showing* (11b). A record either shows a fact or only points to it, as a car going by does. Pointers of two different kinds prove a finding, and of three an accusation. The case says which records are which, and the player is told the rule but never which is which.
 - *Reliability* counts in one way so far: an accusation can't rest on what people say alone. *Restraint and thoroughness* are in the ending and the hints, not in the grades.
 - Still open: more specific hints on a replay.
 
@@ -506,7 +507,7 @@ Each milestone should end with something runnable and with tests.
 10. **Assessment, outcomes and debrief (built):** findings and theories, the report, graded endings and the hint system (§6.7, `docs/cases/case-001-m10-report.md`).
 11. **Case 001 authoring**, in three slices, each planned on its own:
     - **11a (built).** The solvability checker, `case:solve`: it plays the real game to prove that each critical fact can be reached in two ways, lawfully, that the best ending fits in the time limit, and that every lie, mistake, false tip and red herring can be seen through (§10, `docs/cases/case-001-m11a-report.md`).
-    - **11b.** All missing text (briefing, interview lines, hints, ordinary posts and tips), and the decisions still open in the case reports.
+    - **11b (built).** All missing text (briefing, interview lines, ordinary posts and tips), the decisions still open in the case reports, and proof that means something: a record shows a fact or only points to it (§6.7, `docs/cases/case-001-m11b-report.md`).
     - **11c.** Playtests and tuning.
 12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.

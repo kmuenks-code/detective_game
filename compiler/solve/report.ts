@@ -13,6 +13,7 @@ const CHECKS: Readonly<Record<CheckName, string>> = {
   mistake: "Mistakes",
   false_tip: "False tips",
   absence: "Checks that find nothing",
+  pointer: "Pointers",
 };
 
 export function formatSolution(b: BakedCase, s: Solution): string {

@@ -9,6 +9,7 @@ import type { Condition, EvidenceMatch, ReportedMatch, RequestNoteMatch } from "
 import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
+import type { EvidenceHidden, EvidenceView } from "../model/evidence";
 import { parseId, type ActId, type CharId, type EntityId, type EvId, type EvtId, type LocId, type OutcomeId, type RuleId, type SchedId } from "../model/ids";
 import type { AuthorizationKind, ImproperReason } from "../model/legal";
 import { isInstanceOf, isRepeatInstanceOf, repeatInstanceId } from "../model/repeat-ids";
@@ -236,28 +237,29 @@ export class Sim {
 
   private hasEvidenceMatching(m: EvidenceMatch, shown?: ReadonlySet<string>): boolean {
     const { player, world } = this.s;
-    for (const [id, entry] of Object.entries(player.evidence)) {
-      if (shown && !shown.has(id)) continue;
+    return Object.entries(player.evidence).some(([id, { item }]) => {
+      if (shown && !shown.has(id)) return false;
       const hidden = world.evidenceProvenance[id as EvId];
-      if (!hidden) continue;
-      const item = entry.item;
-      if (m.category !== undefined && item.category !== m.category) continue;
-      if (m.subtype !== undefined && item.subtype !== m.subtype) continue;
-      if (m.source !== undefined && item.source !== m.source) continue;
-      if (m.shows !== undefined && !hidden.identifies.includes(m.shows)) continue;
-      if (m.eventTime !== undefined) {
-        if (item.eventTime === undefined) continue;
-        if (m.eventTime.after !== undefined && item.eventTime < m.eventTime.after) continue;
-        if (m.eventTime.before !== undefined && item.eventTime >= m.eventTime.before) continue;
-      }
-      if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(hidden.improper ? "improper" : (item.legalBasis ?? "none"))) continue;
-      const ev = m.derivedFromEvent;
-      if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) continue;
-      const fact = m.establishesFact;
-      if (fact !== undefined && !(hidden.supports?.includes(fact) ?? hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact)))) continue;
-      return true;
+      return hidden !== undefined && this.matches(item, hidden, m);
+    });
+  }
+
+  /** Whether one record is what a match describes. */
+  matches(item: EvidenceView, hidden: EvidenceHidden, m: EvidenceMatch): boolean {
+    if (m.category !== undefined && item.category !== m.category) return false;
+    if (m.subtype !== undefined && item.subtype !== m.subtype) return false;
+    if (m.source !== undefined && item.source !== m.source) return false;
+    if (m.shows !== undefined && !hidden.identifies.includes(m.shows)) return false;
+    if (m.eventTime !== undefined) {
+      if (item.eventTime === undefined) return false;
+      if (m.eventTime.after !== undefined && item.eventTime < m.eventTime.after) return false;
+      if (m.eventTime.before !== undefined && item.eventTime >= m.eventTime.before) return false;
     }
-    return false;
+    if (m.legalBasisIn !== undefined && !m.legalBasisIn.includes(hidden.improper ? "improper" : (item.legalBasis ?? "none"))) return false;
+    const ev = m.derivedFromEvent;
+    if (ev !== undefined && !hidden.derivedFrom.some((d) => d === ev || isInstanceOf(d, ev))) return false;
+    const fact = m.establishesFact;
+    return fact === undefined || (hidden.supports?.includes(fact) ?? hidden.derivedFrom.some((d) => this.eventById(d)?.facts.includes(fact)));
   }
 
   private indexAppended(e: WorldEvent): void {

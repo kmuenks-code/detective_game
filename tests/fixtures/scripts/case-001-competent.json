@@ -57,6 +57,7 @@
     {"type":"act","action":"campaign:act.arrest","target":"case-001:char.ruth","authorization":"warrant","citations":["case-001:ev.r17_75","case-001:ev.r17_76"]},
     {"type":"act","action":"campaign:act.arrest","target":"case-001:char.cody","authorization":"warrant","citations":["case-001:ev.r11_2","case-001:ev.r11_4"]},
     {"type":"act","action":"campaign:act.arrest","target":"case-001:char.wade","authorization":"warrant","citations":["case-001:ev.r24_28","case-001:ev.r24_58"]},
+    {"type":"act","action":"campaign:act.police_check","target":"case-001:char.cody"},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},
@@ -72,7 +73,7 @@
     {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.ruth"],"offense":"Unlawful restraint"},"evidence":["case-001:ev.r17_75","case-001:ev.r17_76","case-001:ev.r20_1"],"inReport":true}},
     {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.cody"],"offense":"Unlawful restraint"},"evidence":["case-001:ev.r20_1","case-001:ev.r28_3"],"inReport":true}},
     {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.cody"],"offense":"Evidence tampering"},"evidence":["case-001:ev.r10_2","case-001:ev.r11_2","case-001:ev.r28_2"],"inReport":true}},
-    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.wade"],"offense":"Drug conspiracy"},"evidence":["case-001:ev.r24_28","case-001:ev.r24_58"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.wade"],"offense":"Drug conspiracy"},"evidence":["case-001:ev.r18_60","case-001:ev.r18_102","case-001:ev.r24_28","case-001:ev.r34_1"],"inReport":true}},
     {"type":"file_report"}
   ]
 }

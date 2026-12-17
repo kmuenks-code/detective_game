@@ -50,16 +50,25 @@ interface INeed {
   any: readonly (readonly number[])[];
 }
 
-/** Two records of the very same thing prove it once, whatever they were got on (`recordProofs`). */
-const proofAtom = (p: Pooled): string => `proof ${p.hidden.improper ? "improper " : ""}${contentOf(p.view, { ...p.hidden, supports: [] })}`;
+/**
+ * Two records of the very same thing prove it once, whatever they were got on (`recordProofs`). What
+ * somebody says is told apart by what it says: one event can give them several things to tell.
+ */
+const proofAtom = (b: BakedCase, p: Pooled): string => `proof ${p.hidden.improper ? "improper " : ""}${contentOf(p.view, isTestimony(b, p) ? p.hidden : { ...p.hidden, supports: [] })}`;
+
+const isTestimony = (b: BakedCase, p: Pooled): boolean => evidenceSpec(b.vocabulary, p.view.category, p.view.subtype)?.testimony === true;
 
 export class Routes {
   private readonly ids = new Map<string, number>();
   private readonly needs: INeed[][] = [];
   private readonly offers: Offer[] = [];
   private readonly interned = new Map<Need, INeed>();
-  /** Fact → what shows it, as atoms. */
+  /** Fact → what shows it by itself, as atoms. */
   private readonly showing = new Map<string, Set<string>>();
+  /** Fact → kind of record → what only points to it. */
+  private readonly pointing = new Map<string, Map<string, Set<string>>>();
+  /** Fact → the records whose events establish it, whether they show it or only point to it. */
+  private readonly about = new Map<string, Set<string>>();
   private readonly testimony = new Set<string>();
 
   constructor(
@@ -67,9 +76,13 @@ export class Routes {
     private readonly survey: Survey,
   ) {
     for (const p of survey.records.values()) {
-      const a = proofAtom(p);
-      if (evidenceSpec(b.vocabulary, p.view.category, p.view.subtype)?.testimony) this.testimony.add(a);
-      for (const f of p.shows) this.shows(f, a);
+      const a = proofAtom(b, p);
+      if (isTestimony(b, p)) this.testimony.add(a);
+      for (const f of p.shows) {
+        add(this.about, f, a);
+        if (!p.points.includes(f)) add(this.showing, f, a);
+      }
+      for (const f of p.points) this.pointsTo(f, p.view.category, a);
     }
     for (const m of survey.moves) {
       this.needs.push(m.needs.map((n) => this.intern(n)));
@@ -77,14 +90,21 @@ export class Routes {
         const offer = { move: m.id, at: g.at, needs: g.needs.map((a) => this.id(a)), real: g.atom };
         this.offers.push({ ...offer, atom: this.id(g.atom), index: this.offers.length });
         const p = survey.records.get(g.atom);
-        if (p) this.offers.push({ ...offer, atom: this.id(proofAtom(p)), index: this.offers.length });
-        if (g.atom.startsWith("empty ")) this.shows(g.atom.split(" ")[1]!, g.atom);
+        if (p) this.offers.push({ ...offer, atom: this.id(proofAtom(b, p)), index: this.offers.length });
+        if (!g.atom.startsWith("empty ")) continue;
+        const [, fact, i] = g.atom.split(" ");
+        const absence = b.facts.get(fact as FactId)!.absences[Number(i)]!;
+        add(this.about, fact!, g.atom);
+        if (absence.pointsOnly) this.pointsTo(fact!, b.actions.get(absence.action)!.subsystem, g.atom);
+        else add(this.showing, fact!, g.atom);
       }
     }
   }
 
-  private shows(fact: string, a: string): void {
-    this.showing.set(fact, (this.showing.get(fact) ?? new Set()).add(a));
+  private pointsTo(fact: string, kind: string, a: string): void {
+    const kinds = this.pointing.get(fact) ?? new Map<string, Set<string>>();
+    this.pointing.set(fact, kinds);
+    add(kinds, kind, a);
   }
 
   private id(a: string): number {
@@ -109,7 +129,7 @@ export class Routes {
   variants(lead: string): ReadonlySet<string> {
     const found = new Set([lead]);
     const typed = this.survey.moves.filter((m) => m.how.kind === "act" && m.how.about !== undefined && m.lead !== undefined);
-    const brings = (m: Move) => m.gains.filter((g) => this.survey.records.get(g.atom)?.shows.length).map((g) => g.atom);
+    const brings = (m: Move) => m.gains.filter((g) => this.survey.records.get(g.atom)?.shows.length || this.survey.records.get(g.atom)?.points.length).map((g) => g.atom);
     const mine = typed.filter((m) => m.lead === lead);
     const records = new Set(mine.flatMap(brings));
     for (const m of typed) if (actionOf(m) === actionOf(mine[0]) && brings(m).some((a) => records.has(a))) found.add(m.lead!);
@@ -123,28 +143,31 @@ export class Routes {
     return statementsOf(this.b, fact);
   }
 
-  /** What it takes to prove a fact: enough records for a finding, or one record if no finding can state it. */
+  /**
+   * What it takes to prove a fact: enough records for a finding, or one that shows it if no finding can
+   * state it. Each fact takes a record that shows it, or pointers of enough kinds, so each choice of
+   * kinds is a way of its own.
+   */
   proving(fact: FactId, improper = false): (readonly Need[])[] {
-    const ways = this.statements(fact).map((s): Need[] => {
-      const all = new Set(s.facts.flatMap((f) => this.proofsOf(f, improper)));
-      return [
+    const ok = (atoms: Iterable<string> | undefined) => [...(atoms ?? [])].filter((a) => improper || !a.startsWith("proof improper "));
+    const ways = this.statements(fact).flatMap((s): Need[][] => {
+      const pointers = (f: FactId) => [...(this.pointing.get(f) ?? new Map<string, Set<string>>()).values()].map(ok).filter((x) => x.length > 0);
+      const all = new Set(s.facts.flatMap((f) => [...ok(this.showing.get(f)), ...pointers(f).flat()]));
+      const common = [
         ...s.names.map((x) => ({ n: 1, any: [[atom.known(x)]] })),
-        ...s.facts.map((f) => oneOf(this.proofsOf(f, improper))),
         { n: s.sentence.records, any: [...all].map((a) => [a]) },
         ...(s.sentence.testimonyAlone ? [] : [oneOf([...all].filter((a) => !this.testimony.has(a)))]),
       ];
+      const each = s.facts.map((f): Need[][] => [[oneOf(ok(this.showing.get(f)))], ...pickSome(pointers(f), s.sentence.pointerKinds).map((kinds) => kinds.map(oneOf))]);
+      return each.reduce<Need[][]>((acc, part) => acc.flatMap((a) => part.map((x) => [...a, ...x])), [common]);
     });
-    return ways.length > 0 ? ways : [[oneOf(this.proofsOf(fact, improper))]];
+    return ways.length > 0 ? ways : [[oneOf(ok(this.showing.get(fact)))]];
   }
 
-  /** One record that shows any of these facts, unless it says no more than `except`'s own word. */
+  /** One record of something that establishes any of these facts, unless it says no more than `except`'s own word. */
   showingFact(facts: readonly FactId[], except?: CharId): Need[] {
-    const own = new Set([...this.survey.records.values()].filter((p) => except !== undefined && p.view.source === except).map(proofAtom));
-    return [oneOf([...new Set(facts.flatMap((f) => this.proofsOf(f, false)))].filter((a) => !own.has(a)))];
-  }
-
-  private proofsOf(fact: string, improper: boolean): string[] {
-    return [...(this.showing.get(fact) ?? [])].filter((a) => improper || !a.startsWith("proof improper "));
+    const own = new Set([...this.survey.records.values()].filter((p) => except !== undefined && p.view.source === except).map((p) => proofAtom(this.b, p)));
+    return [oneOf([...new Set(facts.flatMap((f) => [...(this.about.get(f) ?? [])]))].filter((a) => !own.has(a) && !a.startsWith("proof improper ")))];
   }
 
   /** What an ending asks for, as far as it is something to get. The rest (when, and how things stand) is for the replay to see. */
@@ -254,6 +277,11 @@ function nthSmallest(n: INeed, cost: Float64Array): number {
 }
 
 const oneOf = (atoms: readonly string[]): Need => ({ n: 1, any: atoms.map((a) => [a]) });
+
+const add = (m: Map<string, Set<string>>, k: string, v: string) => void m.set(k, (m.get(k) ?? new Set()).add(v));
+
+/** Every choice of `n` of these. */
+const pickSome = <T>(list: readonly T[], n: number): T[][] => (n === 0 ? [[]] : list.flatMap((x, i) => pickSome(list.slice(i + 1), n - 1).map((rest) => [x, ...rest])));
 
 /** Every sentence the report can state this fact with, filled in right. */
 export function statementsOf(b: BakedCase, fact: FactId): Statement[] {

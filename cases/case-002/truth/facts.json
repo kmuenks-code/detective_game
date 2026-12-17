@@ -28,6 +28,10 @@
             "when": { "from": "D-1 21:05", "to": "D-1 21:52" }
           }
         }
+      ],
+      "pointers": [
+        { "category": "vehicles", "establishesFact": "case-002:fact.driver_was_driving" },
+        { "category": "cctv", "establishesFact": "case-002:fact.driver_was_driving" }
       ]
     },
     {

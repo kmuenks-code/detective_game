@@ -1,4 +1,4 @@
-import { collectRefs, pathsOf } from "../conditions/refs";
+import { collectRefs, matchRefs, pathsOf } from "../conditions/refs";
 import { REPORT_OPERATORS, type Condition } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { ConsentAuthority } from "../model/entity";
@@ -403,6 +403,9 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     f.absences.forEach((x, i) => {
       ref(x.action, file, [...path, "absences", i, "action"]);
       if (x.target) ref(x.target, file, [...path, "absences", i, "target"]);
+    });
+    f.pointers.forEach((m, i) => {
+      for (const r of matchRefs(m, [...path, "pointers", i] as (string | number)[])) (r.role === "subsystem" ? subsystem : ref)(r.id, file, r.path);
     });
   }
   for (const { value: h, file, path } of c.hints) cond(h.when, file, [...path, "when"], true);

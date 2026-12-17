@@ -113,6 +113,30 @@ describe("what people tell", () => {
     expect(stance(secret, EMPLOYEE)).toEqual(stance(nothing, EMPLOYEE));
   });
 
+  it("a question can have its own lines for nobody having an answer, a secret included", () => {
+    const { nothing } = rt.baked.topics.find((t) => t.id === "campaign:topic.whereabouts")!;
+    const s = run(rt, [I(OWNER), ASK("whereabouts", { window: NIGHT })]);
+    expect(nothing).toContain(answer(s).answer[0]);
+    expect(answer(s).evidence).toEqual([]);
+    // It goes before their own way of not knowing too.
+    const raw = toyRaw();
+    fileData(raw, TEXT).interviews[0].unknown = ["Ask me about bread."];
+    const own = toyRuntime(raw);
+    expect(nothing).toContain(answer(run(own, [I(OWNER), ASK("whereabouts", { window: NIGHT })])).answer[0]);
+    expect(answer(run(own, [I(OWNER), NOTHING])).answer[0]).toBe("Ask me about bread.");
+  });
+
+  it("what only confronting opens, and nothing does, is dodged for good, and needs no text", () => {
+    const raw = toyRaw();
+    fileData(raw, CHARS).characters[0].knowledge.push({ factId: id("fact.employee_took_van"), belief: "true", disclosure: { default: "if_confronted" } });
+    const call = { id: id("evt.owner_told"), offset: 0, type: "call", actors: [OWNER, id("phone.owner"), id("phone.neighbor")], tags: ["background"], facts: [id("fact.employee_took_van")] };
+    fileData(raw, "behaviors/schedule.json").schedule[0].effects[0].events.push(call);
+    const built = buildCase(raw, loadWorldRules(), undefined, loadStandardActions());
+    expect(built.ok && built.case.warnings.filter((w) => /no interview text/.test(w.message))).toEqual([]);
+    const dodge = run(toyRuntime(raw), [WAIT(1500), I(OWNER), ASK("about", { subject: VAN })]);
+    expect(pool("evasive")).toContain(answer(dodge).answer[0]);
+  });
+
   it("wording can follow the person's stance", () => {
     const nervous = toyRuntime(withProfile(1, { stance: { nervousness: 3 } }));
     expect(answer(run(nervous, [...confrontation, SHOW(id("ev.r3_1"))])).answer[0]).toMatch(/^Oh no\./);

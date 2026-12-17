@@ -250,8 +250,16 @@ export function findingFor(sim: Sim, fact: FactId): FindingInput | undefined {
       ...(Object.keys(player.evidence) as EvId[]).flatMap((id) => proofsOf(sim, [id], [], s.facts).map((p) => ({ ...p, evidence: id }))),
       ...player.log.flatMap((e) => proofsOf(sim, [], [e.seq], s.facts).map((p) => ({ ...p, check: e.seq }))),
     ].filter((p) => !p.improper);
-    // One for each thing it has to show, one that isn't only somebody's word, then as many as it takes.
-    const picked = new Set(s.facts.map((f) => proofs.find((p) => p.shows.includes(f))).filter((p) => p !== undefined));
+    // For each thing it has to show, one record that does or one of each kind that points to it, then one
+    // that isn't only somebody's word, then as many as it takes.
+    const picked = new Set(
+      s.facts.flatMap((f) => {
+        const one = proofs.find((p) => p.shows.includes(f));
+        if (one) return [one];
+        const kinds = new Map(proofs.filter((p) => p.points.includes(f)).map((p) => [p.kind, p]));
+        return [...kinds.values()].slice(0, s.sentence.pointerKinds);
+      }),
+    );
     const solid = proofs.find((p) => !p.testimony);
     if (solid && ![...picked].some((p) => !p.testimony)) picked.add(solid);
     const asFinding = () => ({ evidence: [...picked].flatMap((p) => p.evidence ?? []), checks: [...picked].flatMap((p) => p.check ?? []) });
@@ -261,6 +269,7 @@ export function findingFor(sim: Sim, fact: FactId): FindingInput | undefined {
     };
     for (const p of proofs) {
       if (enough() || picked.size >= max) break;
+      if (picked.has(p)) continue;
       const before = proofsOf(sim, asFinding().evidence, asFinding().checks, s.facts).length;
       picked.add(p);
       // The same thing got twice proves it once.
@@ -271,10 +280,10 @@ export function findingFor(sim: Sim, fact: FactId): FindingInput | undefined {
   return undefined;
 }
 
-/** Whether the player can prove a fact now: in the report, or with one good record if it has no words for it. */
+/** Whether the player can prove a fact now: in the report, or with one good record that shows it if it has no words for it. */
 export function isProven(sim: Sim, fact: FactId): boolean {
   if (statementsOf(sim.b, fact).length > 0) return findingFor(sim, fact) !== undefined;
-  return proofsOf(sim, Object.keys(sim.s.player.evidence) as EvId[], sim.s.player.log.map((e) => e.seq), [fact]).some((p) => !p.improper);
+  return proofsOf(sim, Object.keys(sim.s.player.evidence) as EvId[], sim.s.player.log.map((e) => e.seq), [fact]).some((p) => !p.improper && p.shows.length > 0);
 }
 
 /** Writes down every one of these facts that can be proven, and files the report. */

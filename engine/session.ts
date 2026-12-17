@@ -121,7 +121,7 @@ export type NotebookDraft = NotebookEntryInput;
 export type FindingDraft = FindingInput;
 
 /** What a sentence for a finding looks like, and what it takes to stand up. */
-export type ReportSentence = Pick<Sentence, "id" | "label" | "text" | "blanks" | "records" | "testimonyAlone">;
+export type ReportSentence = Pick<Sentence, "id" | "label" | "text" | "blanks" | "records" | "testimonyAlone" | "pointerKinds">;
 
 /** A check the player made, which a finding can cite for what it didn't find. */
 export interface CitableCheck {
@@ -591,7 +591,7 @@ export class Session {
     if (!rules) return undefined;
     return {
       questions: [...manifest.report.questions],
-      sentences: rules.sentences.map(({ id, label, text, blanks, records, testimonyAlone }) => jsonClone({ id, label, text, blanks, records, testimonyAlone })),
+      sentences: rules.sentences.map(({ id, label, text, blanks, records, testimonyAlone, pointerKinds }) => jsonClone({ id, label, text, blanks, records, testimonyAlone, pointerKinds })),
       offenses: jsonClone(rules.offenses),
       maxCitations: rules.maxCitations,
       maxFindings: rules.maxFindings,

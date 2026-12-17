@@ -1,9 +1,10 @@
+import { pointsTo } from "../../engine/assessment/grade";
 import { appealsIn } from "../../engine/generators/tip-line";
 import type { ActionDef } from "../../engine/model/action";
 import type { Character } from "../../engine/model/character";
 import type { Condition } from "../../engine/model/condition";
 import type { EvidenceHidden, EvidenceView } from "../../engine/model/evidence";
-import { isGeneratedId, parseId, type CharId, type EntityId, type EvId, type LocId, type TopicId } from "../../engine/model/ids";
+import { isGeneratedId, parseId, type CharId, type EntityId, type EvId, type FactId, type LocId, type TopicId } from "../../engine/model/ids";
 import type { Authority, QueryValues, TimeWindow } from "../../engine/model/state";
 import { checkInterview, converse, isInterview } from "../../engine/runtime/conversation";
 import { availableActions, startGame, step, type ActionOffer, type GameState, type Runtime } from "../../engine/runtime/game";
@@ -49,6 +50,8 @@ export interface Pooled {
   hidden: EvidenceHidden;
   /** The true facts it shows, properly obtained or not. */
   shows: readonly string[];
+  /** Of all true facts, those it only points to (`Fact.pointers`), among the above or not. */
+  points: readonly string[];
 }
 
 export interface Survey {
@@ -146,6 +149,7 @@ class Surveyor {
   /** What each court needs to hear, worked out once when the survey is done. */
   private readonly needed = new Map<string, Need[]>();
   private readonly written: ReadonlySet<string>;
+  private readonly withPointers: readonly FactId[];
   private readonly earliest: number;
   /** The people and things of the case, and those of its setting it has to do with. */
   private readonly story: ReadonlySet<string>;
@@ -163,6 +167,7 @@ class Surveyor {
     this.earliest = Math.min(0, ...this.b.events.filter((e) => e.facts.length > 0).map((e) => e.t)) - 60;
     this.story = storyOf(this.b);
     this.written = writtenNames(this.b, this.story);
+    this.withPointers = [...this.b.facts.values()].filter((f) => f.pointers.length > 0).map((f) => f.id);
   }
 
   run(): Survey {
@@ -231,14 +236,15 @@ class Surveyor {
     const a = recordAtom(view, hidden);
     if (this.records.has(a)) return a;
     const shows = (hidden.supports ?? hidden.derivedFrom.flatMap((d) => sim.eventById(d)?.facts ?? [])).filter((f) => this.b.facts.get(f)?.truth);
+    const points = pointsTo(sim, view, hidden, this.withPointers);
     const spec = evidenceSpec(this.b.vocabulary, view.category, view.subtype);
     const values = (spec?.columns ?? []).flatMap((c) => listOf(view.data[c.key]).flatMap((v) => this.worth(c.format, v).map((q) => [c.format as IdentifierFormat, q, v] as const)));
     const alike = key([view.category, view.subtype, hidden.improper ? "improper" : view.legalBasis, [...new Set(this.namedIn(view))].sort(), values]);
     const n = this.alike.get(alike) ?? 0;
-    if (shows.length === 0 && n >= ALIKE) return undefined;
+    if (shows.length + points.length === 0 && n >= ALIKE) return undefined;
     this.alike.set(alike, n + 1);
     const id = `${this.b.manifest.id}:ev.r${1_000_000 + this.records.size}_1` as EvId;
-    const p: Pooled = { atom: a, view: { ...view, id }, hidden: { ...hidden, evidenceId: id }, shows };
+    const p: Pooled = { atom: a, view: { ...view, id }, hidden: { ...hidden, evidenceId: id }, shows, points };
     this.records.set(a, p);
     this.order.push(p);
     for (const [format, q, whole] of values) this.tells(format, q, whole, a);

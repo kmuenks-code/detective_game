@@ -120,7 +120,9 @@ export function checkInterviews(parsed: ParsedCase, rules: InterviewRules | unde
   for (const [who, list] of knowledge) {
     if (characters.get(who)?.interview?.refuses === true) continue;
     const missing = list.flatMap(({ entry: k }) => {
-      const tells = k.disclosure.default !== "never" || k.disclosure.unlockedBy !== undefined;
+      // Only confronting them opens it, and nothing does: they dodge, and never tell.
+      const locked = k.disclosure.default === "never" || k.disclosure.default === "if_confronted";
+      const tells = !locked || k.disclosure.unlockedBy !== undefined;
       return [...(tells ? [k.factId] : []), ...(k.disclosure.lieWith ? [k.disclosure.lieWith] : [])].filter((f) => !written.has(`${who}|${f}`));
     });
     if (missing.length) {

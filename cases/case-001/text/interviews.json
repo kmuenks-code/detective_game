@@ -19,7 +19,7 @@
         { "source": "campaign:src.hollis_dispensing", "text": "The pharmacy logs? I can just pull those for you. No need to make it complicated." }
       ],
       "statements": [
-        { "factId": "case-001:fact.daniel_promoted", "text": "I made {case-001:char.daniel|Daniel} assistant manager on {day}. He closes most nights now." },
+        { "factId": "case-001:fact.daniel_promoted", "text": "I made {case-001:char.daniel|Daniel} assistant manager three weeks ago. He closes most nights now." },
         { "factId": "case-001:fact.daniel_missed_shift", "text": "He was due in on {day} at eleven. He never came. I called him twice." },
         { "factId": "case-001:fact.inventory_gaps", "text": "Our numbers are off, all right? Stock goes missing. Every store has that." },
         { "factId": "case-001:fact.dock_camera_broken", "text": "The camera over {campaign:loc.hollis_drug_dock|the loading dock}? It's been broken for four months. I put in a ticket." },
@@ -28,7 +28,8 @@
     },
     {
       "character": "case-001:char.voss",
-      "note": "DRAFT (milestone 8a), for review. Found by name once the dispensing log shows him. He is on the phone from Florida: interviews need no travel.",
+      "note": "DRAFT (milestone 8a), for review. Found by name once the dispensing log shows him. He is on the phone from Florida: interviews need no travel. Opening: DRAFT (milestone 11b).",
+      "opening": "This is Alan Voss. You said this is about some prescriptions?",
       "statements": [
         { "factId": "case-001:fact.voss_retired", "text": "I retired three years ago and moved to Florida." },
         { "factId": "case-001:fact.voss_innocent", "text": "Prescriptions, in my name, in Bellwether? I didn't write them. I haven't written one since I retired." }
@@ -61,7 +62,8 @@
     },
     {
       "character": "case-001:char.neighbor",
-      "note": "DRAFT (milestone 8e), for review.",
+      "note": "DRAFT (milestone 8e; opening 11b), for review.",
+      "opening": "{case-001:char.daniel|Daniel}? I only know him to say hello.",
       "statements": [
         { "factId": "case-001:fact.tow_jacket_man", "text": "There was a man here {day} afternoon in one of those tow-company jackets." },
         { "factId": "case-001:fact.tow_truck_on_linden", "text": "A tow truck, parked out front. Red, I think." }
@@ -77,10 +79,77 @@
     },
     {
       "character": "case-001:char.depot_traveler",
-      "note": "DRAFT (milestone 8e), for review. His mistake is settled by the ticket records and the depot camera.",
+      "note": "DRAFT (milestone 8e), for review. His mistake is settled by the ticket records and the depot camera. Opening: DRAFT (milestone 11b).",
+      "opening": "Thanks for calling me back. I wasn't sure it was worth mentioning.",
       "statements": [
         { "factId": "case-001:fact.passenger_boarded_0540", "text": "A young guy with a duffel got on the 5:40 at {campaign:loc.bus_depot|the depot}. It was around {time}. I saw the picture of {case-001:char.daniel|the one who's missing}, and I thought: that's him." }
       ]
+    },
+    {
+      "character": "case-001:char.ruth",
+      "note": "DRAFT (milestone 11b), for review. She says nothing true until she is shown that Wade's people are hunting Daniel, or that Cody is exposed (bible). Then the grab comes out at once, and the rest when asked. She says where the cabin is, but doesn't lead the player there (decided 2026-12-17). The money comes up only once she is shown the envelope or the words of her text.",
+      "opening": "You're here about {case-001:char.daniel|Daniel}. I don't know how much help I can be.",
+      "evasive": ["I'm sorry. I'd rather not talk about that.", "Please. I really can't help you.", "Is there anything else?"],
+      "consents": [{ "source": "campaign:src.hollis_dispensing", "text": "Take it. It's all in there." }],
+      "statements": [
+        { "factId": "case-001:fact.lie_daniel_quit_and_left", "text": "{case-001:char.daniel|Daniel} told me on Saturday he was quitting. He said he was leaving town." },
+        { "factId": "case-001:fact.abduction", "text": "I took him. Saturday night, from {campaign:loc.hollis_drug_dock|the back door}. It was my idea. {case-001:char.cody|My son} only helped because I asked him to. {case-001:char.daniel|Daniel} got scared, and he fell down the stairs." },
+        { "factId": "case-001:fact.not_voluntary", "text": "{case-001:char.daniel|Daniel} didn't leave town. We made it look like he did." },
+        { "factId": "case-001:fact.location", "text": "{case-001:char.daniel|Daniel} is at {case-001:loc.kessler_cabin|my husband's old cabin}, up in Harlan County, off County Road 14. He's hurt. Please go and get him." },
+        { "factId": "case-001:fact.hiding_plan", "text": "I had to get to {case-001:char.daniel|him} before {case-001:char.wade|Wade} did. I thought I could hide him until I came up with something better." },
+        { "factId": "case-001:fact.wade_threat", "text": "{case-001:char.wade|Wade Pruitt} wants {case-001:char.daniel|Daniel} dead. He's still looking for him." },
+        { "factId": "case-001:fact.scheme", "text": "I filled prescriptions in {case-001:char.voss|Dr. Voss}'s name. He never wrote them. He doesn't know anything about it. It's been more than a year." },
+        { "factId": "case-001:fact.wade_ring", "text": "The pills were for {case-001:char.wade|Wade Pruitt}. His drivers picked them up at the drive-thru." },
+        { "factId": "case-001:fact.coercion", "text": "{case-001:char.cody|My son} owed {case-001:char.wade|Wade} money. He said I could fill a few prescriptions for him, or my son would pay some other way. It was never just a few." },
+        { "factId": "case-001:fact.blackmail", "text": "{case-001:char.daniel|Daniel} found out what I was doing. He wanted $25,000 to keep quiet." }
+      ]
+    },
+    {
+      "character": "case-001:char.wade",
+      "note": "DRAFT (milestone 11b), for review. He never confesses (bible). He dodges about Daniel and about himself, and tells his two lies flatly. The one about Travis also comes when he is asked about Linden Court or the apartment, which he has no reason to connect with Travis.",
+      "opening": "I've got trucks out. Make it quick.",
+      "evasive": ["I don't see how that's my business.", "I run a towing company. Ask me about that.", "Next question."],
+      "unknown": ["Couldn't tell you.", "Means nothing to me.", "You'd have to ask somebody else."],
+      "statements": [
+        { "factId": "case-001:fact.lie_wade_barely_knows_ruth", "text": "{case-001:char.ruth|Ruth Kessler}? Towed her car once. That's all I know about her." },
+        { "factId": "case-001:fact.lie_travis_at_tow_lot", "text": "{case-001:char.travis|Travis} was here at {campaign:loc.pruitt_towing|the lot} on Sunday. All afternoon." }
+      ]
+    },
+    {
+      "character": "case-001:char.maya",
+      "note": "DRAFT (milestone 11b), for review. She is a day off: {day} gives Thursday, from the call on Wednesday and her one-day mistake (bible).",
+      "opening": "It's about {case-001:char.daniel|Daniel}, isn't it? I keep thinking he'll text me.",
+      "statements": [
+        { "factId": "case-001:fact.daniel_wants_to_leave", "text": "{case-001:char.daniel|Daniel} was always talking about leaving. Quit, get out of Bellwether, start over somewhere new." },
+        { "factId": "case-001:fact.daniel_maya_breakup", "text": "We'd just broken up, about a week before all this. It was a {day}." },
+        { "factId": "case-001:fact.maya_last_call", "text": "The last time we talked was on {day}. He called me in the evening." }
+      ]
+    },
+    {
+      "character": "case-001:char.kendra",
+      "note": "DRAFT (milestone 11b), for review. Defensive at first. She has to be pressed about Daniel staying late and about her posts. 'Three or four times' is her mistake: she closed with him only twice (bible).",
+      "opening": "If this is about {case-001:char.daniel|Daniel}, I didn't do anything.",
+      "evasive": ["Why are you asking me that?", "I'd rather not get into it."],
+      "statements": [
+        { "factId": "case-001:fact.daniel_promoted", "text": "{case-001:char.daniel|Daniel} got assistant manager three weeks ago. I wanted it too. They picked him." },
+        { "factId": "case-001:fact.daniel_stayed_late", "text": "{case-001:char.daniel|Daniel} stayed late. I saw it three or four times. We'd be closed, and he'd still be hanging around {campaign:loc.hollis_drug_pharmacy|the pharmacy}." },
+        { "factId": "case-001:fact.kendra_angry_posts", "text": "Okay, I posted some things. I was mad about the promotion. That's all it was." }
+      ]
+    },
+    {
+      "character": "case-001:char.driver_b",
+      "note": "DRAFT (milestone 11b), for review. He repeats the Columbus story when he is shown the tip, and dodges about Wade and the company. He never admits that Wade told him to call (decided 2026-12-17).",
+      "opening": "I'm working. What do you want?",
+      "evasive": ["I just drive a truck.", "You'd have to ask {case-001:char.wade|Wade} about that.", "I've got nothing to say about that."],
+      "statements": [
+        { "factId": "case-001:fact.columbus_sighting", "text": "Yeah, that was me. I saw {case-001:char.daniel|him} at {campaign:loc.columbus_station|the bus station in Columbus}, Monday morning. I told you people already." }
+      ]
+    },
+    {
+      "character": "case-001:char.driver_a",
+      "note": "DRAFT (milestone 11b), for review. He only dodges.",
+      "opening": "Did I do something?",
+      "evasive": ["I go where they send me.", "I'm not talking about my job.", "Ask {case-001:char.wade|Wade}. He runs it."]
     }
   ]
 }

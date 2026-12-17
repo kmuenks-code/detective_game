@@ -120,6 +120,31 @@ describe("the way to the rescue", () => {
     expect(validateRun(rt.baked, s)).toEqual([]);
   });
 
+  it("Ruth, shown what the neighbor saw: where the cabin is, whom the pills were for, and Full resolution", () => {
+    const s = play("ruth");
+    expect(s.player.ended).toMatchObject({ outcome: ns("outcome.full_resolution") });
+    const [talk] = s.player.interviews.filter((i) => i.character === ns("char.ruth"));
+    const answers = talk!.exchanges.map((x) => x.answer.join(" "));
+    expect(answers[1]).toMatch(/quitting.*leaving town/);
+    expect(answers[3]).toMatch(/^I took him/);
+    const told = items(s).filter((v) => v.source === ns("char.ruth")).flatMap((v) => supports(s, v));
+    expect(new Set(told)).toEqual(new Set(["abduction", "wade_threat", "not_voluntary", "location", "hiding_plan", "wade_ring", "coercion", "scheme", "blackmail"]));
+    expect(s.world.improperRequests).toEqual({});
+    expect(assessmentOf(rt, s)).toMatchObject({ overall: "well_supported", missing: 0 });
+    expect(validateRun(rt.baked, s)).toEqual([]);
+  });
+
+  it("Daniel's wallet and keys are in Cody's pickup, for whoever gets a warrant to search it", () => {
+    const TRUCK = ns("veh.cody_car");
+    const start = run(rt, [{ type: "wait", minutes: 1 } as never]);
+    const from: GameState = { ...start, player: { ...start.player, knownEntities: [...new Set([...start.player.knownEntities, TRUCK, c("loc.tire_shop")])].sort() as never, knownLocations: { ...start.player.knownLocations, [TRUCK]: c("loc.tire_shop") } as never, authorities: [{ subsystem: "physical", target: TRUCK, basis: "warrant", at: 0, seq: 0 }] as never } };
+    const r = step(rt, from, { type: "act", action: "campaign:act.search_vehicle", target: TRUCK, authorization: "warrant", citations: [] } as never);
+    if (!r.ok) throw new Error(r.errors.join());
+    const found = items(r.state).filter((v) => v.source === TRUCK);
+    expect(found.map((v) => [v.data["item"], v.data["condition"]])).toEqual(["keys", "wallet"].map((x) => [ns(`obj.daniel_${x}`), "Pushed under the driver's seat"]));
+    for (const v of found) expect(supports(r.state, v).sort()).toEqual(["car_staged", "not_voluntary"]);
+  });
+
   it("Erin's envelope alone is no evidence against Wade", () => {
     const env = items(map).find((v) => v.data["item"] === ns("obj.envelope"))!;
     expect(supports(map, env).sort()).toEqual(["blackmail", "scheme"]);
@@ -268,12 +293,21 @@ describe("the report (milestone 10)", () => {
     expect(debriefOf(rt, filed)!.report!.hints[0]).toMatch(/without the authority/);
   });
 
-  it("no ticket, or no use of his cards, shows Daniel didn't just leave", () => {
+  it("no ticket and no use of his cards show together that Daniel didn't just leave, and neither does alone", () => {
     const s = play("daniel");
-    for (const check of [0, 2]) {
-      const filed = run(rt, [{ type: "finding_add", finding: { sentence: "went_missing", answers: { who: [ns("char.daniel")], how: "not_by_choice" }, checks: [check], inReport: true } } as never, FILE], {}, s);
-      expect(assessmentOf(rt, filed)!.established, String(check)).toEqual([ns("fact.not_voluntary")]);
-    }
+    const filed = (checks: number[]) => assessmentOf(rt, run(rt, [{ type: "finding_add", finding: { sentence: "went_missing", answers: { who: [ns("char.daniel")], how: "not_by_choice" }, checks, inReport: true } } as never, FILE], {}, s))!;
+    for (const check of [0, 2]) expect(filed([check])).toMatchObject({ established: [], findings: [{ reason: "only_points" }] });
+    expect(filed([0, 2]).established).toEqual([ns("fact.not_voluntary")]);
+  });
+
+  it("calls, or calls and the dispensing log, don't convict Wade: it takes a third kind of record", () => {
+    const wade = findings.find(accuses("char.wade"))!;
+    const all = (wade as unknown as { finding: { evidence: string[] } }).finding.evidence;
+    const kind = (id: string) => items(ready).find((v) => v.id === id)!.category as string;
+    const citing = (kinds: string[]) => assessmentOf(rt, file([{ ...wade, finding: { ...(wade as { finding: object }).finding, evidence: all.filter((e) => kinds.includes(kind(e))) } } as unknown as typeof wade]))!;
+    expect(new Set(all.map(kind))).toEqual(new Set(["business_records", "phone", "police_records"]));
+    expect(citing(["phone", "business_records"])).toMatchObject({ established: [], findings: [{ reason: "only_points" }] });
+    expect(citing(["phone", "business_records", "police_records"]).established).toEqual([ns("fact.wade_ring")]);
   });
 
   it("once found, Daniel is in hospital and can't be interviewed, and nobody comes for him", () => {

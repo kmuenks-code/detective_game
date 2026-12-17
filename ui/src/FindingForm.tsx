@@ -19,7 +19,11 @@ interface Props {
 
 /** What a sentence takes to stand up, in words. */
 export const takes = (s: ReportSentence): string =>
-  `${s.records === 1 ? "At least one record has" : `At least ${s.records} records have`} to show this${s.testimonyAlone ? "." : ", and they can't all be somebody's word (a statement or a tip)."}`;
+  [
+    s.records === 1 ? "Cite at least one record that shows this." : `Cite at least ${s.records} records, and at least one that shows this.`,
+    `Records that only point to it (a car going by, a call nobody heard) are enough together if they are of ${s.pointerKinds} different kinds.`,
+    ...(s.testimonyAlone ? [] : ["They can't all be somebody's word (a statement or a tip)."]),
+  ].join(" ");
 
 /**
  * Writing or editing one finding: a sentence from the shared list, what fills its blanks, the

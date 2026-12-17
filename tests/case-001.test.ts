@@ -30,7 +30,7 @@ describe("case 001 (truth stress test)", () => {
     const report = checkCase(CASE_DIR, undefined, { seeds: 5 });
     expect(report.errors, report.text).toEqual([]);
     // Interview text is written person by person: the rest are named until they have theirs.
-    expect(report.warnings.filter((w) => !/has no interview text yet/.test(w.message))).toEqual([]);
+    expect(report.warnings).toEqual([]);
     expect(baked.setting?.id).toBe("bellwether");
   }, 180_000);
 
@@ -344,6 +344,11 @@ describe("case 001: interviews (milestone 7)", () => {
       none(confront(CODY, search("LVS-2958"), that));
     });
 
+    it("the ransacked apartment by itself doesn't break Ruth: it doesn't show whose work it was", () => {
+      const enter = { type: "act", action: "campaign:act.enter_place", target: ns("loc.daniel_apartment"), authorization: "exigent", citations: [ns("ev.start_1")] } as never;
+      none(confront(RUTH, [enter], (v) => v.subtype === "scene"));
+    });
+
     it("Cody's confession breaks Ruth", () => {
       const s = confront(CODY, search("JPF-7240"), read);
       const told = Object.values(s.player.evidence).find((e) => /I wasn't home/.test(String(e.item.data["statement"])))!.item.id;
@@ -351,12 +356,46 @@ describe("case 001: interviews (milestone 7)", () => {
     });
   });
 
-  it("the interview script plays from T0: Erin's envelope, then Maya, who has no lines yet", () => {
+  it("the interview script plays from T0: Erin's envelope, then Maya, who is a day off", () => {
     const s = run(rt, readScript("case-001-interviews"));
     expect(validateRun(rt.baked, s)).toEqual([]);
     expect(s.player.interviews.map((i) => i.character)).toEqual([ns("char.erin"), ns("char.maya")]);
     // The last one is the traveler's tip, which came in meanwhile.
-    expect(tellsOf(s)).toEqual(["daniel_maya_breakup", "daniel_missed_dinner", "envelope_given", "passenger_boarded_0540"]);
+    expect(tellsOf(s)).toEqual(["daniel_maya_breakup", "daniel_maya_breakup", "daniel_missed_dinner", "daniel_wants_to_leave", "envelope_given", "maya_last_call", "passenger_boarded_0540"]);
+    const call = Object.values(s.player.evidence).find((e) => e.item.source === ns("char.maya") && /last time we talked/.test(String(e.item.data["statement"])))!;
+    expect(call.item.data["statement"]).toMatch(/on Thursday/); // it was Wednesday
+  });
+
+  it("Kendra has to be pressed about Daniel staying late and about her posts", () => {
+    const KENDRA = ns("char.kendra");
+    const s = run(rt, [meet(KENDRA), ask("about", { subject: DANIEL })], {}, knowing(KENDRA));
+    expect(said(s)).not.toMatch(/stayed late/);
+    const pressed = run(rt, [ask("about", { subject: DANIEL, press: true }), ask("about", { subject: KENDRA, press: true })], {}, s);
+    expect(tellsOf(pressed)).toEqual(["daniel_promoted", "daniel_stayed_late", "kendra_angry_posts"]);
+  });
+
+  it("Wade tells his two lies, dodges about Daniel, and gives nothing away", () => {
+    const [WADE, RUTH, TRAVIS] = [ns("char.wade"), ns("char.ruth"), ns("char.travis")];
+    const from = knowing(WADE, RUTH, TRAVIS);
+    const answer = (subject: string) => said(run(rt, [meet(WADE), ask("about", { subject })], {}, from));
+    expect(answer(RUTH)).toBe("Ruth Kessler? Towed her car once. That's all I know about her.");
+    expect(answer(TRAVIS)).toMatch(/at the lot on Sunday/);
+    const { evasive } = rt.baked.interviewText.get(WADE as never)!;
+    expect(evasive).toContain(answer(DANIEL));
+  });
+
+  it("Ron Tillis repeats the Columbus story when shown the tip, and dodges about Wade", () => {
+    const [RON, WADE] = [ns("char.driver_b"), ns("char.wade")];
+    const held = run(rt, readScript("case-001-false-tip"));
+    const tip = Object.values(held.player.evidence).find((e) => /Columbus bus station/.test(JSON.stringify(e.item.data)))!.item.id;
+    const known = { ...held, player: { ...held.player, knownEntities: [...new Set([...held.player.knownEntities, RON, WADE])].sort() as never } };
+    const s = run(rt, [meet(RON), ask("about", { subject: WADE }), show(tip), ask("about", { subject: WADE })], {}, known);
+    const answers = s.player.interviews.at(-1)!.exchanges.map((x) => x.answer.join(" "));
+    const { evasive } = rt.baked.interviewText.get(RON as never)!;
+    expect(answers[2]).toMatch(/the bus station in Columbus, Monday morning/);
+    // What he says about it counts for nothing.
+    expect(tellsOf(s)).toEqual(tellsOf(held));
+    for (const a of [answers[1]!, answers[3]!]) expect(evasive!.map((e) => e.replace(/\{[^|}]*\|([^}]*)\}/g, "$1"))).toContain(a);
   });
 
   it("Travis won't talk, and Daniel can't be reached", () => {

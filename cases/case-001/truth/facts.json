@@ -3,32 +3,90 @@
     { "id": "case-001:fact.not_voluntary", "statement": "Daniel did not leave town voluntarily", "truth": true, "importance": "critical", "about": ["case-001:char.daniel", "case-001:veh.daniel_car"],
       "claims": [{"sentence": "went_missing", "answers": {"who": ["case-001:char.daniel"], "how": ["not_by_choice"]}}],
       "absences": [
-        { "action": "campaign:act.check_tickets", "target": "case-001:char.daniel" },
+        { "action": "campaign:act.check_tickets", "target": "case-001:char.daniel", "pointsOnly": true },
         {
           "action": "campaign:act.request_financial_records",
           "target": "case-001:char.daniel",
           "during": { "from": "D-1 23:30", "to": "D1 08:00" },
-          "of": { "subtype": "transaction", "data": { "kind": ["card", "card_online", "card_by_phone", "transfer", "atm_deposit", "cash_deposit"] } }
+          "of": { "subtype": "transaction", "data": { "kind": ["card", "card_online", "card_by_phone", "transfer", "atm_deposit", "cash_deposit"] } },
+          "pointsOnly": true
         }
+      ],
+      "pointers": [
+        {"category": "location_data", "establishesFact": "case-001:fact.not_voluntary"},
+        {"category": "cctv", "subtype": "vehicle", "establishesFact": "case-001:fact.not_voluntary"}
       ] },
-    { "id": "case-001:fact.scheme", "statement": "Ruth filled forged opioid prescriptions under Dr. Voss's credentials", "truth": true, "importance": "critical", "about": ["campaign:loc.hollis_drug_pharmacy", "campaign:loc.hollis_drug_drive_thru", "campaign:org.hollis_drug", "campaign:loc.hollis_drug", "case-001:char.ruth", "case-001:char.voss"] },
-    { "id": "case-001:fact.wade_ring", "statement": "Wade Pruitt runs the operation; his tow drivers made the pickups", "truth": true, "importance": "critical", "about": ["case-001:char.wade", "campaign:org.pruitt_towing", "campaign:loc.pruitt_towing"] },
+    { "id": "case-001:fact.scheme", "statement": "Ruth filled forged opioid prescriptions under Dr. Voss's credentials", "truth": true, "importance": "critical", "about": ["campaign:loc.hollis_drug_pharmacy", "campaign:loc.hollis_drug_drive_thru", "campaign:org.hollis_drug", "campaign:loc.hollis_drug", "case-001:char.ruth", "case-001:char.voss"],
+      "pointers": [
+        {"category": "cctv", "establishesFact": "case-001:fact.scheme"},
+        {"derivedFromEvent": "case-001:evt.voss_license_inactive"}
+      ] },
+    { "id": "case-001:fact.wade_ring", "statement": "Wade Pruitt runs the operation; his tow drivers made the pickups", "truth": true, "importance": "critical", "about": ["case-001:char.wade", "campaign:org.pruitt_towing", "campaign:loc.pruitt_towing"],
+      "pointers": [
+        {"category": "business_records", "establishesFact": "case-001:fact.wade_ring"},
+        {"category": "cctv", "establishesFact": "case-001:fact.wade_ring"},
+        {"category": "phone", "establishesFact": "case-001:fact.wade_ring"},
+        {"category": "financial", "establishesFact": "case-001:fact.wade_ring"},
+        {"category": "police_records", "establishesFact": "case-001:fact.wade_ring"}
+      ] },
     { "id": "case-001:fact.blackmail", "statement": "Daniel found the scheme and demanded $25,000 from Ruth", "truth": true, "importance": "critical", "about": ["case-001:char.daniel", "case-001:obj.envelope"],
-      "claims": [{"sentence": "demanded_money", "answers": {"who": ["case-001:char.daniel"], "whom": ["case-001:char.ruth"]}}, {"sentence": "accused", "answers": {"who": ["case-001:char.daniel"], "offense": ["Blackmail"]}}] },
+      "claims": [{"sentence": "demanded_money", "answers": {"who": ["case-001:char.daniel"], "whom": ["case-001:char.ruth"]}}, {"sentence": "accused", "answers": {"who": ["case-001:char.daniel"], "offense": ["Blackmail"]}}],
+      "pointers": [
+        {"category": "access_logs", "establishesFact": "case-001:fact.blackmail"},
+        {"category": "cctv", "establishesFact": "case-001:fact.blackmail"},
+        {"category": "interviews", "establishesFact": "case-001:fact.daniel_expects_money"},
+        {"category": "interviews", "establishesFact": "case-001:fact.boss_is_dirty"}
+      ] },
     { "id": "case-001:fact.abduction", "statement": "Ruth and Cody took Daniel from the store's rear dock on Day -1 at about 23:30", "truth": true, "importance": "critical", "about": ["case-001:char.daniel", "campaign:loc.hollis_drug_dock"],
-      "claims": [{"sentence": "took", "answers": {"who": ["case-001:char.ruth", "case-001:char.cody"], "what": ["case-001:char.daniel"], "from": ["campaign:loc.hollis_drug_dock", "campaign:loc.hollis_drug"], "when": {"at": "D-1 23:30"}}}] },
+      "claims": [{"sentence": "took", "answers": {"who": ["case-001:char.ruth", "case-001:char.cody"], "what": ["case-001:char.daniel"], "from": ["campaign:loc.hollis_drug_dock", "campaign:loc.hollis_drug"], "when": {"at": "D-1 23:30"}}}],
+      "pointers": [
+        {"category": "access_logs", "establishesFact": "case-001:fact.abduction"},
+        {"category": "cctv", "establishesFact": "case-001:fact.abduction"},
+        {"category": "location_data", "establishesFact": "case-001:fact.abduction"}
+      ] },
     { "id": "case-001:fact.location", "statement": "Daniel is held at the Kessler cabin in Harlan County", "truth": true, "importance": "critical", "about": ["case-001:char.daniel", "case-001:loc.kessler_cabin"],
-      "claims": [{"sentence": "kept_at", "answers": {"what": ["case-001:char.daniel"], "where": ["case-001:loc.kessler_cabin"]}}] },
+      "claims": [{"sentence": "kept_at", "answers": {"what": ["case-001:char.daniel"], "where": ["case-001:loc.kessler_cabin"]}}],
+      "pointers": [
+        {"category": "vehicles", "establishesFact": "case-001:fact.location"},
+        {"category": "cctv", "establishesFact": "case-001:fact.location"},
+        {"category": "financial", "establishesFact": "case-001:fact.location"},
+        {"category": "public_records", "establishesFact": "case-001:fact.cabin_in_estate"},
+        {"category": "interviews", "establishesFact": "case-001:fact.cabin_propane_order"}
+      ] },
     { "id": "case-001:fact.car_staged", "statement": "Cody, not Daniel, drove Daniel's car to the bus depot", "truth": true, "importance": "supporting", "about": ["case-001:veh.daniel_car", "campaign:loc.bus_depot", "campaign:loc.bus_depot_lot"],
-      "claims": [{"sentence": "moved", "answers": {"who": ["case-001:char.cody"], "what": ["case-001:veh.daniel_car"], "to": ["campaign:loc.bus_depot_lot", "campaign:loc.bus_depot"], "when": {"at": "D0 00:20"}}}] },
+      "claims": [{"sentence": "moved", "answers": {"who": ["case-001:char.cody"], "what": ["case-001:veh.daniel_car"], "to": ["campaign:loc.bus_depot_lot", "campaign:loc.bus_depot"], "when": {"at": "D0 00:20"}}}],
+      "pointers": [
+        {"category": "vehicles", "establishesFact": "case-001:fact.car_staged"},
+        {"category": "cctv", "establishesFact": "case-001:fact.car_staged"},
+        {"category": "location_data", "establishesFact": "case-001:fact.car_staged"}
+      ] },
     { "id": "case-001:fact.apartment_search", "statement": "Travis searched Daniel's apartment for the copies on Wade's behalf", "truth": true, "importance": "supporting", "about": ["case-001:loc.daniel_apartment", "campaign:loc.linden_court", "case-001:char.travis"],
-      "claims": [{"sentence": "searched", "answers": {"who": ["case-001:char.travis"], "where": ["case-001:loc.daniel_apartment", "campaign:loc.linden_court"], "when": {"at": "D0 14:05"}}}] },
+      "claims": [{"sentence": "searched", "answers": {"who": ["case-001:char.travis"], "where": ["case-001:loc.daniel_apartment", "campaign:loc.linden_court"], "when": {"at": "D0 14:05"}}}],
+      "pointers": [
+        {"category": "physical", "establishesFact": "case-001:fact.apartment_search"},
+        {"category": "cctv", "establishesFact": "case-001:fact.apartment_search"},
+        {"category": "phone", "establishesFact": "case-001:fact.apartment_search"},
+        {"category": "vehicles", "establishesFact": "case-001:fact.apartment_search"},
+        {"category": "interviews", "establishesFact": "case-001:fact.tow_jacket_man"},
+        {"category": "interviews", "establishesFact": "case-001:fact.tow_truck_on_linden"}
+      ] },
     { "id": "case-001:fact.wade_threat", "statement": "Wade intended to kill Daniel and is still looking for him", "truth": true, "importance": "supporting", "about": ["case-001:char.wade", "case-001:char.daniel"],
-      "claims": [{"sentence": "meant_harm", "answers": {"who": ["case-001:char.wade"], "whom": ["case-001:char.daniel"]}}] },
+      "claims": [{"sentence": "meant_harm", "answers": {"who": ["case-001:char.wade"], "whom": ["case-001:char.daniel"]}}],
+      "pointers": [
+        {"category": "phone", "establishesFact": "case-001:fact.wade_threat"},
+        {"category": "vehicles", "establishesFact": "case-001:fact.wade_threat"},
+        {"category": "physical", "establishesFact": "case-001:fact.apartment_search"}
+      ] },
     { "id": "case-001:fact.coercion", "statement": "Wade coerced Ruth through Cody's debt", "truth": true, "importance": "supporting", "about": ["case-001:char.wade", "case-001:char.ruth", "case-001:char.cody"],
-      "claims": [{"sentence": "forced", "answers": {"who": ["case-001:char.wade"], "whom": ["case-001:char.ruth"]}}] },
+      "claims": [{"sentence": "forced", "answers": {"who": ["case-001:char.wade"], "whom": ["case-001:char.ruth"]}}],
+      "pointers": [
+        {"category": "police_records", "establishesFact": "case-001:fact.coercion"}
+      ] },
     { "id": "case-001:fact.voss_innocent", "statement": "Dr. Voss wrote none of the forged prescriptions", "truth": true, "importance": "supporting", "about": ["case-001:char.voss"],
-      "claims": [{"sentence": "no_part", "answers": {"who": ["case-001:char.voss"]}}] },
+      "claims": [{"sentence": "no_part", "answers": {"who": ["case-001:char.voss"]}}],
+      "pointers": [
+        {"category": "public_records", "subtype": "deed", "establishesFact": "case-001:fact.voss_innocent"}
+      ] },
     { "id": "case-001:fact.gary_unrelated", "statement": "Gary's shrink fudging is unrelated to the drug gaps", "truth": true, "importance": "supporting", "about": ["case-001:char.gary"],
       "claims": [{"sentence": "no_part", "answers": {"who": ["case-001:char.gary"]}}] },
 

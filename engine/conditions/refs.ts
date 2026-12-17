@@ -1,4 +1,4 @@
-import type { Condition } from "../model/condition";
+import type { Condition, EvidenceMatch } from "../model/condition";
 
 export type RefPath = (string | number)[];
 
@@ -16,6 +16,12 @@ export function collectRefs(cond: Condition, base: RefPath = []): ConditionRef[]
   return out;
 }
 
+/** The same for a description of a record on its own. */
+export function matchRefs(m: EvidenceMatch, path: RefPath = []): ConditionRef[] {
+  const ids = (["establishesFact", "derivedFromEvent", "source", "shows"] as const).flatMap((k): ConditionRef[] => (m[k] === undefined ? [] : [{ id: m[k], role: "id", path: [...path, k] }]));
+  return m.category === undefined ? ids : [...ids, { id: m.category, role: "subsystem", path: [...path, "category"] }];
+}
+
 function walk(cond: Condition, path: RefPath, out: ConditionRef[]): void {
   const id = (v: string, p: RefPath): void => {
     out.push({ id: v, role: "id", path: p });
@@ -26,13 +32,7 @@ function walk(cond: Condition, path: RefPath, out: ConditionRef[]): void {
   if ("not" in cond) return walk(cond.not, [...path, "not"], out);
 
   if ("hasEvidenceMatching" in cond) {
-    const m = cond.hasEvidenceMatching;
-    const p = [...path, "hasEvidenceMatching"];
-    if (m.establishesFact) id(m.establishesFact, [...p, "establishesFact"]);
-    if (m.derivedFromEvent) id(m.derivedFromEvent, [...p, "derivedFromEvent"]);
-    if (m.category) out.push({ id: m.category, role: "subsystem", path: [...p, "category"] });
-    if (m.source) id(m.source, [...p, "source"]);
-    if (m.shows) id(m.shows, [...p, "shows"]);
+    out.push(...matchRefs(cond.hasEvidenceMatching, [...path, "hasEvidenceMatching"]));
     return;
   }
   if ("knowsEntity" in cond) return id(cond.knowsEntity, [...path, "knowsEntity"]);

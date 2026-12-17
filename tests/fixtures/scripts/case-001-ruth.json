@@ -1,0 +1,32 @@
+{
+  "description": "The way through Ruth: the neighbor at Linden Court saw a man in a tow-company jacket. Shown what the neighbor said, Ruth drops her lie and tells what she did, whom she did it for, and where the cabin is. Her word is the record cited for the emergency.",
+  "commands": [
+    {"type":"act","action":"campaign:act.canvass","target":"campaign:loc.linden_court"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
+    {"type":"interview_ask","topic":"campaign:topic.left_anything","subject":"case-001:char.daniel"},
+    {"type":"interview_ask","topic":"campaign:topic.consent_search","subject":"case-001:obj.envelope"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.collect_item","target":"case-001:obj.envelope","authorization":"consent","consentFrom":"case-001:char.erin"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.gary"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.interview","target":"case-001:char.ruth"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"case-001:char.daniel"},
+    {"type":"interview_ask","topic":"campaign:topic.whereabouts","window":{"from":-2040,"to":-1800}},
+    {"type":"interview_present","evidence":"case-001:ev.r0_1"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"case-001:char.daniel"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"case-001:char.wade"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"campaign:org.hollis_drug"},
+    {"type":"interview_present","evidence":"case-001:ev.r2_1"},
+    {"type":"interview_ask","topic":"campaign:topic.about","subject":"case-001:obj.envelope"},
+    {"type":"interview_end"},
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r4_5"]},
+    {"type":"act","action":"campaign:act.police_check","target":"case-001:char.cody"},
+    {"type":"finding_add","finding":{"sentence":"went_missing","answers":{"who":["case-001:char.daniel"],"how":"not_by_choice"},"evidence":["case-001:ev.r4_4"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"kept_at","answers":{"what":["case-001:char.daniel"],"where":["case-001:loc.kessler_cabin"]},"evidence":["case-001:ev.r5_1","case-001:ev.r4_5"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"took","answers":{"who":["case-001:char.ruth","case-001:char.cody"],"what":["case-001:char.daniel"],"from":["campaign:loc.hollis_drug_dock"],"when":-1950},"evidence":["case-001:ev.r4_2"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"demanded_money","answers":{"who":["case-001:char.daniel"],"whom":["case-001:char.ruth"]},"evidence":["case-001:ev.r2_1","case-001:ev.r4_10"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.ruth"],"offense":"Drug diversion"},"evidence":["case-001:ev.r2_1","case-001:ev.r4_9"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.wade"],"offense":"Drug conspiracy"},"evidence":["case-001:ev.r4_7","case-001:ev.r6_1"],"inReport":true}},
+    {"type":"file_report"}
+  ]
+}
