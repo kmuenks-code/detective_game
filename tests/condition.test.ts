@@ -23,6 +23,10 @@ const EXAMPLES: Record<string, unknown> = {
   stance: { stance: { character: id("char", "e"), axis: "cooperation", atLeast: 2 } },
   personFound: { personFound: id("char", "e") },
   inCustody: { inCustody: id("char", "e") },
+  established: { established: id("fact", "x") },
+  reported: { reported: { grade: "unsupported", reason: "too_few", fact: id("fact", "x") } },
+  improper: { improper: { reason: "no_authority", minCount: 2 } },
+  requestNote: { requestNote: { code: "overwritten", target: id("src", "cam") } },
   entityAt: { entityAt: [id("veh", "van"), id("loc", "lot")] },
   campaignFlag: { campaignFlag: "campaign:flag.warned" },
   all: { all: [{ timeAfter: 0 }] },
@@ -106,8 +110,14 @@ interface FakeState {
   flags: string[];
   /** key: `charId|axis` */
   stances: Record<string, number>;
-  found: string[];
+  /** charId → when. */
+  found: Record<string, number>;
   custody: string[];
+  established: string[];
+  /** Why each finding in the report isn't supported; undefined for one that is. */
+  reported: (string | undefined)[];
+  improper: string[];
+  notes: string[];
 }
 
 function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
@@ -123,8 +133,12 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     locations: {},
     flags: [],
     stances: {},
-    found: [],
+    found: {},
     custody: [],
+    established: [],
+    reported: [],
+    improper: [],
+    notes: [],
     ...over,
   };
   return {
@@ -139,8 +153,12 @@ function fakeContext(over: Partial<FakeState> = {}): ConditionContext {
     entityLocation: (x) => s.locations[x] as never,
     campaignFlag: (x) => s.flags.includes(x),
     stance: (x, axis) => s.stances[`${x}|${axis}`] ?? 0,
-    personFound: (x) => s.found.includes(x),
+    foundTimes: (x) => (s.found[x] === undefined ? [] : [s.found[x]]),
     inCustody: (x) => s.custody.includes(x),
+    established: (x) => s.established.includes(x),
+    reported: (m) => s.reported.filter((r) => (m.grade === undefined || (r === undefined) === (m.grade === "supported")) && (m.reason === undefined || r === m.reason)).length,
+    improper: (m) => s.improper.filter((r) => m.reason === undefined || r === m.reason).length,
+    requestNotes: (m) => s.notes.filter((n) => n === m.code).length,
   };
 }
 

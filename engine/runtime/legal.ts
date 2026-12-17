@@ -3,7 +3,7 @@ import type { Character } from "../model/character";
 import type { Entity } from "../model/entity";
 import type { EvidenceView } from "../model/evidence";
 import { PhoneLife } from "../generators/phone-life";
-import { parseId, type CharId, type EntityId, type EvId } from "../model/ids";
+import { parseId, type CharId, type EntityId, type EvId, type FactId } from "../model/ids";
 import { DECISION_TIMES, RELEASE_ATTR, type AuthorizationKind, type ImproperReason } from "../model/legal";
 import type { ActionLogEntry, Authority, ResultNote } from "../model/state";
 import type { QueryContext } from "../query/context";
@@ -186,12 +186,17 @@ function connected(sim: Sim, action: ActionDef, target: Thing, cited: readonly E
   return cited.filter((v) => isAbout(sim, v, around, ctx, known));
 }
 
-/** Which facts each of these records really supports. One obtained improperly supports none. */
-export function citedSupport(sim: Sim, ids: readonly EvId[]): { id: string; supports: readonly string[] }[] {
+/** Which facts each of these records shows, and whether it was obtained improperly: then it can't be used. */
+export function citedSupport(sim: Sim, ids: readonly EvId[]): { id: EvId; supports: readonly FactId[]; improper: boolean }[] {
   return ids.map((id) => {
     const hidden = sim.s.world.evidenceProvenance[id]!;
-    return { id, supports: hidden.improper ? [] : (hidden.supports ?? hidden.derivedFrom.flatMap((d) => sim.eventById(d)?.facts ?? [])) };
+    return { id, supports: hidden.supports ?? hidden.derivedFrom.flatMap((d) => sim.eventById(d)?.facts ?? []), improper: hidden.improper !== undefined };
   });
+}
+
+/** What these records can be used to show: nothing, for one obtained improperly. */
+export function usableSupport(sim: Sim, ids: readonly EvId[]): { id: EvId; supports: readonly FactId[] }[] {
+  return citedSupport(sim, ids).map(({ id, supports, improper }) => ({ id, supports: improper ? [] : supports }));
 }
 
 /** How many records an emergency has to rest on here: none for an action that asks for none, or where the player can see who is in danger. */
@@ -233,7 +238,7 @@ export function decide(sim: Sim, action: ActionDef, entry: ActionLogEntry): Extr
   if (!action.authorization!.needsCharge) return about.length < need ? no("unconnected") : undefined;
   // An arrest: the records have to show something this person did. The answer says no more than that they don't.
   const did = new Set<string>((target as Character).charges?.flatMap((c) => c.facts));
-  const shows = citedSupport(sim, about.map((v) => v.id)).some((c) => c.supports.some((f) => did.has(f)));
+  const shows = usableSupport(sim, about.map((v) => v.id)).some((c) => c.supports.some((f) => did.has(f)));
   return about.length < need || !shows ? no("insufficient") : undefined;
 }
 

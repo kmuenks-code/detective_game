@@ -1,3 +1,5 @@
+import { debrief, type Debrief } from "../assessment/debrief";
+import type { Assessment } from "../assessment/grade";
 import type { BakedCase } from "../bake/bake";
 import type { AuthorizationKind } from "../model/legal";
 import type { EntityId, LocId } from "../model/ids";
@@ -107,6 +109,7 @@ export function startGame(rt: Runtime, opts: GameOptions = {}): GameState {
     timeline: [],
     board: { nodes: [], edges: [] },
     notebook: [],
+    findings: [],
     entityNotes: {},
     interviews: [],
     consents: [],
@@ -150,6 +153,14 @@ export function step(rt: Runtime, state: GameState, command: Command): StepResul
   // Workspace commands: they change only the player's own notes on the case, take no time and
   // work even once the case is over.
   if (isWorkspace(cmd)) return workspace(rt.baked, state, cmd);
+  if (cmd.type === "file_report") {
+    if (!rt.baked.worldRules.assessment) return { ok: false, state, errors: ["This case has no report"] };
+    if (state.player.filedAt !== undefined) return { ok: false, state, errors: ["Your report is already filed"] };
+    const s = sim(rt, state);
+    if (openInterview(s)) endByPlayer(s);
+    s.fileReport();
+    return { ok: true, state: s.s };
+  }
   if (state.player.ended) return { ok: false, state, errors: ["The case is over"] };
 
   const s = sim(rt, state);
@@ -268,6 +279,16 @@ export function interviewQuestions(rt: Runtime, state: GameState): QuestionOffer
   }));
 }
 
+/** What the player reads once the case is over, or undefined while it is open. */
+export function debriefOf(rt: Runtime, state: GameState): Debrief | undefined {
+  return state.player.ended ? debrief(sim(rt, state)) : undefined;
+}
+
+/** Hidden: how the filed report was graded, and what it establishes (DESIGN §11.4). For tools, tests and, later, campaigns. */
+export function assessmentOf(rt: Runtime, state: GameState): Assessment | undefined {
+  return sim(rt, state).assessment();
+}
+
 /** Same seed + same commands = same hash (DESIGN §10, determinism). Covers world and player state. */
 export function gameHash(state: GameState): string {
   return stateHash(state);
@@ -278,7 +299,7 @@ const fingerprints = new WeakMap<BakedCase, string>();
 /**
  * A hash of everything about the baked case a game depends on: manifest, world rules, entities,
  * facts, the event log, behavior rules, schedule, actions, outcomes, travel, questions, interview
- * text, declared vocabulary and generators (phone calls are worked out as the game goes, from their
+ * text, debrief hints, declared vocabulary and generators (phone calls are worked out as the game goes, from their
  * config). A save records it, so a save made before the case data changed is refused rather than continued in another world.
  * (The bake hash covers only the log and generated entities.)
  */
@@ -299,6 +320,7 @@ export function caseFingerprint(baked: BakedCase): string {
       travel: baked.travel,
       topics: baked.topics,
       interviewText: values(baked.interviewText),
+      hints: baked.hints,
       vocabulary: baked.vocabulary.declared,
       generators: baked.generators,
     });

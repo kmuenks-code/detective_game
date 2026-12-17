@@ -49,7 +49,7 @@ Twelve named characters: four inside the scheme, two red-herring anchors, and si
 
 | Character | Age | Case role | What they know | What they hide or get wrong | Disclosure |
 | --- | --- | --- | --- | --- | --- |
-| Daniel Mercer | 29 | Victim | Everything about the scheme and the abduction | n/a (found at the end) | Final interview after rescue confirms the story |
+| Daniel Mercer | 29 | Victim | Everything about the scheme and the abduction | n/a (found at the end) | None: in hospital after the rescue, can't be interviewed (decided 2026-12-17) |
 | Erin Mercer | 33 | Reporting party, Daniel's sister | Daniel missed Sunday dinner; he gave her a sealed envelope on Day -4 | Doesn't know what the envelope is; thinks Daniel may have left over Maya (he told her on Day -4 that they had just broken up) | Volunteers basics; mentions the envelope only if asked about anything Daniel gave her or seemed worried about |
 | Ruth Kessler | 56 | Perpetrator (sympathetic), captor | The scheme, Wade, the abduction, the cabin | Lies that Daniel resigned in person and said he was leaving town; protects Cody above all | Stonewalls early. Breaks when shown that Wade's people are hunting Daniel or that Cody is exposed |
 | Cody Kessler | 26 | Accomplice, Ruth's son | The grab, the car drop, the cabin | Lies about his whereabouts on the night of Day -1 (claims he was home) | Cracks when confronted with depot CCTV or his cell-site data; gives up the cabin to shield Ruth |

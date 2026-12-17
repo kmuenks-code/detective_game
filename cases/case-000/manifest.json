@@ -39,6 +39,7 @@
     {
       "id": "case-000:outcome.van_sold",
       "label": "The van was sold before it was found",
+      "text": "You were too late. The van is gone for good.",
       "priority": 30,
       "terminal": true,
       "trigger": { "eventOccurred": { "id": "case-000:evt.van_sold", "before": 2880 } }
@@ -46,6 +47,7 @@
     {
       "id": "case-000:outcome.van_recovered",
       "label": "Van recovered, taker identified",
+      "text": "The van is back at the bakery before the weekend orders.",
       "priority": 20,
       "terminal": true,
       "trigger": {
@@ -69,11 +71,13 @@
     {
       "id": "case-000:outcome.time_up",
       "label": "Ran out of time",
+      "text": "The weekend orders went out late, and the van is still missing.",
       "priority": 10,
       "terminal": true,
       "trigger": { "timeAfter": 2880 }
     }
   ],
+  "report": { "questions": ["Who took the bakery's van, and where did they leave it?"] },
   "campaign": {
     "imports": ["campaign:flag.toy_employee_warned_before"],
     "exports": []

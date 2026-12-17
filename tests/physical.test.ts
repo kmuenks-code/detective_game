@@ -137,7 +137,7 @@ describe("entering and searching a place", () => {
     const s = run(open, [act("enter_place", HOME, warrant())], {}, granted);
     expect(held(s).map((v) => v.subtype).sort()).toEqual(["person", "scene"]);
     expect(held(s, "scene")[0]!.data["signs"]).toMatch(/Muddy shoes/);
-    expect(s.player.found).toEqual([EMPLOYEE]);
+    expect(s.player.found.map((f) => f.who)).toEqual([EMPLOYEE]);
     expect(s.player.knownEntities).not.toContain(id("obj.spare_key"));
     // The same signs aren't recorded twice.
     const then = run(open, [act("search_place", HOME, warrant())], {}, s);
@@ -171,7 +171,7 @@ describe("emergencies", () => {
     const search = run(open, [act("area_search", id("loc.river_bank"), { query: { unit: "ground_team", hours: "8" } }), INBOX], {}, lot);
     const cite = Object.values(search.player.evidence).find((e) => e.item.category === "search_ops")!.item.id;
     const s = run(open, [act("enter_place", id("loc.boat_shed"), urgent(cite))], {}, search);
-    expect(s.player.found).toEqual([id("char.neighbor")]);
+    expect(s.player.found.map((f) => f.who)).toEqual([id("char.neighbor")]);
     expect(Object.values(s.world.improperRequests)).toEqual([]);
     noErrors(open, s);
   });

@@ -86,6 +86,8 @@ export const CaseManifest = z.strictObject({
   counters: z.array(CounterDef).default([]),
   noise: NoiseSettings.default({}),
   outcomes: z.array(OutcomeDef).min(1),
+  /** What the report is asked to answer, in the words of whoever wants it. Only names known at the start. */
+  report: z.strictObject({ questions: z.array(z.string().trim().min(1)).default([]) }).default({ questions: [] }),
   campaign: CampaignLinks.default({ imports: [], exports: [] }),
 });
 export type CaseManifest = z.infer<typeof CaseManifest>;

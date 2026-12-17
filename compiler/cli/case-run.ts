@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { formatError } from "../../engine/load/errors";
 import { caseTimeFormatter } from "../../engine/model/calendar";
 import { CommandScript, type Command } from "../../engine/runtime/commands";
-import { gameHash, makeRuntime, startGame, step, type GameState } from "../../engine/runtime/game";
+import { assessmentOf, debriefOf, gameHash, makeRuntime, startGame, step, type GameState } from "../../engine/runtime/game";
 import { DEFAULT_WORLD_RULES, loadAndBake } from "../check-case";
 import { validateRun } from "../validate/run";
 
@@ -57,6 +57,10 @@ function describe(c: Command): string {
   if (c.type === "notebook_add") return `notebook: add ${c.entry.kind} "${c.entry.text}"`;
   if (c.type === "notebook_edit") return `notebook: edit ${c.id}`;
   if (c.type === "notebook_delete") return `notebook: delete ${c.id}`;
+  if (c.type === "finding_add") return `${c.finding.inReport ? "report" : "theory"}: ${c.finding.sentence} ${JSON.stringify(c.finding.answers)}`;
+  if (c.type === "finding_edit") return `finding: edit ${c.id}`;
+  if (c.type === "finding_delete") return `finding: delete ${c.id}`;
+  if (c.type === "file_report") return "file the report";
   const parts: string[] = [c.action];
   if (c.target) parts.push(`→ ${c.target}`);
   if (c.against) parts.push(`against ${c.against}`);
@@ -99,7 +103,7 @@ function playerDiff(prev: GameState, next: GameState): string[] {
     out.push(`inbox        ${t(item.at)}  #${item.seq} ${item.actionId}: ${item.evidence.length} evidence item(s)${item.notes.map((n) => `; ${n.code}${n.code === "denied" ? ` (${n.reason})` : n.code === "granted" && n.standing ? " (go and do it)" : ""}`).join("")}`);
   }
   for (const h of next.player.held.slice(prev.player.held.length)) out.push(`taken        ${h.what}`);
-  for (const who of next.player.found.slice(prev.player.found.length)) out.push(`found        ${who}`);
+  for (const who of next.player.found.slice(prev.player.found.length)) out.push(`found        ${t(who.at)}  ${who.who}`);
   for (const x of next.player.custody.slice(prev.player.custody.length)) out.push(`in custody   ${t(x.at)}  ${x.who}`);
   // What was said. The record an interview goes on in is the last one, or the one before a new one.
   next.player.interviews.forEach((i, n) => {
@@ -134,7 +138,8 @@ if (god) {
 
 let failed = false;
 for (const cmd of script.commands) {
-  if (state.player.ended) break;
+  // Once the case is over only the report is left to finish and file.
+  if (state.player.ended && cmd.type !== "file_report" && !cmd.type.startsWith("finding_")) continue;
   const r = step(rt, state, cmd);
   if (!r.ok) {
     console.log(`✗ ${describe(cmd)}\n    ${r.errors.join("\n    ")}`);
@@ -149,7 +154,21 @@ for (const cmd of script.commands) {
 }
 
 const end = state.player.ended;
-console.log(end ? `ended        ${t(end.at)}  ${end.label}${end.outcome ? ` (${end.outcome})` : ""}` : `not ended    clock at ${t(state.player.clock)}`);
+const outcome = baked.outcomes.find((o) => o.id === end?.outcome);
+console.log(end ? `ended        ${t(end.at)}  by ${end.by}: ${outcome ? `${outcome.label} (${outcome.id})` : "no outcome"}` : `not ended    clock at ${t(state.player.clock)}`);
+const said = debriefOf(rt, state);
+if (said?.ending) console.log(`ending       ${said.ending}`);
+if (said?.report) {
+  console.log(`report       filed ${t(said.report.filedAt)}; ${said.report.missing} important matter(s) left out`);
+  console.log(`overall      ${said.report.overall}`);
+  const graded = assessmentOf(rt, state)!;
+  for (const f of state.player.findings.filter((x) => x.inReport)) {
+    const g = graded.findings.find((x) => x.id === f.id)!;
+    console.log(`  ${f.id.padEnd(4)} ${g.grade}${god && g.reason ? ` (${g.reason})` : ""}: ${f.sentence} ${JSON.stringify(f.answers)}`);
+  }
+  for (const h of said.report.hints) console.log(`hint         ${h}`);
+  if (god) console.log(`established  ${graded.established.join(", ") || "nothing"}`);
+}
 if (god) console.log(`counters     ${JSON.stringify(state.world.counters)}`);
 console.log(`state hash   ${gameHash(state)}`);
 

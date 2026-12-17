@@ -6,6 +6,6 @@
   "timeLimit": 60,
   "subsystems": ["field"],
   "outcomes": [
-    { "id": "case-999:outcome.done", "label": "Done", "priority": 1, "terminal": true, "trigger": { "visited": "case-999:loc.nowhere" } }
+    { "id": "case-999:outcome.done", "label": "Done", "text": "Done.", "priority": 1, "terminal": true, "trigger": { "visited": "case-999:loc.nowhere" } }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "description": "Ruth is arrested, so nobody leads Travis to the cabin. Her car at the County Road 14 junction points to it all along, but the player goes there only on the last night, when Daniel is critical.",
+  "description": "Ruth is arrested, so nobody leads Travis to the cabin. Her car at the County Road 14 junction points to it all along, but the player goes there only on the last night, when Daniel is critical. The report says where he was and nothing more.",
   "commands": [
     {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
     {"type":"interview_ask","topic":"campaign:topic.left_anything","subject":"case-001:char.daniel"},
@@ -28,6 +28,8 @@
     {"type":"wait","until":"inbox"},
     {"type":"act","action":"campaign:act.property_search","query":{"name":"Kessler"}},
     {"type":"wait","minutes":2917},
-    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r13_2"]}
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r13_2"]},
+    {"type":"finding_add","finding":{"sentence":"kept_at","answers":{"what":["case-001:char.daniel"],"where":["case-001:loc.kessler_cabin"]},"evidence":["case-001:ev.r15_1"],"inReport":true}},
+    {"type":"file_report"}
   ]
 }

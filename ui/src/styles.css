@@ -688,6 +688,7 @@ button.flag.on {
 .marks textarea,
 .known textarea,
 .notebook textarea,
+.report textarea,
 .board-side textarea {
   width: 100%;
   box-sizing: border-box;
@@ -909,4 +910,47 @@ span.chip {
   .board-scroll {
     height: 60vh;
   }
+}
+
+/* Report and debrief (milestone 10) */
+.ended p,
+.filing p {
+  margin: 4px 0;
+}
+.ended h3 {
+  font-size: 13px;
+  margin: 8px 0 2px;
+}
+.ended ul,
+.report ul {
+  margin: 4px 0;
+}
+.report > section:first-of-type {
+  margin-bottom: 8px;
+}
+.finding {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.finding-text {
+  font-size: 15px;
+  font-weight: 600;
+}
+.finding-links {
+  margin-top: 4px;
+}
+.blanks {
+  align-items: flex-start;
+}
+.grade {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  background: #e6f2e6;
+  color: #23592b;
+}
+.grade.unsupported {
+  background: #fbecea;
+  color: var(--bad);
 }

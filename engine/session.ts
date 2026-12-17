@@ -7,8 +7,10 @@ import type { Entity } from "./model/entity";
 import type { EntityKind } from "./model/ids";
 import { CaseSave, migrateSave, type PlayerState, type QueryValues, type TimeWindow } from "./model/state";
 import type { GameTime } from "./model/time";
+import type { Debrief } from "./assessment/debrief";
+import type { AssessmentRules, Finding, FindingInput, Sentence } from "./model/finding";
 import type { AuthorizationKind } from "./model/legal";
-import { act, availableActions, fromSave, interviewQuestions, makeRuntime, SaveError, startGame, step, toSave, type ActionOffer, type ActionResult, type GameState, type QuestionOffer, type Runtime } from "./runtime/game";
+import { act, availableActions, debriefOf, fromSave, interviewQuestions, makeRuntime, SaveError, startGame, step, toSave, type ActionOffer, type ActionResult, type GameState, type QuestionOffer, type Runtime } from "./runtime/game";
 import type { Command, WorkspaceCommand } from "./runtime/commands";
 import type { EvidenceView } from "./model/evidence";
 import { EvidenceQuery, type EvidenceQueryInput, type KindRef } from "./model/query";
@@ -18,10 +20,12 @@ import type { TimelineEntry, TimelineEntryInput } from "./model/timeline";
 import { boardCards, nodeFor, type BoardCard } from "./player/board";
 import { found, tagCounts, type TagCount } from "./player/notebook";
 import { analyzeTimeline, type TimelineOptions, type TimelineView } from "./player/timeline";
+import { writeOut } from "./player/report";
 import { personPage, type PersonCheck, type PersonPage } from "./player/person";
 import type { PersonFieldId } from "./model/person";
 import { cellText as renderCell, columnsOf, groupBy as group, nearby as near, runQuery, summary as renderSummary, type Group, type Match, type NearbyRow, type NearbyScope, type QueryContext, type QueryResult } from "./query";
 import { identifierMatch } from "./query/identifiers";
+import { canCite, recordsOf } from "./runtime/checks";
 import { boardCheck } from "./runtime/workspace";
 import { playerTimeFormatter, entityLabel, knownContext, playerLabel } from "./runtime/known";
 import type { CaseVocabulary } from "./subsystems/case-vocabulary";
@@ -113,6 +117,34 @@ export type TimelineDraft = TimelineEntryInput;
 export type ConnectionDraft = BoardEdgeInput;
 export type NotebookDraft = NotebookEntryInput;
 
+/** A finding the player is writing. */
+export type FindingDraft = FindingInput;
+
+/** What a sentence for a finding looks like, and what it takes to stand up. */
+export type ReportSentence = Pick<Sentence, "id" | "label" | "text" | "blanks" | "records" | "testimonyAlone">;
+
+/** A check the player made, which a finding can cite for what it didn't find. */
+export interface CitableCheck {
+  seq: number;
+  label: string;
+  at: GameTime;
+  window?: TimeWindow;
+  /** How many records it brought in. */
+  records: number;
+}
+
+/** What the report asks and takes. The same at every point of a case, whatever is true. */
+export interface ReportDesk {
+  /** The case's own questions. */
+  questions: readonly string[];
+  sentences: readonly ReportSentence[];
+  offenses: AssessmentRules["offenses"];
+  maxCitations: number;
+  maxFindings: number;
+  /** How far off a time may be, in minutes. */
+  timeTolerance: number;
+}
+
 /** A record offered for a connection, and how it involves the two things connected. */
 export interface SharedRecord {
   id: string;
@@ -179,7 +211,7 @@ export class Session {
   constructor(rt: Runtime, state: GameState) {
     this.#rt = rt;
     this.#state = state;
-    this.#snapshot = Object.freeze(jsonClone(state.player));
+    this.#snapshot = Object.freeze(shown(jsonClone(state.player)));
     const m = rt.baked.manifest;
     this.#anchor = anchorFrom(m.t0Calendar, m.t0DayNumber);
     this.#format = playerTimeFormatter(rt.baked);
@@ -550,6 +582,74 @@ export class Session {
     };
   }
 
+  // ---------- Report (milestone 10) ----------
+
+  /** The sentences findings are built from and the report's questions, or undefined if the rules have no report. */
+  reportDesk(): ReportDesk | undefined {
+    const { manifest, worldRules } = this.#rt.baked;
+    const rules = worldRules.assessment;
+    if (!rules) return undefined;
+    return {
+      questions: [...manifest.report.questions],
+      sentences: rules.sentences.map(({ id, label, text, blanks, records, testimonyAlone }) => jsonClone({ id, label, text, blanks, records, testimonyAlone })),
+      offenses: jsonClone(rules.offenses),
+      maxCitations: rules.maxCitations,
+      maxFindings: rules.maxFindings,
+      timeTolerance: rules.timeTolerance,
+    };
+  }
+
+  /** A finding in words. Blanks still open show as "…". */
+  findingText(f: Pick<FindingDraft, "sentence" | "answers">): string {
+    const s = this.#rt.baked.worldRules.assessment?.sentences.find((x) => x.id === f.sentence);
+    return s ? writeOut(s, f.answers as Finding["answers"], this.#context()) : "";
+  }
+
+  /** The checks that have had their answer, newest first. */
+  citableChecks(): CitableCheck[] {
+    const { baked } = this.#rt;
+    const { player } = this.#state;
+    const ctx = this.#context();
+    const label = (id: string) => ctx.entity(id)?.label ?? id;
+    return player.log
+      .filter((e) => canCite(baked, player, e.seq))
+      .map((e) => {
+        const typed = Object.values(e.query ?? {}).map(String);
+        const about = [e.target, e.against].filter((id) => id !== undefined).map(label);
+        return {
+          seq: e.seq,
+          label: [this.actionLabel(e.actionId), [...about, ...typed].join(", ")].filter(Boolean).join(": "),
+          at: e.at,
+          ...(e.window ? { window: { ...e.window } } : {}),
+          records: recordsOf(player, e.seq).length,
+        };
+      })
+      .reverse();
+  }
+
+  addFinding(finding: FindingDraft): SessionStep {
+    return this.#workspace({ type: "finding_add", finding: finding as never });
+  }
+
+  editFinding(id: string, finding: FindingDraft): SessionStep {
+    return this.#workspace({ type: "finding_edit", id, finding: finding as never });
+  }
+
+  deleteFinding(id: string): SessionStep {
+    return this.#workspace({ type: "finding_delete", id });
+  }
+
+  /** Files the report. Final: if the case is still open, the rest of its time passes without the player. */
+  fileReport(): SessionStep {
+    return this.#step({ type: "file_report" });
+  }
+
+  /** How the case came out, once it is over. Its ids are the findings' own: nothing says why one isn't supported. */
+  debrief(): Debrief | undefined {
+    const d = debriefOf(this.#rt, this.#state);
+    return d && jsonClone(d);
+  }
+
   // ---------- Saving ----------
 
   /** The game so far, to give back to `openCase` later. Opaque: the UI must not read it. */
@@ -596,9 +696,16 @@ export class Session {
     const { evidence, ...rest } = state.player;
     const shared = this.#snapshot.evidence;
     const copies = evidence === before ? shared : Object.fromEntries(Object.entries(evidence).map(([id, e]) => [id, e === before[id as keyof typeof before] ? shared[id as keyof typeof shared] : jsonClone(e)]));
-    this.#snapshot = Object.freeze({ ...jsonClone(rest), evidence: copies } as PlayerState);
+    this.#snapshot = Object.freeze(shown({ ...jsonClone(rest), evidence: copies } as PlayerState));
     for (const l of this.#listeners) l();
   }
+}
+
+/** What the UI may see of the player's state: which ending it was is told by `debrief`, in words. */
+function shown(player: PlayerState): PlayerState {
+  if (!player.ended) return player;
+  const { at, by } = player.ended;
+  return { ...player, ended: { at, by } };
 }
 
 /** The desks in `used`, in display order. */

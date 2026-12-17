@@ -65,6 +65,25 @@ function walk(cond: Condition, path: RefPath, out: ConditionRef[]): void {
   }
   if ("campaignFlag" in cond) return id(cond.campaignFlag, [...path, "campaignFlag"]);
   if ("stance" in cond) return id(cond.stance.character, [...path, "stance", "character"]);
-  if ("personFound" in cond) return id(cond.personFound, [...path, "personFound"]);
+  if ("personFound" in cond) {
+    const v = cond.personFound;
+    return typeof v === "string" ? id(v, [...path, "personFound"]) : id(v.id, [...path, "personFound", "id"]);
+  }
   if ("inCustody" in cond) return id(cond.inCustody, [...path, "inCustody"]);
+  if ("established" in cond) return id(cond.established, [...path, "established"]);
+  if ("reported" in cond) return cond.reported.fact ? id(cond.reported.fact, [...path, "reported", "fact"]) : undefined;
+  if ("requestNote" in cond) {
+    const v = cond.requestNote;
+    if (v.action) id(v.action, [...path, "requestNote", "action"]);
+    if (v.target) id(v.target, [...path, "requestNote", "target"]);
+  }
+}
+
+/** Where a condition uses any of these operators. */
+export function pathsOf(cond: Condition, operators: ReadonlySet<string>, base: RefPath = []): RefPath[] {
+  if ("all" in cond) return cond.all.flatMap((c, i) => pathsOf(c, operators, [...base, "all", i]));
+  if ("any" in cond) return cond.any.flatMap((c, i) => pathsOf(c, operators, [...base, "any", i]));
+  if ("not" in cond) return pathsOf(cond.not, operators, [...base, "not"]);
+  const op = Object.keys(cond)[0]!;
+  return operators.has(op) ? [[...base, op]] : [];
 }

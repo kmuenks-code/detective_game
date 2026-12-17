@@ -1,0 +1,9 @@
+{
+  "hints": [
+    {
+      "text": "PLACEHOLDER: the kind of step the player missed, never what it would have shown.",
+      "when": { "not": { "actionTaken": { "id": "campaign:act.interview", "target": "case-NNN:char.witness" } } },
+      "priority": 70
+    }
+  ]
+}

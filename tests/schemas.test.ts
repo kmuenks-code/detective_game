@@ -154,7 +154,7 @@ describe("CaseSave", () => {
     // A version-1 save (before milestone 6) is upgraded: no bake hash, an empty timeline.
     bad(CaseSave, save);
     const parsed = CaseSave.parse(migrateSave(JSON.parse(JSON.stringify(save))));
-    expect(parsed).toMatchObject({ schemaVersion: 6, caseHash: null });
+    expect(parsed).toMatchObject({ schemaVersion: 7, caseHash: null });
     expect(parsed.player.timeline).toEqual([]);
     expect(parsed.player.log[0]!.citations).toEqual([]); // defaults filled
     expect(Rng.fromState(parsed.rng).next()).toBe(Rng.fromState(rng.getState()).next());
@@ -176,7 +176,12 @@ describe("CaseSave", () => {
     const v6 = CaseSave.parse(migrateSave({ ...save, schemaVersion: 5, caseHash: "abc", player: { ...save.player, evidence: { "case-000:ev.r1": { item, stage: "raw", notes: "", tags: [] } } } }));
     expect(v6.player.evidence["case-000:ev.r1" as never]).toEqual({ item, flagged: false, notes: "", tags: [] });
     expect(v6.player).toMatchObject({ board: { nodes: [], edges: [] }, notebook: [] });
-    bad(CaseSave, migrateSave({ ...save, schemaVersion: 7, caseHash: "abc" }));
+    // A version-6 save (before milestone 10): who was found had no time, endings had a label, and there were no findings.
+    const v7 = CaseSave.parse(migrateSave({ ...save, schemaVersion: 6, caseHash: "abc", player: { ...save.player, found: ["case-000:char.a"], ended: { at: 20, outcome: "case-000:outcome.a", label: "It gives the ending away" } } }));
+    expect(v7.player).toMatchObject({ found: [{ who: "case-000:char.a" }], ended: { at: 20, outcome: "case-000:outcome.a", by: "event" }, findings: [] });
+    expect(JSON.stringify(v7)).not.toMatch(/gives the ending away/);
+    expect(v7.player.filedAt).toBeUndefined();
+    bad(CaseSave, migrateSave({ ...save, schemaVersion: 8, caseHash: "abc" }));
     expect(migrateSave("not a save")).toBe("not a save");
   });
 });

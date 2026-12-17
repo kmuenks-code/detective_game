@@ -289,7 +289,8 @@ describe("case 001: interviews (milestone 7)", () => {
     // What he said about the cabin is a record to cite for the emergency.
     const word = Object.values(broken.player.evidence).find((e) => e.item.locations.includes(ns("loc.kessler_cabin") as never))!.item.id;
     const found = run(rt, [{ type: "act", action: "campaign:act.enter_place", target: ns("loc.kessler_cabin"), authorization: "exigent", citations: [word] } as never], {}, broken);
-    expect(found.player.ended?.outcome).toBe(ns("outcome.rescued_ring_intact"));
+    expect(found.player.found.map((f) => f.who)).toEqual([DANIEL]);
+    expect(found.player.ended).toBeUndefined(); // the case goes on until the report is filed
     expect(validateRun(rt.baked, found)).toEqual([]);
   });
 

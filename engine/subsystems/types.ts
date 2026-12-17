@@ -84,6 +84,8 @@ export interface EvidenceSpec {
   columns: readonly ColumnSpec[];
   /** A plain lookup (a registration, a license): it says who someone is, so it can't be cited as grounds. */
   reference?: boolean;
+  /** Somebody's word. Some findings take more than that (world rules `assessment`). */
+  testimony?: boolean;
   /** The people a record describes, and which fields of their page it fills. */
   about?: readonly AboutPerson[];
 }

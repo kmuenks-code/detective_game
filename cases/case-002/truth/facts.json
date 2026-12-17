@@ -5,14 +5,30 @@
       "statement": "A dark green pickup struck the cyclist at the crossing at about 21:40 and drove off down the farm lane.",
       "truth": true,
       "importance": "critical",
-      "about": ["case-002:char.cyclist", "case-002:loc.crossing"]
+      "about": ["case-002:char.cyclist", "case-002:loc.crossing"],
+      "claims": [
+        {
+          "sentence": "hit_with_vehicle",
+          "answers": { "whom": ["case-002:char.cyclist"], "vehicle": ["case-002:veh.pickup"], "who": ["case-002:char.driver"] }
+        }
+      ]
     },
     {
       "id": "case-002:fact.driver_was_driving",
       "statement": "The driver was driving his pickup on County Road 7 that evening.",
       "truth": true,
       "importance": "critical",
-      "about": ["case-002:char.driver", "case-002:veh.pickup", "case-002:loc.county_road_7"]
+      "about": ["case-002:char.driver", "case-002:veh.pickup", "case-002:loc.county_road_7"],
+      "claims": [
+        {
+          "sentence": "was_at",
+          "answers": {
+            "who": ["case-002:char.driver"],
+            "where": ["case-002:loc.county_road_7", "case-002:loc.gas_station", "case-002:loc.crossing", "case-002:loc.farm_lane"],
+            "when": { "from": "D-1 21:05", "to": "D-1 21:52" }
+          }
+        }
+      ]
     },
     {
       "id": "case-002:fact.pickup_on_cr7",

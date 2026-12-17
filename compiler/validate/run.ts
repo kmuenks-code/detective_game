@@ -33,7 +33,13 @@ export function withRunEvents(b: BakedCase, state: GameState): BakedCase {
     const o = m ? b.origins.get(m[1]!) : undefined;
     if (o) origins.set(e.id, o);
   }
-  return { ...b, origins, events: [...b.events, ...appended].sort(byTimeThenId) };
+  // What somebody missing was caught up in ended when they were found.
+  const found = new Map<string, number>(state.player.found.map((f) => [f.who, f.at]));
+  const baked = b.events.map((e) => {
+    const until = Math.min(...e.actors.map((a) => found.get(a) ?? Infinity));
+    return e.tEnd !== undefined && e.t <= until && e.tEnd > until ? { ...e, tEnd: until } : e;
+  });
+  return { ...b, origins, events: [...baked, ...appended].sort(byTimeThenId) };
 }
 
 /**

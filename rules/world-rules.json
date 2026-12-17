@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "PROVISIONAL. search (units, chances, weather), requestTimes.lab_comparison and requestTimes.arrest are DRAFT (milestone 8f). Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass and background.social are placeholders for what callers, neighbors and people online say.",
+  "notes": "PROVISIONAL. search (units, chances, weather), requestTimes.lab_comparison and requestTimes.arrest are DRAFT (milestone 8f). Minimal values so the engine and the toy cases have defaults to read. Real values are set and tuned with Case 001 (milestone 11). Durations are minutes. background.vehicles is a placeholder catalog (body types and colors only); background.names is a placeholder name list for background people. background.dispensing is a placeholder catalog of controlled drugs. background.spending is a placeholder for what people earn and buy. background.police is a placeholder for what people call the police about and get parking tickets for. background.publicRecords is a placeholder for who owns a home, how businesses are registered, and old court cases. background.tips, background.canvass and background.social are placeholders for what callers, neighbors and people online say. assessment (sentences, offenses, limits, overall lines, hints) is DRAFT (milestone 10).",
   "retention": {
     "cctv": 43200,
     "plate_reader": 43200,
@@ -215,6 +215,197 @@
       { "id": "campaign:topic.consent", "label": "Consent to have some records", "ask": "Would you let us have these records: {subject}?", "subject": ["source", "phone", "social_account"], "consent": true },
       { "id": "campaign:topic.consent_search", "label": "Consent to a search, or to take something", "ask": "Would you let us look through this, and take what we need: {subject}?", "subject": ["object", "location", "vehicle"], "consent": true },
       { "id": "campaign:topic.consent_sample", "label": "Consent to a sample from them", "ask": "Would you give us a sample, for the lab to compare?", "consent": true }
+    ]
+  },
+  "assessment": {
+    "timeTolerance": 120,
+    "maxCitations": 8,
+    "maxFindings": 20,
+    "maxHints": 6,
+    "noEnding": "The case was closed without an answer.",
+    "sentences": [
+      {
+        "id": "accused",
+        "label": "Someone committed a crime",
+        "text": "{who} committed this crime: {offense}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who", "kinds": ["character"] },
+          { "type": "offense", "key": "offense", "label": "Which crime" }
+        ],
+        "matter": "offense",
+        "records": 2,
+        "testimonyAlone": false
+      },
+      {
+        "id": "went_missing",
+        "label": "Someone went missing, by choice or not",
+        "text": "{who} went missing {how}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who", "kinds": ["character"] },
+          { "type": "choice", "key": "how", "label": "How", "options": [{ "value": "by_choice", "label": "by choice" }, { "value": "not_by_choice", "label": "against their will" }] }
+        ],
+        "matter": "who",
+        "records": 1
+      },
+      {
+        "id": "kept_at",
+        "label": "Where someone or something missing was kept",
+        "text": "After going missing, {what} was kept at {where}.",
+        "blanks": [
+          { "type": "entity", "key": "what", "label": "Who or what", "kinds": ["character", "vehicle", "object"] },
+          { "type": "entity", "key": "where", "label": "Where", "kinds": ["location"] }
+        ],
+        "matter": "what",
+        "records": 1
+      },
+      {
+        "id": "was_at",
+        "label": "Someone was at a place at a certain time",
+        "text": "{who} was at {where}, around {when}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who", "kinds": ["character"] },
+          { "type": "entity", "key": "where", "label": "Where", "kinds": ["location"] },
+          { "type": "time", "key": "when", "label": "When" }
+        ],
+        "matter": "who",
+        "records": 1
+      },
+      {
+        "id": "took",
+        "label": "Someone took a person or a thing",
+        "text": "{who} took {what} from {from}, around {when}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who did it", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "what", "label": "Who or what they took", "kinds": ["character", "vehicle", "object"] },
+          { "type": "entity", "key": "from", "label": "From where", "kinds": ["location"] },
+          { "type": "time", "key": "when", "label": "When" }
+        ],
+        "matter": "what",
+        "records": 1
+      },
+      {
+        "id": "moved",
+        "label": "Someone moved a thing",
+        "text": "{who} moved {what} to {to}, around {when}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who did it", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "what", "label": "What", "kinds": ["vehicle", "object"] },
+          { "type": "entity", "key": "to", "label": "To where", "kinds": ["location"] },
+          { "type": "time", "key": "when", "label": "When" }
+        ],
+        "matter": "what",
+        "records": 1
+      },
+      {
+        "id": "searched",
+        "label": "Someone broke into or searched a place",
+        "text": "{who} searched {where}, around {when}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who did it", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "where", "label": "Where", "kinds": ["location"] },
+          { "type": "time", "key": "when", "label": "When" }
+        ],
+        "matter": "where",
+        "records": 1
+      },
+      {
+        "id": "demanded_money",
+        "label": "Someone demanded money",
+        "text": "{who} demanded money from {whom}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who demanded it", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "whom", "label": "From whom", "kinds": ["character"] }
+        ],
+        "records": 1
+      },
+      {
+        "id": "forced",
+        "label": "Someone was forced to take part",
+        "text": "{who} forced {whom} to take part in a crime.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who forced them", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "whom", "label": "Who was forced", "kinds": ["character"] }
+        ],
+        "matter": "whom",
+        "records": 1
+      },
+      {
+        "id": "meant_harm",
+        "label": "Someone meant to hurt someone",
+        "text": "{who} meant to kill or badly hurt {whom}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who meant to", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "whom", "label": "Whom", "kinds": ["character"] }
+        ],
+        "matter": "whom",
+        "records": 1
+      },
+      {
+        "id": "killed",
+        "label": "Someone killed someone",
+        "text": "{who} killed {whom}.",
+        "blanks": [
+          { "type": "entity", "key": "who", "label": "Who did it", "kinds": ["character"], "many": true },
+          { "type": "entity", "key": "whom", "label": "Who died", "kinds": ["character"] }
+        ],
+        "matter": "whom",
+        "records": 1
+      },
+      {
+        "id": "hit_with_vehicle",
+        "label": "Someone was hit by a vehicle",
+        "text": "{whom} was hit by {vehicle}, driven by {who}.",
+        "blanks": [
+          { "type": "entity", "key": "whom", "label": "Who was hit", "kinds": ["character"] },
+          { "type": "entity", "key": "vehicle", "label": "By which vehicle", "kinds": ["vehicle"] },
+          { "type": "entity", "key": "who", "label": "Who was driving", "kinds": ["character"] }
+        ],
+        "matter": "whom",
+        "records": 1
+      },
+      {
+        "id": "no_part",
+        "label": "Someone had no part in it",
+        "text": "{who} had no part in the crime.",
+        "blanks": [{ "type": "entity", "key": "who", "label": "Who", "kinds": ["character"] }],
+        "matter": "who",
+        "records": 1,
+        "clears": true
+      }
+    ],
+    "offenses": [
+      { "name": "Arson", "about": "Setting fire to something on purpose" },
+      { "name": "Assault", "about": "Attacking or hurting someone" },
+      { "name": "Blackmail", "about": "Demanding something for keeping a secret" },
+      { "name": "Burglary", "about": "Breaking into a building or a home" },
+      { "name": "Drug conspiracy", "about": "Running a drug operation, or helping to run one" },
+      { "name": "Drug diversion", "about": "Getting prescription drugs out of a pharmacy with false prescriptions or records" },
+      { "name": "Embezzlement", "about": "Taking money or goods from an employer" },
+      { "name": "Evidence tampering", "about": "Hiding, moving or faking evidence to mislead the police" },
+      { "name": "Fraud", "about": "Deceiving someone for money" },
+      { "name": "Homicide", "about": "Killing someone" },
+      { "name": "Leaving the scene of a crash", "about": "Driving off after hitting someone or something" },
+      { "name": "Robbery", "about": "Taking something from someone by force or threat" },
+      { "name": "Unlawful restraint", "about": "Taking someone or holding them against their will" },
+      { "name": "Vehicle theft", "about": "Taking a vehicle without permission" }
+    ],
+    "overall": {
+      "well_supported": "Your report holds up. The records you cited show what you say they show, and nothing important is missing.",
+      "unproven": "Your conclusions are sound, but you couldn't prove all of them.",
+      "luck": "You reached sound conclusions, but the records you cited don't show them. A report like this rests on luck.",
+      "partly": "Part of your report holds up. The rest doesn't, or leaves something important out.",
+      "not_borne_out": "The evidence doesn't bear out your report.",
+      "nothing": "You filed a report without a conclusion that could be checked."
+    },
+    "hints": [
+      { "priority": 95, "when": { "improper": { "reason": "no_authority" } }, "text": "Some records came from someone without the authority to release them. They couldn't support your findings." },
+      { "priority": 94, "when": { "improper": { "reason": "unjustified_exigent" } }, "text": "You claimed an emergency where there was none. What you got that way couldn't support your findings." },
+      { "priority": 90, "when": { "requestNote": { "code": "overwritten" } }, "text": "Some recordings or logs had been overwritten by the time you asked for them. Some recorders keep footage for only a day or two." },
+      { "priority": 85, "when": { "reported": { "reason": "testimony_only" } }, "text": "A conclusion in your report rests on what people said and nothing else. Records could have backed it up." },
+      { "priority": 80, "when": { "reported": { "grade": "unsupported" } }, "text": "Not every finding is shown by the records you cited for it. Look again at what each record really says." },
+      { "priority": 50, "when": { "requestNote": { "code": "denied" } }, "text": "A request was refused. A court wants records about the person or place you name, and a plain lookup isn't enough." },
+      { "priority": 45, "when": { "requestNote": { "code": "too_many_matches" } }, "text": "A search matched too much to give an answer. Narrowing it down would have got you one." },
+      { "priority": 40, "when": { "requestNote": { "code": "search_empty" } }, "text": "Search units can miss what is there. An empty search doesn't rule an area out." }
     ]
   },
   "noise": {

@@ -4,6 +4,8 @@ import { listCases } from "./caseFiles";
 import { GameScreen } from "./GameScreen";
 import { autosaver, discardSave, listSaves, readSave, type SaveInfo } from "./saves";
 
+const STAGES = { closed: "closed, no report filed yet", filed: "report filed" } as const;
+
 /**
  * Case picker, then one game screen. Each case autosaves to the browser on every change; the
  * picker offers to resume a saved game or start over.
@@ -22,7 +24,11 @@ export function App() {
     const id = session.caseInfo().id;
     const write = autosaver(
       id,
-      () => ({ blob: session.save(), info: { clock: session.formatTime(session.player().clock), savedAt: new Date().toISOString() } }),
+      () => {
+        const { clock, ended, filedAt } = session.player();
+        const stage = filedAt !== undefined ? { stage: "filed" as const } : ended ? { stage: "closed" as const } : {};
+        return { blob: session.save(), info: { clock: session.formatTime(clock), savedAt: new Date().toISOString(), ...stage } };
+      },
       (ok) => setSaveFailed(!ok),
     );
     write();
@@ -73,7 +79,7 @@ export function App() {
               <span className="muted"> {c.id}</span>
               {saved && (
                 <>
-                  <span className="muted"> · in progress{saved.clock ? `, ${saved.clock}` : ""} </span>
+                  <span className="muted"> · {saved.stage ? STAGES[saved.stage] : "in progress"}{saved.clock ? `, ${saved.clock}` : ""} </span>
                   {confirmNew === c.id ? (
                     <span className="confirm">
                       Start over? Your saved game will be replaced.{" "}

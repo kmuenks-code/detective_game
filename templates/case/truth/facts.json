@@ -5,7 +5,13 @@
       "statement": "PLACEHOLDER: the one thing the player has to find out.",
       "truth": true,
       "importance": "critical",
-      "about": ["case-NNN:char.culprit", "case-NNN:loc.scene"]
+      "about": ["case-NNN:char.culprit", "case-NNN:loc.scene"],
+      "claims": [
+        {
+          "sentence": "searched",
+          "answers": { "who": ["case-NNN:char.culprit"], "where": ["case-NNN:loc.scene"], "when": { "at": "D-1 21:00" } }
+        }
+      ]
     }
   ]
 }

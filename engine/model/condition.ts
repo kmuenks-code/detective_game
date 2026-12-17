@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ActId, CharId, CtrId, EntityId, EvtId, FactId, FlagId, LocId, RuleId, Slug, SubsystemId } from "./ids";
 import { Duration, GameTime } from "./time";
-import { LegalBasis } from "./legal";
+import { FINDING_GRADES, UnsupportedReason } from "./grade";
+import { ImproperReason, LegalBasis } from "./legal";
 import { StanceAxis } from "./stance";
 
 /**
@@ -89,6 +90,37 @@ export const StanceTest = z
   .refine((s) => s.atLeast !== undefined || s.below !== undefined, { message: "Give atLeast, below or both" });
 export type StanceTest = z.infer<typeof StanceTest>;
 
+/** Someone found in person, in a window (`before` exclusive, `after` inclusive). */
+export const FoundWindow = z.strictObject({ id: CharId, ...windowShape }).refine(noMixedWindow.check, noMixedWindow.message);
+export type FoundWindow = z.infer<typeof FoundWindow>;
+
+const minCount = z.number().int().min(1).optional();
+
+/** Findings in the filed report. All given fields must match the same finding. Empty: any finding. */
+export const ReportedMatch = z
+  .strictObject({
+    grade: z.enum(FINDING_GRADES).optional(),
+    /** Why it isn't supported (hidden from the player). */
+    reason: UnsupportedReason.optional(),
+    /** It is about the matter this fact is about, right or wrong. */
+    fact: FactId.optional(),
+    /** How many. Default 1. */
+    minCount,
+  })
+  .refine((m) => m.reason === undefined || m.grade !== "supported", { message: "A supported finding has no reason", path: ["reason"] });
+export type ReportedMatch = z.infer<typeof ReportedMatch>;
+
+/** Records the player holds that were obtained improperly. */
+export const ImproperMatch = z.strictObject({ reason: ImproperReason.optional(), minCount });
+export type ImproperMatch = z.infer<typeof ImproperMatch>;
+
+/** What requests can come back with that a condition can ask about (see `ResultNote`). */
+export const REQUEST_NOTES = ["overwritten", "too_many_matches", "no_records", "denied", "private_account", "search_empty", "not_located"] as const;
+
+/** Requests that came back with a note: overwritten, refused, too broad. */
+export const RequestNoteMatch = z.strictObject({ code: z.enum(REQUEST_NOTES), action: ActId.optional(), target: EntityId.optional(), minCount });
+export type RequestNoteMatch = z.infer<typeof RequestNoteMatch>;
+
 const CounterTest = z.tuple([CtrId, z.number().int()]);
 
 /** Operator → operand schema for every non-recursive form. */
@@ -107,10 +139,19 @@ const LEAF_OPERANDS = {
   campaignFlag: FlagId,
   stance: StanceTest,
   /** The player has found this person, by entering or searching the place they are at. */
-  personFound: CharId,
+  personFound: z.union([CharId, FoundWindow]),
   /** This person is under arrest. */
   inCustody: CharId,
+  /** The filed report states this fact, with enough to show it. Only for endings and hints: false until a report is filed. */
+  established: FactId,
+  /** How findings in the filed report turned out. Only for endings and hints. */
+  reported: ReportedMatch,
+  improper: ImproperMatch,
+  requestNote: RequestNoteMatch,
 } as const;
+
+/** Operators that only mean something once a report is filed. */
+export const REPORT_OPERATORS: ReadonlySet<string> = new Set(["established", "reported"]);
 
 type LeafOperands = typeof LEAF_OPERANDS;
 export type LeafOperator = keyof LeafOperands;

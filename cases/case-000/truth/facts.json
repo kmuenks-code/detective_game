@@ -5,14 +5,26 @@
       "statement": "The employee drove the van away from the bakery shortly after midnight.",
       "truth": true,
       "importance": "critical",
-      "about": ["case-000:char.employee", "case-000:veh.van"]
+      "about": ["case-000:char.employee", "case-000:veh.van"],
+      "claims": [
+        {
+          "sentence": "took",
+          "answers": {
+            "who": ["case-000:char.employee"],
+            "what": ["case-000:veh.van"],
+            "from": ["case-000:loc.bakery"],
+            "when": { "at": "D0 00:05" }
+          }
+        }
+      ]
     },
     {
       "id": "case-000:fact.van_at_river_lot",
       "statement": "The van was left at the river parking lot.",
       "truth": true,
       "importance": "critical",
-      "about": ["case-000:veh.van", "case-000:loc.river_lot"]
+      "about": ["case-000:veh.van", "case-000:loc.river_lot"],
+      "claims": [{ "sentence": "kept_at", "answers": { "what": ["case-000:veh.van"], "where": ["case-000:loc.river_lot"] } }]
     },
     {
       "id": "case-000:fact.employee_home_all_night",
@@ -40,6 +52,15 @@
       "truth": true,
       "importance": "none",
       "about": ["case-000:char.owner", "case-000:org.bakery"]
+    },
+    {
+      "id": "case-000:fact.neighbor_not_involved",
+      "statement": "The neighbor had nothing to do with the van. They went nowhere that night.",
+      "truth": true,
+      "importance": "supporting",
+      "about": ["case-000:char.neighbor"],
+      "claims": [{ "sentence": "no_part", "answers": { "who": ["case-000:char.neighbor"] } }],
+      "absences": [{ "action": "campaign:act.check_tickets", "target": "case-000:char.neighbor", "during": { "from": "D-1 20:00", "to": "D0 07:00" } }]
     }
   ]
 }

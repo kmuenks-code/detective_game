@@ -27,7 +27,7 @@ export type { QueryField, ColumnSpec, FieldFormat } from "./subsystems/types";
 export type { RawCaseFiles, RawFile, RawSettingFiles } from "./load/case-package";
 export type { LoadError } from "./load/errors";
 export { openCase, Session } from "./session";
-export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, EvidenceKind, ActInput, AskInput, SessionStep, OpenResult, SaveBlob, TimelineDraft, ConnectionDraft, NotebookDraft, NotebookView, SharedRecord } from "./session";
+export type { CaseFiles, CaseInfo, EntityCard, EvidenceColumns, EvidenceKind, ActInput, AskInput, SessionStep, OpenResult, SaveBlob, TimelineDraft, ConnectionDraft, NotebookDraft, NotebookView, SharedRecord, FindingDraft, ReportDesk, ReportSentence, CitableCheck } from "./session";
 // Timeline (milestone 6): the player's own entries and their layout. Built from player data only.
 export type { TimelineEntry, TimelineLane } from "./model/timeline";
 export { TIMELINE_LANES } from "./model/timeline";
@@ -42,6 +42,9 @@ export type { NotebookEntry, NotebookKind } from "./model/notebook";
 export type { BoardCard } from "./player/board";
 export { CARD_SIZE } from "./player/board";
 export type { TagCount } from "./player/notebook";
+// Report and debrief (milestone 10): the player's findings, and how the case came out. Grades only: never what was true or why.
+export type { Answer, Finding, SentenceBlank } from "./model/finding";
+export type { Debrief } from "./assessment/debrief";
 // Interviews (milestone 7): the transcripts. What people know, hide and feel stays in the engine.
 export type { InterviewExchange, InterviewRecord } from "./model/interview";
 // Evidence browser (milestone 5): queries over the player's records. They read only player-visible data.

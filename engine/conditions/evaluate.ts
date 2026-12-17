@@ -1,5 +1,5 @@
-import type { ActionMatch, Condition, EvidenceMatch } from "../model/condition";
-import type { ActId, CharId, CtrId, EntityId, EvtId, FlagId, LocId, RuleId } from "../model/ids";
+import type { ActionMatch, Condition, EvidenceMatch, ImproperMatch, ReportedMatch, RequestNoteMatch } from "../model/condition";
+import type { ActId, CharId, CtrId, EntityId, EvtId, FactId, FlagId, LocId, RuleId } from "../model/ids";
 import type { StanceAxis } from "../model/stance";
 import type { GameTime } from "../model/time";
 
@@ -23,8 +23,17 @@ export interface ConditionContext {
   entityLocation(id: EntityId): LocId | undefined;
   campaignFlag(id: FlagId): boolean;
   stance(id: CharId, axis: StanceAxis): number;
-  personFound(id: CharId): boolean;
+  /** When the player found this person, if they did (a list of one). */
+  foundTimes(id: CharId): readonly GameTime[];
   inCustody(id: CharId): boolean;
+  /** The filed report states this fact with enough to show it. */
+  established(id: FactId): boolean;
+  /** How many findings in the filed report match. */
+  reported(match: ReportedMatch): number;
+  /** How many records held were obtained improperly. */
+  improper(match: ImproperMatch): number;
+  /** How many requests came back with a note like this. */
+  requestNotes(match: RequestNoteMatch): number;
 }
 
 export interface HistoryWindow {
@@ -89,8 +98,15 @@ export function evaluate(cond: Condition, ctx: ConditionContext): boolean {
     const v = ctx.stance(character, axis);
     return (atLeast === undefined || v >= atLeast) && (below === undefined || v < below);
   }
-  if ("personFound" in cond) return ctx.personFound(cond.personFound);
+  if ("personFound" in cond) {
+    const v = cond.personFound;
+    return typeof v === "string" ? ctx.foundTimes(v).length > 0 : countInWindow(ctx.foundTimes(v.id), v, ctx.now());
+  }
   if ("inCustody" in cond) return ctx.inCustody(cond.inCustody);
+  if ("established" in cond) return ctx.established(cond.established);
+  if ("reported" in cond) return ctx.reported(cond.reported) >= (cond.reported.minCount ?? 1);
+  if ("improper" in cond) return ctx.improper(cond.improper) >= (cond.improper.minCount ?? 1);
+  if ("requestNote" in cond) return ctx.requestNotes(cond.requestNote) >= (cond.requestNote.minCount ?? 1);
 
   return assertNever(cond);
 }

@@ -1,5 +1,5 @@
 {
-  "description": "An appeal brings Lyle's tip. Found by his number and interviewed, he says whose cabin it is. His statement is the record cited for the emergency, and Daniel is found there.",
+  "description": "An appeal brings Lyle's tip. Found by his number and interviewed, he says whose cabin it is. His statement is the record cited for the emergency, and Daniel is found there. The report says where he was and nothing more.",
   "commands": [
     {"type":"act","action":"campaign:act.media_appeal","target":"case-001:char.daniel"},
     {"type":"wait","minutes":1500},
@@ -7,6 +7,8 @@
     {"type":"wait","minutes":60},
     {"type":"act","action":"campaign:act.interview","target":"case-001:char.lyle"},
     {"type":"interview_end"},
-    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r2_1"]}
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r2_1"]},
+    {"type":"finding_add","finding":{"sentence":"kept_at","answers":{"what":["case-001:char.daniel"],"where":["case-001:loc.kessler_cabin"]},"evidence":["case-001:ev.r3_1"],"inReport":true}},
+    {"type":"file_report"}
   ]
 }

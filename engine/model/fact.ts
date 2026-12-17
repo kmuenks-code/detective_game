@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FactAbsence, FactClaim } from "./finding";
 import { EntityId, FactId } from "./ids";
 
 export const Importance = z.enum(["critical", "supporting", "minor", "none"]);
@@ -15,5 +16,9 @@ export const Fact = z.strictObject({
   importance: Importance,
   /** Who and what it concerns: an open question about one of these reaches it (DESIGN §6.4). */
   about: z.array(EntityId).default([]),
+  /** How a finding can state it. A fact somebody's `charges` name can be stated by accusing them too. */
+  claims: z.array(FactClaim).default([]),
+  /** Checks that show it by finding nothing (no ticket in their name). */
+  absences: z.array(FactAbsence).default([]),
 });
 export type Fact = z.infer<typeof Fact>;

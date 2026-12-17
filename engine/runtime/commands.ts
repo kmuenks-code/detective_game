@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BoardEdgeId, BoardEdgeInput, BoardNodeId, BoardPosition, BoardRef } from "../model/board";
+import { FindingId, FindingInput } from "../model/finding";
 import { ActId, EntityId, EvId, TopicId } from "../model/ids";
 import { AuthorizationKind } from "../model/legal";
 import { NotebookEntryId, NotebookEntryInput, RecordMarks } from "../model/notebook";
@@ -57,6 +58,12 @@ export const InterviewEndCommand = z.strictObject({ type: z.literal("interview_e
 export type InterviewCommand = z.infer<typeof InterviewAskCommand> | z.infer<typeof InterviewPresentCommand> | z.infer<typeof InterviewEndCommand>;
 export const INTERVIEW_COMMANDS: readonly string[] = ["interview_ask", "interview_present", "interview_end"] satisfies InterviewCommand["type"][];
 
+/**
+ * Files the report: every finding marked for it, as it stands. Final, and the end of the
+ * investigation. It can also be filed once the case has closed by itself.
+ */
+export const FileReportCommand = z.strictObject({ type: z.literal("file_report") });
+
 /** Saves an evidence-browser filter (workspace: no game time, not in the action log). */
 export const SaveQueryCommand = z.strictObject({ type: z.literal("save_query"), name: z.string().trim().min(1), query: EvidenceQuery });
 export type SaveQueryCommand = z.infer<typeof SaveQueryCommand>;
@@ -97,6 +104,11 @@ export const NotebookAddCommand = z.strictObject({ type: z.literal("notebook_add
 export const NotebookEditCommand = z.strictObject({ type: z.literal("notebook_edit"), id: NotebookEntryId, entry: NotebookEntryInput });
 export const NotebookDeleteCommand = z.strictObject({ type: z.literal("notebook_delete"), id: NotebookEntryId });
 
+/** Findings (workspace): theories, and what goes in the report. `edit` replaces the whole finding but keeps when it was first written. */
+export const FindingAddCommand = z.strictObject({ type: z.literal("finding_add"), finding: FindingInput });
+export const FindingEditCommand = z.strictObject({ type: z.literal("finding_edit"), id: FindingId, finding: FindingInput });
+export const FindingDeleteCommand = z.strictObject({ type: z.literal("finding_delete"), id: FindingId });
+
 const WorkspaceCommand = z.discriminatedUnion("type", [
   SetNoteCommand,
   SaveQueryCommand,
@@ -114,6 +126,9 @@ const WorkspaceCommand = z.discriminatedUnion("type", [
   NotebookAddCommand,
   NotebookEditCommand,
   NotebookDeleteCommand,
+  FindingAddCommand,
+  FindingEditCommand,
+  FindingDeleteCommand,
 ]);
 export type WorkspaceCommand = z.infer<typeof WorkspaceCommand>;
 export const WORKSPACE_COMMANDS: readonly string[] = WorkspaceCommand.options.map((o) => o.shape.type.value);
@@ -124,6 +139,7 @@ export const Command = z.union([
   InterviewAskCommand,
   InterviewPresentCommand,
   InterviewEndCommand,
+  FileReportCommand,
   WorkspaceCommand,
 ]);
 export type Command = z.infer<typeof Command>;

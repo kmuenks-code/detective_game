@@ -1,5 +1,5 @@
 {
-  "description": "The bible's reference path, step by step: Erin's envelope, the ping and the car, the depot records, the pharmacy, the dock and the lab, Ruth's subpoenas, then Cody, whose word about the cabin is the record cited for the emergency. Daniel is reached well before T+48 with lawful evidence against Wade.",
+  "description": "The bible's reference path, step by step: Erin's envelope, the ping and the car, the depot records, the pharmacy, the dock and the lab, Ruth's subpoenas, then Cody, whose word about the cabin is the record cited for the emergency. Daniel is reached well before T+48 with lawful evidence against Wade. Ruth, Cody and Wade are arrested, and the report covers the whole case.",
   "commands": [
     {"type":"act","action":"campaign:act.interview","target":"case-001:char.erin"},
     {"type":"interview_ask","topic":"campaign:topic.left_anything","subject":"case-001:char.daniel"},
@@ -52,6 +52,27 @@
     {"type":"interview_end"},
     {"type":"wait","until":"inbox"},
     {"type":"wait","until":"inbox"},
-    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r28_4"]}
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r28_4"]},
+    {"type":"act","action":"campaign:act.number_lookup","query":{"number":"555-5632"}},
+    {"type":"act","action":"campaign:act.arrest","target":"case-001:char.ruth","authorization":"warrant","citations":["case-001:ev.r17_75","case-001:ev.r17_76"]},
+    {"type":"act","action":"campaign:act.arrest","target":"case-001:char.cody","authorization":"warrant","citations":["case-001:ev.r11_2","case-001:ev.r11_4"]},
+    {"type":"act","action":"campaign:act.arrest","target":"case-001:char.wade","authorization":"warrant","citations":["case-001:ev.r24_28","case-001:ev.r24_58"]},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"wait","until":"inbox"},
+    {"type":"finding_add","finding":{"sentence":"went_missing","answers":{"who":["case-001:char.daniel"],"how":"not_by_choice"},"evidence":["case-001:ev.r20_1","case-001:ev.r8_1"],"inReport":true,"checks":[3]}},
+    {"type":"finding_add","finding":{"sentence":"kept_at","answers":{"what":["case-001:char.daniel"],"where":["case-001:loc.kessler_cabin"]},"evidence":["case-001:ev.r29_1","case-001:ev.r28_4"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"took","answers":{"who":["case-001:char.ruth","case-001:char.cody"],"what":["case-001:char.daniel"],"from":["campaign:loc.hollis_drug_dock"],"when":-1950},"evidence":["case-001:ev.r17_75","case-001:ev.r20_1","case-001:ev.r28_3"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"demanded_money","answers":{"who":["case-001:char.daniel"],"whom":["case-001:char.ruth"]},"evidence":["case-001:ev.r1_1"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.ruth"],"offense":"Drug diversion"},"evidence":["case-001:ev.r1_1","case-001:ev.r18_5043","case-001:ev.r18_5082"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.ruth"],"offense":"Unlawful restraint"},"evidence":["case-001:ev.r17_75","case-001:ev.r17_76","case-001:ev.r20_1"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.cody"],"offense":"Unlawful restraint"},"evidence":["case-001:ev.r20_1","case-001:ev.r28_3"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.cody"],"offense":"Evidence tampering"},"evidence":["case-001:ev.r10_2","case-001:ev.r11_2","case-001:ev.r28_2"],"inReport":true}},
+    {"type":"finding_add","finding":{"sentence":"accused","answers":{"who":["case-001:char.wade"],"offense":"Drug conspiracy"},"evidence":["case-001:ev.r24_28","case-001:ev.r24_58"],"inReport":true}},
+    {"type":"file_report"}
   ]
 }

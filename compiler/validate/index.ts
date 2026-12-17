@@ -2,6 +2,7 @@ import type { BakedCase } from "../../engine/bake/bake";
 import { checkAccounts } from "./accounts";
 import { checkCustody } from "./custody";
 import { checkDeaths } from "./deaths";
+import { checkDebrief } from "./debrief";
 import { checkGenerated } from "./generated";
 import { checkKnowledge } from "./knowledge";
 import { checkNoise } from "./noise";
@@ -29,6 +30,7 @@ export const VALIDATORS: readonly (readonly [string, Validator])[] = [
   ["noise", checkNoise],
   ["generated", checkGenerated],
   ["travel", checkTravel],
+  ["debrief", checkDebrief],
 ];
 
 export function validateBaked(b: BakedCase): Finding[] {

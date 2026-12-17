@@ -222,7 +222,7 @@ interface PlayerState {
   timeline: TimelineEntry[];    // category: confirmed | reported | unverified | hypothesis
   board: { nodes: BoardNode[]; edges: BoardEdge[] }; // every edge is player-authored
   notebook: NotebookEntry[];    // open and answered questions, notes
-  // written theories: designed with findings in milestone 10
+  findings: Finding[];          // theories, and what goes in the report
   pendingRequests: { actionId: ID; readyAt: GameTime }[];
   log: ActionLogEntry[];        // full history, used by assessment
 }
@@ -382,8 +382,8 @@ Many actions need a legal basis, and how evidence was obtained affects what it's
   - *Connecting two cards lists the held records that name both* (decided 2026-12-17), in time order and unranked. Nothing is suggested before the player picks the two.
   - *How it was built (9):* any known thing can be a card, and so can the player's own words, for someone with no page yet. A connection backed by evidence must cite at least one record.
 - **Notebook:** open questions, flags, and free notes.
-  - *Each record can be flagged, given a note and given the player's own tags* (decided 2026-12-17). Evidence filters by flag and tag. This replaces the raw / lead / finding stage, which nothing used: milestone 10 decides what a finding is.
-  - *Written theories wait for milestone 10* (decided 2026-12-17). Until then a theory is a theory line on the board or a hypothesis on the timeline.
+  - *Each record can be flagged, given a note and given the player's own tags* (decided 2026-12-17). Evidence filters by flag and tag. This replaces the raw / lead / finding stage, which nothing used.
+  - *Written theories are findings that aren't in the report* (built in milestone 10, §6.7).
 
 ### 6.7 Assessment and debrief
 
@@ -413,6 +413,15 @@ Examples of good hints:
 Hints are authored per case as data (`text/debrief/`), each keyed to a condition over the action log and findings (e.g. "evidence X never acquired" or "acquired after its retention expired"). The engine selects them; it never generates explanations from truth data. Stretch goal: let the player opt in to more specific hints on a replay.
 
 The report distinguishes "right by luck," "excellent but unproven," and "well supported," so these produce distinct results.
+
+**How it was built (10), decided 2026-12-17:**
+
+- *Findings are sentences with blanks.* The list is shared by every case, so it gives nothing away. The player fills the blanks from what they know and cites records. A finding is a theory until it is put in the report.
+- *A check that found nothing can be cited.* The case says which checks show which fact.
+- *Finding a missing person doesn't end a case.* Play goes on until the report is filed or the time runs out. Filing early lets the world run on to the time limit without the player.
+- *Grades are supported or unsupported.* No finding's grade says whether it was wrong or only unproven, and the count of what is missing can't tell either. Only the overall line does, for the report as a whole.
+- *Reliability* counts in one way so far: an accusation can't rest on what people say alone. *Restraint and thoroughness* are in the ending and the hints, not in the grades.
+- Still open: more specific hints on a replay.
 
 ---
 
@@ -488,15 +497,14 @@ Each milestone should end with something runnable and with tests.
      - Death, with what follows for interviews, phones, work and knowledge.
      - A process for new cases: `case:new`, `case:vocab`, a walkthrough in the authoring guide, and tests and CI that find every case by its folder.
    - **8c (built).** Bank records, bus tickets and institutional checks, with accounts for everyone, ordinary spending made on request, and ordinary passengers. Decided 2026-12-16: one subpoena covers all of a person's or business's accounts; ticket and institutional checks need no legal basis; every ticket has a name.
-     - Open for milestone 10: how a finding counts something that isn't there (no ticket, no card use), since every record comes from an event.
+     - How a finding counts something that isn't there was settled in milestone 10: the player cites the check.
    - **8d (built).** Deeds, business registrations, professional licenses, court filings, and public filings declared as data; police reports, calls, tickets, tows and warrants, searched by person, vehicle or place. Decided 2026-12-16: public registers need no legal basis but cost time; deeds, registrations and licenses can't be cited to a court; everyone in town has ordinary ones.
    - **8e (built).** Social media, the tip line, the canvass and media appeals, with ordinary posts and tips made on request. Decided 2026-12-16: whoever lives or works at a place and is in answers a canvass; a tip can't be cited to a court, the caller's statement can; a deleted post survives in shares of it and with the platform, which gives it up under a warrant.
    - **8f (built).** Going in, searching and collecting, the lab, reading a phone, search units, emergency entry and arrests. Every row of Case 001's evidence map plays except Ruth's own words (milestone 11), and a scripted run goes from T0 to Full resolution (`docs/cases/case-001-m8f-report.md`).
-     - Open for milestone 10: finding Daniel ends the case, so arrests after the rescue wait for the submission flow.
+     - Arrests after the rescue have been possible since milestone 10.
 9. **Board and notebook (built).** A board of cards and player-drawn connections, a notebook of questions and notes, and flags, notes and tags on records. Nothing in it is graded, and case authors write nothing for it.
-10. **Assessment, outcomes and debrief:** submission flow, `OutcomeDef` evaluation, graded findings and the hint system.
-    - Written theories are designed here, together with findings (§6.6).
-11. **Case 001 authoring** (complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
+10. **Assessment, outcomes and debrief (built):** findings and theories, the report, graded endings and the hint system (§6.7, `docs/cases/case-001-m10-report.md`).
+11. **Case 001 authoring** (starting with the automatic solvability checker, which builds on the claims made in milestone 10; then complete the data: knowledge, interview text, generators, actions, outcomes, debrief hints) + solvability tuning + playtests.
 12. **Proof of reusability:** expand the toy cases (`case-000`, `case-002`) into a small playable case in different data that runs with zero engine changes.
 13. **Campaign layer** (after Case 001 is fun): campaign save, case sequencing, carryover imports/exports, cross-case archive. See §11.
 14. **Blind case (final test).** An LLM invents a full case, builds it as data and proves it can be solved, without telling Kevin the story. Kevin then plays it as a real player. This is the long-term goal of the engine: new cases that its owner can play without knowing how they end. (Added 2026-12-16.)

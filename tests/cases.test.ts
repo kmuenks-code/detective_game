@@ -36,7 +36,10 @@ describe("starting a new case", () => {
     expect(report.warnings).toEqual([]);
     const rt = makeRuntime(report.baked!);
     const s = run(rt, [I("case-901:char.witness"), { type: "interview_ask", topic: "campaign:topic.about", subject: "case-901:loc.scene", press: false } as never]);
-    expect(s.player.ended).toMatchObject({ outcome: "case-901:outcome.solved" });
+    const said = Object.values(s.player.evidence).find((e) => e.item.subtype === "statement")!.item.id;
+    const answers = { who: ["case-901:char.culprit"], where: ["case-901:loc.scene"], when: -660 };
+    const filed = run(rt, [{ type: "interview_end" }, { type: "finding_add", finding: { sentence: "searched", answers, evidence: [said], inReport: true } }, { type: "file_report" }] as never, {}, s);
+    expect(filed.player.ended).toMatchObject({ outcome: "case-901:outcome.solved", by: "filed" });
   });
 
   it.each(settings)("fits into the setting %s", (path) => {

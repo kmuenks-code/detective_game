@@ -116,6 +116,7 @@
       "id": "case-001:sched.supply_run_d1",
       "description": "Ruth's Day 1 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. Day 1 adds the emergency propane order (call 20:40, chosen). A Ruth interview moves the next run two hours earlier.",
       "at": "D1 16:30",
+      "when": { "not": { "personFound": "case-001:char.daniel" } },
       "effects": [
         {
           "type": "appendEvents",
@@ -390,6 +391,7 @@
       "id": "case-001:sched.supply_run_d2",
       "description": "Ruth's Day 2 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. A Ruth interview moves the next run two hours earlier.",
       "at": "D2 16:30",
+      "when": { "not": { "personFound": "case-001:char.daniel" } },
       "effects": [
         {
           "type": "appendEvents",
@@ -569,6 +571,7 @@
       "id": "case-001:sched.supply_run_d3",
       "description": "Ruth's Day 3 supply run (bible: 17:30 at the feed store). Leaves home at 16:30 without her phone, card at Harlan Farm and Feed 17:31, cares for Daniel at the cabin, home by 20:25. A Ruth interview moves the next run two hours earlier.",
       "at": "D3 16:30",
+      "when": { "not": { "personFound": "case-001:char.daniel" } },
       "effects": [
         {
           "type": "appendEvents",

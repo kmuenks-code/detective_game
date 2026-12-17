@@ -13,6 +13,8 @@ import type { SaveBlob } from "../../engine/public";
 export interface SaveInfo {
   /** The in-game clock when saved, as the case writes it. */
   clock: string;
+  /** How far along it is. Absent while the case is open. */
+  stage?: "closed" | "filed";
   /** Real time, ISO. */
   savedAt: string;
 }
@@ -46,7 +48,8 @@ function local(): Storage | undefined {
 function localInfo(s: Storage, caseId: string): SaveInfo {
   try {
     const raw = JSON.parse(s.getItem(INFO + caseId) ?? "{}") as Partial<SaveInfo>;
-    return { clock: typeof raw.clock === "string" ? raw.clock : "", savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "" };
+    const stage = raw.stage === "closed" || raw.stage === "filed" ? { stage: raw.stage } : {};
+    return { clock: typeof raw.clock === "string" ? raw.clock : "", savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "", ...stage };
   } catch {
     // A broken summary only loses the label; the save is still there.
     return { clock: "", savedAt: "" };

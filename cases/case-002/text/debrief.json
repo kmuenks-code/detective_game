@@ -1,0 +1,21 @@
+{
+  "hints": [
+    {
+      "text": "More than one person was near the road that evening. You didn't ask everyone who could have seen something.",
+      "when": {
+        "not": {
+          "all": [
+            { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-002:fact.clerk_saw_pickup" } },
+            { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-002:fact.pickup_on_farm_lane" } }
+          ]
+        }
+      },
+      "priority": 70
+    },
+    {
+      "text": "Vehicles leave traces at the scene of a crash. Nobody looked at the crossing for any.",
+      "when": { "not": { "hasEvidenceMatching": { "category": "physical" } } },
+      "priority": 65
+    }
+  ]
+}

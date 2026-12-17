@@ -49,7 +49,7 @@ describe("case-000 loads", () => {
     expect(c.manifest.id).toBe("case-000");
     expect(c.characters.size).toBe(3);
     expect(c.entities.size).toBe(57); // 54 entities + 3 characters
-    expect(c.facts.size).toBe(6);
+    expect(c.facts.size).toBe(7);
     expect(c.events).toHaveLength(28);
     expect(c.behaviorRules).toHaveLength(8);
     expect(c.schedule).toHaveLength(2);
@@ -277,6 +277,7 @@ describe("standard actions and milestone 3 load checks", () => {
     const [owner, employee] = fileData(raw, "world/characters.json").characters;
     owner.consentAuthority = owner.consentAuthority.filter((a: { subsystem: string }) => a.subsystem !== "physical");
     delete employee.charges;
+    for (const f of fileData(raw, "truth/facts.json").facts) delete f.absences;
     raw.files = raw.files.filter((f) => !["generators/money.json", "generators/public.json", "generators/online.json", "world/physical.json", "truth/physical.json"].includes(f.path));
     fileData(raw, "manifest.json").subsystems = ["interviews", "cctv", "media", "business_records", "access_logs", "phone"];
     expect([...load(raw).actions.keys()].sort()).toEqual(["campaign:act.interview", "campaign:act.media_appeal", "campaign:act.number_lookup", "campaign:act.numbers_of", "campaign:act.read_phone", "campaign:act.request_access_log", "campaign:act.request_business_records", "campaign:act.request_call_records", "campaign:act.request_footage", "campaign:act.request_texts"]);

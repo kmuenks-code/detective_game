@@ -29,31 +29,20 @@
   "outcomes": [
     {
       "id": "case-002:outcome.driver_identified",
-      "label": "Driver identified: the registration names them, and shown the plate read they admit being on the road",
+      "label": "Driver identified: the report proves who was driving the pickup",
+      "text": "The cyclist's family knows who was driving. Your report went to the county attorney that afternoon.",
       "priority": 20,
-      "terminal": true,
-      "trigger": {
-        "all": [
-          { "hasEvidenceMatching": { "category": "vehicles", "subtype": "registration", "shows": "case-002:char.driver", "legalBasisIn": ["none", "consent"] } },
-          {
-            "hasEvidenceMatching": {
-              "category": "vehicles",
-              "subtype": "read",
-              "shows": "case-002:veh.pickup",
-              "eventTime": { "after": "D-1 21:10", "before": "D-1 22:10" },
-              "legalBasisIn": ["none", "consent"]
-            }
-          },
-          { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-002:fact.driver_was_driving" } }
-        ]
-      }
+      "terminal": false,
+      "trigger": { "established": "case-002:fact.driver_was_driving" }
     },
     {
       "id": "case-002:outcome.time_up",
-      "label": "Ran out of time",
+      "label": "No driver identified",
+      "text": "The file on the crash stays open. Nobody has been charged.",
       "priority": 10,
       "terminal": true,
       "trigger": { "timeAfter": 2880 }
     }
-  ]
+  ],
+  "report": { "questions": ["What hit the cyclist, and who was driving?"] }
 }

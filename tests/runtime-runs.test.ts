@@ -63,7 +63,7 @@ describe("records requests and the inbox", () => {
 describe("outcomes", () => {
   it("loud run: the van is sold (terminal outcome from a reactive event)", () => {
     const s = run(toyRuntime(), readScript("case-000-loud"));
-    expect(s.player.ended).toEqual({ at: 180, outcome: `${NS}:outcome.van_sold`, label: "The van was sold before it was found" });
+    expect(s.player.ended).toEqual({ at: 180, outcome: `${NS}:outcome.van_sold`, by: "event" });
     expect(s.player.clock).toBe(180); // the wait stopped when the case ended
   });
 
@@ -87,7 +87,7 @@ describe("outcomes", () => {
     const raw = toyRaw();
     fileData(raw, "manifest.json").outcomes.pop(); // drop time_up
     const s = run(toyRuntime(raw), [WAIT(5000)]);
-    expect(s.player.ended).toEqual({ at: 2880, label: "Time ran out" });
+    expect(s.player.ended).toEqual({ at: 2880, by: "clock" });
   });
 
   it("nothing more can be done after the end", () => {

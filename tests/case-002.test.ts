@@ -33,8 +33,8 @@ describe("case-002 (toy hit-and-run)", () => {
   const rt = runtime();
   const solved = run(rt, readScript("case-002-solve"));
 
-  it("the solve script reaches the good outcome with a valid log", () => {
-    expect(solved.player.ended).toMatchObject({ outcome: `${NS}:outcome.driver_identified` });
+  it("the solve script reaches the good outcome, which rests on the report, with a valid log", () => {
+    expect(solved.player.ended).toMatchObject({ outcome: `${NS}:outcome.driver_identified`, by: "filed" });
     expect(validateRun(rt.baked, solved).filter((f) => f.severity === "error")).toEqual([]);
   });
 
@@ -43,7 +43,7 @@ describe("case-002 (toy hit-and-run)", () => {
     expect(clerk.answer[1]).toMatch(/dark green pickup at the pumps around 21:30/); // seen at 21:20
     const driver = solved.player.interviews[1]!;
     expect(driver.exchanges.map((x) => x.answer[0])).toEqual(["What's this about?", "I was home all evening.", "All right, I was out in my truck. I left around 21:00 to get gas."]);
-    expect(driver.endedAt).toBe(solved.player.ended!.at);
+    expect(driver.endedAt).toBe(225);
   });
 
   it("the driver's phone was at the crossing: a plate read is grounds for its past locations (data only)", () => {

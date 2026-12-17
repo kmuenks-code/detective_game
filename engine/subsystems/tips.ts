@@ -35,6 +35,7 @@ export const TIPS_SUBSYSTEM: SubsystemDef = {
     [TIP]: {
       label: "Tip",
       reference: true,
+      testimony: true,
       data: Tip,
       columns: [
         { key: "tip", label: "Tip", format: "text" },

@@ -3,7 +3,7 @@ import { loadAndBake } from "../compiler/check-case";
 import { validateRun } from "../compiler/validate/run";
 import type { EvidenceView } from "../engine/model/evidence";
 import type { AuthorizationKind } from "../engine/model/legal";
-import { makeRuntime, step, type GameState } from "../engine/runtime/game";
+import { assessmentOf, debriefOf, type GameState, makeRuntime, step } from "../engine/runtime/game";
 import { readScript, run, V } from "./helpers";
 
 /**
@@ -108,10 +108,12 @@ describe("the evidence map", () => {
 });
 
 describe("the way to the rescue", () => {
-  it("the bible's twelve steps end in Full resolution before T+48, with nothing improper", () => {
+  it("the bible's twelve steps end in Full resolution, with Daniel found before T+48 and nothing improper", () => {
     const s = play("competent");
     expect(s.player.ended).toMatchObject({ outcome: ns("outcome.full_resolution") });
-    expect(s.player.clock).toBeLessThan(48 * 60);
+    expect(s.player.found).toMatchObject([{ who: ns("char.daniel") }]);
+    expect(s.player.found[0]!.at).toBeLessThan(48 * 60);
+    expect(s.player.custody.map((x) => x.who)).toEqual([ns("char.ruth"), ns("char.cody"), ns("char.wade")]);
     expect(suspicion(s)).toBe(0);
     expect(s.world.improperRequests).toEqual({});
     for (const f of ["scheme", "wade_ring", "blackmail", "abduction", "location", "not_voluntary"]) expect(items(s).some((v) => supports(s, v).includes(f)), f).toBe(true);
@@ -161,7 +163,7 @@ describe("the way to the rescue", () => {
       const r = step(rt, run(rt, [{ type: "wait", minutes: at(day, h) - s.player.clock } as never], {}, s), { type: "act", action: "campaign:act.enter_place", target: HOUSE, authorization: "warrant", citations: [] } as never);
       if (!r.ok) throw new Error(r.errors.join());
       expect(validateRun(rt.baked, r.state)).toEqual([]);
-      return { found: r.state.player.found, notes: r.result!.notes };
+      return { found: r.state.player.found.map((f) => f.who), notes: r.result!.notes };
     };
     expect(enter(1, 23)).toEqual({ found: [ns("char.ruth")], notes: [] });
     expect(enter(1, 17)).toEqual({ found: [], notes: [{ code: "nothing_found" }] });
@@ -205,7 +207,7 @@ describe("arrests", () => {
   it("Ruth, and the cabin reached only on the last night: a late rescue", () => {
     const s = play("late-rescue");
     expect(s.player.ended).toMatchObject({ outcome: ns("outcome.late_rescue") });
-    expect(s.player.clock).toBeGreaterThan(at(4, 2));
+    expect(s.player.found[0]!.at).toBeGreaterThan(at(4, 2));
     expect(validateRun(rt.baked, s)).toEqual([]);
   });
 
@@ -218,5 +220,82 @@ describe("arrests", () => {
     expect(happened(s, "strike_drive")).toBeDefined();
     expect(happened(s, "strike")).toBeUndefined();
     expect(s.player.ended).toBeUndefined();
+  });
+});
+
+describe("the report (milestone 10)", () => {
+  const FILE = { type: "file_report" } as never;
+  const script = readScript("case-001-competent");
+  const firstFinding = script.findIndex((x) => x.type === "finding_add");
+  const findings = script.filter((x) => x.type === "finding_add");
+  const accuses = (who: string) => (x: (typeof findings)[number]) => x.type === "finding_add" && x.finding.sentence === "accused" && (x.finding.answers["who"] as string[])[0] === ns(who);
+  /** Everything in hand and everyone arrested, before a word of the report. */
+  const ready = run(rt, script.slice(0, firstFinding));
+  const file = (list: readonly (typeof findings)[number][], from = ready) => run(rt, [...list, FILE], {}, from);
+  const ending = (s: GameState) => s.player.ended!.outcome;
+
+  it("the competent run proves every critical fact, with nothing missing", () => {
+    const a = assessmentOf(rt, file(findings))!;
+    expect(a).toMatchObject({ overall: "well_supported", missing: 0 });
+    expect(a.findings.map((f) => f.grade)).toEqual(findings.map(() => "supported"));
+    const critical = [...rt.baked.facts.values()].filter((f) => f.truth && f.importance === "critical").map((f) => f.id as string);
+    expect(a.established).toEqual(expect.arrayContaining(critical));
+  });
+
+  it("without proof against Wade it is a rescue, and the hint points a step further without a name", () => {
+    const s = file(findings.filter((x) => !accuses("char.wade")(x)));
+    expect(ending(s)).toBe(ns("outcome.rescued_ring_intact"));
+    const { report } = debriefOf(rt, s)!;
+    expect(report).toMatchObject({ missing: 1 });
+    expect(report!.hints.join(" ")).toMatch(/one step beyond/);
+    expect(JSON.stringify(debriefOf(rt, s))).not.toMatch(/Wade|Pruitt|fact\.|outcome\./);
+  });
+
+  it("accusing Gary isn't borne out, and only the grade says so", () => {
+    const wade = findings.find(accuses("char.wade"))!;
+    const gary = { ...wade, finding: { ...(wade as { finding: object }).finding, answers: { who: [ns("char.gary")], offense: "Drug diversion" } } } as unknown as typeof wade;
+    const s = file([gary]);
+    expect(assessmentOf(rt, s)).toMatchObject({ overall: "not_borne_out", findings: [{ reason: "wrong" }] });
+    expect(debriefOf(rt, s)!.report!.findings).toEqual([{ id: "f1", grade: "unsupported" }]);
+  });
+
+  it("the log Gary had no say over can't prove the scheme, whoever is accused", () => {
+    const s = play("gary-offer");
+    const log = items(s).filter((v) => supports(s, v).includes("scheme")).slice(-2).map((v) => v.id);
+    const known = { ...s, player: { ...s.player, knownEntities: [...new Set([...s.player.knownEntities, ns("char.ruth")])].sort() as never } };
+    const filed = run(rt, [{ type: "finding_add", finding: { sentence: "accused", answers: { who: [ns("char.ruth")], offense: "Drug diversion" }, evidence: log, inReport: true } } as never, FILE], {}, known);
+    expect(assessmentOf(rt, filed)).toMatchObject({ overall: "luck", findings: [{ reason: "improper" }] });
+    expect(debriefOf(rt, filed)!.report!.hints[0]).toMatch(/without the authority/);
+  });
+
+  it("no ticket, or no use of his cards, shows Daniel didn't just leave", () => {
+    const s = play("daniel");
+    for (const check of [0, 2]) {
+      const filed = run(rt, [{ type: "finding_add", finding: { sentence: "went_missing", answers: { who: [ns("char.daniel")], how: "not_by_choice" }, checks: [check], inReport: true } } as never, FILE], {}, s);
+      expect(assessmentOf(rt, filed)!.established, String(check)).toEqual([ns("fact.not_voluntary")]);
+    }
+  });
+
+  it("once found, Daniel is in hospital and can't be interviewed, and nobody comes for him", () => {
+    const s = run(rt, [{ type: "act", action: "campaign:act.check_institutions", target: ns("char.daniel"), citations: [] } as never], {}, ready);
+    expect(items(s).find((v) => v.category === "institutional")).toBeDefined();
+    const talk = step(rt, s, { type: "act", action: "campaign:act.interview", target: ns("char.daniel"), citations: [] } as never);
+    expect(talk.ok && talk.result?.code).toBe("unreachable");
+    expect(talk.state.player.interviews).toHaveLength(s.player.interviews.length);
+    const filed = play("deed");
+    for (const e of ["supply_d1.care", "supply_d2.care", "supply_d3.care", "tail_d2.cr14", "tail_d3.cr14", "strike_drive", "strike"]) expect(happened(filed, e), e).toBeUndefined();
+    expect(happened(filed, "daniel_in_hospital")).toBeDefined();
+    expect(ending(filed)).toBe(ns("outcome.rescued_ring_intact"));
+  });
+
+  it("found during a supply run: what was going to happen at the cabin doesn't", () => {
+    const deed = readScript("case-001-deed").slice(0, -2);
+    const enter = deed.at(-1)!;
+    const before = run(rt, deed.slice(0, -1));
+    // Ruth sets out at 16:30 and would be at the cabin from 18:05.
+    const s = run(rt, [{ type: "wait", minutes: at(1, 16, 45) - before.player.clock } as never, enter, FILE], {}, before);
+    expect(happened(s, "supply_d1.trip_out")).toBeDefined();
+    expect(happened(s, "supply_d1.care")).toBeUndefined();
+    expect(validateRun(rt.baked, s)).toEqual([]);
   });
 });

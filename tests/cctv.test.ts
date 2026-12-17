@@ -175,6 +175,7 @@ describe("CCTV", () => {
       fileData(raw, "manifest.json").outcomes.push({
         id: `${NS}:outcome.van_on_film`,
         label: "Van on film",
+        text: "The van is on film.",
         priority: 50,
         terminal: true,
         trigger: { hasEvidenceMatching: { category: "cctv", subtype: "vehicle", source: MAIN_CAM, shows: `${NS}:veh.van`, eventTime } },

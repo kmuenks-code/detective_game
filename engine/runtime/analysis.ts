@@ -11,7 +11,7 @@ import type { CounterDef } from "../model/manifest";
  */
 
 export interface WithinLastRef {
-  kind: "event" | "rule" | "action";
+  kind: "event" | "rule" | "action" | "found";
   id: string;
   target?: string | undefined;
   n: number;
@@ -83,6 +83,12 @@ export function analyze(b: BakedCase): CaseAnalysis {
       if (typeof v !== "string") {
         win(v);
         if (v.withinLast !== undefined) addWithin({ kind: "action", id: v.id, target: v.target, n: v.withinLast });
+      }
+    } else if ("personFound" in c) {
+      const v = c.personFound;
+      if (typeof v !== "string") {
+        win(v);
+        if (v.withinLast !== undefined) addWithin({ kind: "found", id: v.id, n: v.withinLast });
       }
     }
   };

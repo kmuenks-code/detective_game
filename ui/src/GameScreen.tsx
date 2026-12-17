@@ -2,6 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import type { Session } from "../../engine/public";
 import { ActionPanel } from "./ActionPanel";
 import { Board } from "./Board";
+import { Debrief } from "./Debrief";
 import { EvidenceBrowser } from "./EvidenceBrowser";
 import { EMPTY_FILTER, type Filter, pivotOn } from "./filter";
 import { Inbox } from "./Inbox";
@@ -9,6 +10,7 @@ import { Interviews } from "./Interviews";
 import { KnownEntities } from "./KnownEntities";
 import { Notebook, writing, type Writing } from "./Notebook";
 import { People } from "./People";
+import { Report } from "./Report";
 import { Timeline } from "./Timeline";
 import { draftOf, editing as startEditing, type Editing } from "./timelineDraft";
 import { formatDuration, labelOf, usePlayer } from "./useSession";
@@ -22,6 +24,7 @@ const WORKSPACES = [
   { id: "people", label: "People" },
   { id: "interviews", label: "Interviews" },
   { id: "known", label: "Known" },
+  { id: "report", label: "Report" },
 ] as const;
 type Workspace = (typeof WORKSPACES)[number]["id"];
 
@@ -79,7 +82,7 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
     setView("board");
   };
   const people = session.people().length;
-  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, board: player.board.nodes.length, notebook: player.notebook.length, people, interviews: player.interviews.length, known: player.knownEntities.length - people };
+  const counts: Partial<Record<Workspace, number>> = { timeline: player.timeline.length, board: player.board.nodes.length, notebook: player.notebook.length, people, interviews: player.interviews.length, known: player.knownEntities.length - people, report: player.findings.length };
   const count = (id: Workspace) => (counts[id] === undefined ? "" : ` (${counts[id]})`);
 
   return (
@@ -104,11 +107,7 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
         </button>
       </header>
 
-      {player.ended && (
-        <div className="ended" role="status">
-          Case closed at {session.formatTime(player.ended.at)}: {player.ended.label}
-        </div>
-      )}
+      <Debrief session={session} player={player} onReport={() => setView("report")} />
 
       <details className="briefing">
         <summary>Briefing</summary>
@@ -184,6 +183,9 @@ export function GameScreen({ session, onClose, saveFailed = false }: { session: 
           </Panel>
           <Panel id="known" shown={view === "known"}>
             <KnownEntities session={session} player={player} onRecords={(id) => showEvidence(pivotOn(id))} onShowCard={showCard} />
+          </Panel>
+          <Panel id="report" shown={view === "report"}>
+            <Report session={session} player={player} onShowRecords={showRecords} />
           </Panel>
         </section>
       </div>

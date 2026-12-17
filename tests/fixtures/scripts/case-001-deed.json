@@ -1,5 +1,5 @@
 {
-  "description": "Voss's license went inactive three years before the prescriptions. Pruitt Towing's registration names Wade. The property records have two places under Kessler: the house, and a cabin in Harlan County. A deed is no ground for an emergency: the player sees the cabin from outside only. Ruth's car past the County Road 14 junction, the only road there, is a ground, and Daniel is found.",
+  "description": "Voss's license went inactive three years before the prescriptions. Pruitt Towing's registration names Wade. The property records have two places under Kessler: the house, and a cabin in Harlan County. A deed is no ground for an emergency: the player sees the cabin from outside only. Ruth's car past the County Road 14 junction, the only road there, is a ground, and Daniel is found. The report says where he was and nothing more.",
   "commands": [
     {"type":"act","action":"campaign:act.professional_license","query":{"name":"Voss"}},
     {"type":"act","action":"campaign:act.business_search","query":{"name":"Pruitt"}},
@@ -9,6 +9,8 @@
     {"type":"act","action":"campaign:act.vehicles_by_owner","target":"case-001:char.ruth"},
     {"type":"act","action":"campaign:act.search_plate_reads","query":{"plate":"DWT-5619"},"window":{"from":-2640,"to":0}},
     {"type":"wait","until":"inbox"},
-    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r6_2"]}
+    {"type":"act","action":"campaign:act.enter_place","target":"case-001:loc.kessler_cabin","authorization":"exigent","citations":["case-001:ev.r6_2"]},
+    {"type":"finding_add","finding":{"sentence":"kept_at","answers":{"what":["case-001:char.daniel"],"where":["case-001:loc.kessler_cabin"]},"evidence":["case-001:ev.r7_1"],"inReport":true}},
+    {"type":"file_report"}
   ]
 }

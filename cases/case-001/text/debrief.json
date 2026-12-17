@@ -1,0 +1,65 @@
+{
+  "hints": [
+    {
+      "text": "Someone close to Daniel had more to tell you. You never asked whether he'd left anything with anyone.",
+      "when": { "not": { "knowsEntity": "case-001:obj.envelope" } },
+      "priority": 75,
+      "note": "DRAFT (milestone 10 report), after the bible's example"
+    },
+    {
+      "text": "One of your public actions reached people you hadn't identified yet, and it cost you time.",
+      "when": { "all": [{ "actionTaken": "campaign:act.media_appeal" }, { "ruleFired": { "id": "case-001:rule.threat_stage1", "before": "D2 08:00" } }] },
+      "priority": 74,
+      "note": "DRAFT, after the bible's example"
+    },
+    {
+      "text": "Daniel's phone went somewhere. You never asked its carrier where.",
+      "when": {
+        "not": {
+          "any": [
+            { "actionTaken": { "id": "campaign:act.ping_phone", "target": "case-001:phone.daniel" } },
+            { "actionTaken": { "id": "campaign:act.request_phone_locations", "target": "case-001:phone.daniel" } }
+          ]
+        }
+      },
+      "priority": 72,
+      "note": "DRAFT"
+    },
+    {
+      "text": "Daniel's car was never searched. A car can show who drove it last.",
+      "when": { "not": { "actionTaken": { "id": "campaign:act.search_vehicle", "target": "case-001:veh.daniel_car" } } },
+      "priority": 71,
+      "note": "DRAFT"
+    },
+    {
+      "text": "The place Daniel worked keeps records of who comes and goes and of what it sells. Hardly any of them were looked at.",
+      "when": { "not": { "any": [{ "hasEvidenceMatching": { "category": "access_logs" } }, { "hasEvidenceMatching": { "category": "business_records" } }] } },
+      "priority": 70,
+      "note": "DRAFT"
+    },
+    {
+      "text": "Nobody's bank or card records were ever asked for. Money leaves a trail.",
+      "when": { "not": { "actionTaken": "campaign:act.request_financial_records" } },
+      "priority": 66,
+      "note": "DRAFT"
+    },
+    {
+      "text": "Look one step beyond the people you named. Who did they call, and who paid whom?",
+      "when": { "all": [{ "any": [{ "established": "case-001:fact.scheme" }, { "established": "case-001:fact.abduction" }] }, { "not": { "established": "case-001:fact.wade_ring" } }] },
+      "priority": 82,
+      "note": "DRAFT"
+    },
+    {
+      "text": "When a life is in danger, you can go in without waiting for a court. It takes a record that points to the place.",
+      "when": { "not": { "personFound": "case-001:char.daniel" } },
+      "priority": 73,
+      "note": "DRAFT"
+    },
+    {
+      "text": "Daniel was found late. Some of the records that led to him could have been asked for on the first day.",
+      "when": { "all": [{ "personFound": "case-001:char.daniel" }, { "not": { "personFound": { "id": "case-001:char.daniel", "before": "D3 08:00" } } }] },
+      "priority": 78,
+      "note": "DRAFT"
+    }
+  ]
+}

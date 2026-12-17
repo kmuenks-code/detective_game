@@ -521,4 +521,82 @@ describe("UI smoke test", () => {
     fireEvent.click(screen.getByRole("button", { name: "Do it" }));
     expect(screen.getByRole("status").textContent).toMatch(/Results will arrive at/);
   });
+
+  it("writes findings, files the report and shows the debrief, which is still there after reopening", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    action(/^Visit/);
+    select("Target", /Main Street/);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    tab("Cameras");
+    action(/^Request camera footage/);
+    select("Target", /main st camera/);
+    const act = screen.getByRole("heading", { name: "Act" }).parentElement!;
+    type("From", "D-1 23:00", act);
+    type("To", "D0 01:00", act);
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Until results arrive" }));
+
+    tab(/^Report/);
+    const panel = within(screen.getByRole("tabpanel", { name: /^Report/ }));
+    expect(panel.getByText(/Who took the bakery's van/)).toBeTruthy();
+    fireEvent.click(panel.getByRole("button", { name: "New finding" }));
+    const form = () => within(panel.getByRole("form"));
+    const pick = (label: RegExp, option: string) => {
+      const el = form().getByLabelText(label, { selector: "select" }) as HTMLSelectElement;
+      fireEvent.change(el, { target: { value: [...el.options].find((o) => o.textContent === option)!.value } });
+    };
+    pick(/^What it says/, "Someone took a person or a thing");
+    expect(form().getByText("… took … from …, around ….")).toBeTruthy();
+    fireEvent.click(form().getByRole("button", { name: "Save finding" }));
+    expect(form().getAllByRole("alert")[0]!.textContent).toMatch(/Fill in/);
+    fireEvent.click(form().getByLabelText("Toy Employee", { selector: "input" }));
+    pick(/^Who or what they took/, "white van TOY-001 (OH)");
+    pick(/^From where/, "Bakery");
+    fireEvent.change(form().getByLabelText(/^When/), { target: { value: "D0 00:05" } });
+    expect(form().getByText("Toy Employee took white van TOY-001 (OH) from Bakery, around D0 00:05.")).toBeTruthy();
+
+    // Records and checks are cited; so is the reasoning, which nobody grades.
+    const open = (title: string) => {
+      const d = form().getByText(title).parentElement as HTMLDetailsElement;
+      d.open = true;
+      fireEvent(d, new Event("toggle"));
+    };
+    open("Cite a record");
+    fireEvent.change(form().getByLabelText("Find a record that shows it"), { target: { value: "TOY-001" } });
+    fireEvent.click(within(form().getByRole("list", { name: "Records that could show it" })).getAllByRole("button", { name: "Cite" })[0]!);
+    open("Cite a check that found nothing");
+    expect(form().getByRole("list", { name: "Checks to cite" }).textContent).toMatch(/Request camera footage.*D-1 23:00 to D0 01:00.*records/);
+    fireEvent.change(form().getByLabelText(/^Your reasoning/), { target: { value: "On film." } });
+    expect(form().getByText("What shows it (1 of at most 8)")).toBeTruthy();
+    fireEvent.click(form().getByRole("button", { name: "Save finding" }));
+    expect(panel.queryByRole("form")).toBeNull();
+
+    // It starts as a theory.
+    const list = (name: string) => within(panel.getByRole("region", { name }));
+    expect(list("Theories").getByText(/^Toy Employee took/)).toBeTruthy();
+    fireEvent.click(list("Theories").getByRole("button", { name: "put in the report" }));
+    expect(list("In the report").getByText(/^Toy Employee took/)).toBeTruthy();
+
+    fireEvent.click(panel.getByRole("button", { name: "File the report…" }));
+    const sure = within(panel.getByRole("alertdialog"));
+    expect(sure.getByText(/Filing is final/).parentElement!.textContent).toMatch(/one thing/);
+    expect(sure.getByText(/nobody takes over/)).toBeTruthy();
+    fireEvent.click(sure.getByRole("button", { name: "File it" }));
+
+    const debrief = () => screen.getByRole("status", { name: "Debrief" }).textContent;
+    expect(debrief()).toMatch(/Case closed at D2 07:00.*still missing/);
+    expect(debrief()).toMatch(/1 of 1 finding supported.*1 important matter isn't in it/);
+    expect(debrief()).toMatch(/What could have gone better/);
+    expect(list("In the report").getByText("supported")).toBeTruthy();
+    expect(panel.queryByRole("button", { name: /New finding|edit|delete/ })).toBeNull();
+
+    const told = debrief();
+    fireEvent.click(screen.getByRole("button", { name: "Close case" }));
+    expect(await screen.findByText(/report filed, D2 07:00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Borrowed Van/ }));
+    await screen.findByLabelText("Clock");
+    expect(debrief()).toBe(told);
+  });
 });

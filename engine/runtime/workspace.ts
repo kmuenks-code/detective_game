@@ -1,18 +1,21 @@
 import type { BakedCase } from "../bake/bake";
 import { checkEdge, checkRef, freeSpot, keepingWords, nextEdgeId, nextNodeId, normalizeEdge, withoutNode, type BoardCheck } from "../player/board";
 import { checkNotebookEntry, nextNotebookId, normalizeNotebookEntry, tidyTags } from "../player/notebook";
+import { checkFinding, nextFindingId, normalizeFinding } from "../player/report";
 import { checkEntry, nextEntryId, normalizeEntry, withoutEntry } from "../player/timeline";
 import type { PlayerState } from "../model/state";
 import { jsonClone } from "../util/clone";
 import type { WorkspaceCommand } from "./commands";
+import { canCite } from "./checks";
 import type { StepResult } from "./game";
 import { knownContext } from "./known";
 import type { GameState } from "./sim";
 
 /**
  * Workspace commands (DESIGN §6.6): the player's own notes on the case (saved filters, notes,
- * record marks, timeline, board, notebook). They change player state and nothing else: no game
- * time, no action log, and they work during an interview and after the case ends.
+ * record marks, timeline, board, notebook, findings). They change player state and nothing else: no game
+ * time, no action log, and they work during an interview and after the case ends. Only findings stop
+ * changing, once the report is filed.
  */
 
 /** What the board and its checks may read. */
@@ -126,6 +129,25 @@ export function workspace(baked: BakedCase, state: GameState, cmd: WorkspaceComm
       const i = player.notebook.findIndex((e) => e.id === cmd.id);
       if (i < 0) return fail(`No notebook entry "${cmd.id}"`);
       player.notebook.splice(i, 1);
+      return { ok: true, state: next };
+    }
+    case "finding_add":
+    case "finding_edit":
+    case "finding_delete": {
+      const rules = baked.worldRules.assessment;
+      if (!rules) return fail("This case has no report");
+      if (player.filedAt !== undefined) return fail("Your report is filed: it can't be changed any more");
+      const self = cmd.type === "finding_add" ? undefined : cmd.id;
+      const i = self === undefined ? -1 : player.findings.findIndex((f) => f.id === self);
+      if (self !== undefined && i < 0) return fail(`No finding "${self}"`);
+      if (cmd.type === "finding_delete") {
+        player.findings.splice(i, 1);
+        return { ok: true, state: next };
+      }
+      const errors = checkFinding(cmd.finding, { rules, ctx: knownContext(baked, player), holds, isCheck: (seq) => canCite(baked, player, seq), findings: player.findings }, self);
+      if (errors.length) return fail(...errors);
+      if (self === undefined) player.findings.push(normalizeFinding(nextFindingId(player.findings), player.clock, cmd.finding));
+      else player.findings[i] = normalizeFinding(self, player.findings[i]!.at, cmd.finding);
       return { ok: true, state: next };
     }
   }

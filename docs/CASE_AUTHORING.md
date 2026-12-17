@@ -29,7 +29,7 @@ npm run case:run -- cases/case-000 --script tests/fixtures/scripts/case-000-loud
 
 It prints each command with the clock, what the player learned and what arrived in the inbox. `--god` also prints what the player can't see: rules fired, events appended, counters, scheduled changes and relocations. It ends with the outcome, the state hash (same script, same hash) and a validation of the run's whole log, appended events included (§12.3). Scripts are `{ "description"?, "seed"?, "campaignFlags"?, "commands": [...] }`; the commands are in §7.6.
 
-> Status (milestone 9): the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
+> Status (milestone 10): findings, the report, graded endings and the debrief (§27). Milestone 9: the player's board and notebook, and flags, notes and tags on records (§26). Nothing for case authors to write. Milestone 8f: physical evidence, searches, the lab, search units and arrests (§25). Milestone 8e: social media, the tip line, the canvass and appeals (§24). Milestone 8d: public and police records (§23, §17.3). Milestone 8c: bank records, tickets and institutional checks (§22), with ordinary spending (§11.6) and bus passengers (§11.7). Milestone 8b.5: names declared as data (§14.7), one town shared by the cases of a setting (§5.5) and additions to it (§5.6), death (§6.5), bulk records of any kind (§11.5), and the commands and checks for starting a case. Milestone 8b: phone records and location data (§21), and ordinary phone life (§11.4). Milestone 8a: the legal process and consent (§19), business records and access logs (§20), and generators for workplaces and pharmacies (§11.2, §11.3). Milestone 7: interviews (§18). Milestone 6: the player's timeline workspace and saves (§16). Milestone 5: evidence projection for CCTV, plate readers and registration (§14), and the evidence browser with cross-reference and saved filters (§15). Earlier status (milestone 3b): schemas, the Condition language, ids, time (with a readable notation, §3), the case loader and its integrity checks, setting packages (§5.4), the travel road graph, event series (§6.4), the vehicle traffic generator, baking, the physical, knowledge and noise-budget validators, and the **runtime**: clock, travel, standard actions, the inbox, scheduled changes, counters, behavior rules and terminal outcomes (§7.6). `case:check` also validates a baseline run and can list co-presence (§12). Evidence projection starts at milestone 4: until then, records requests come back empty. Case 001's truth is in `cases/case-001/` (a data stress test, see `docs/cases/case-001-3b-report.md`).
 
 ---
 
@@ -55,6 +55,7 @@ This copies `templates/case/` to `cases/case-003/`: two people, one event and on
 | Ordinary life around it, so the story doesn't stand out | `generators/` | §11 |
 | What happens after T0, by itself or in reaction to the player | `behaviors/` | §7 |
 | What people say | `text/` | §18 |
+| How each important fact can be stated, and what the player hears at the end | `truth/`, `manifest.json`, `text/` | §27 |
 | What solves the case, and what loses it | `manifest.json` | §7.5 |
 
 **4. When you need a name that doesn't exist**, look first, then decide:
@@ -81,9 +82,9 @@ An engine change is made once, for every case, and never mentions the case that 
 
 - `case:check` with `--seeds 20` and `--copresence` (§12). `npm test` and the checks on GitHub run every case on its own seed and three others.
 - A script per way the case can go (`case:run`, §12.3): a competent detective's, one that alarms the culprit, and one that runs out of time.
-- **By hand until the engine can** (milestone 10): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit.
+- **By hand until the engine can** (milestone 11): each critical fact can be reached in at least two independent ways; every red herring can be ruled out; what the best outcome needs can be obtained lawfully; the best outcome fits in the time limit; every absence a fact declares really holds (§27.4).
 
-**Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); more than one police department, phone company, bank or set of public registers; a record of something that **isn't** there ("no ticket in this name" is an answer on the person's page, and can't be cited, §22.5); plates from outside the US.
+**Not possible yet:** records of subsystems still to be built (`case:check` lists them under "awaiting subsystem"); more than one police department, phone company, bank or set of public registers; a record of something that **isn't** there (a finding can cite the check instead, §27.4, but a court, the board and the timeline can't); plates from outside the US.
 
 ---
 
@@ -99,7 +100,7 @@ cases/<case-id>/
   actions/               { "actions": [...] }   only actions unique to this case (§7.4)
   overrides/             { "overrides": [...] }
   generators/            { "generators": [...] }
-  text/                  { "interviews": [...] }   what people say (§18.4)
+  text/                  { "interviews": [...], "hints": [...] }   what people say (§18.4) and what the debrief may hint (§27.6)
   vocabulary/            { "eventTypes": [...], "linkTypes": [...], "attributes": [...], "recordKinds": [...] }   names of its own (§14.7)
 ```
 
@@ -197,6 +198,7 @@ Case 001 sets `t0Calendar: "2026-12-14T08:00"` and `t0DayNumber: 1`, so the repo
 | `outcomes` | OutcomeDef[] (≥ 1) | see §7.5 |
 | `exigency` | `{ subject, when? }[]`, optional | who is in danger, and while what holds: what makes an emergency claim justified (§19.4) |
 | `weather` | `{ from, is }[]`, default `[]` | the weather from each time on, in order: a name in world rules `search.weather`. It changes what search units can find (§25.6) |
+| `report.questions` | string[], default `[]` | the case's own questions, shown above the player's report (§27.5). They may name only what is known at the start |
 | `campaign.imports` | `campaign:flag.*`[] | flags this case may read with `campaignFlag` |
 | `campaign.exports` | `campaign:flag.*`[] | flags this case may set at the end (milestone 13) |
 
@@ -333,6 +335,8 @@ Additions may name case data. They can't change what the setting already says: a
 | `statement` | string | for assessment and debugging, never shown as a clue |
 | `truth` | boolean | `false` facts exist so characters can assert them (lies, mistaken beliefs) |
 | `importance` | `critical` `supporting` `minor` `none` | |
+| `claims` | FactClaim[], default none | how a finding can state the fact (§27.3). True facts only |
+| `absences` | FactAbsence[], default none | checks that show it by finding nothing (§27.4). True facts only |
 | `about` | entity ids, default none | who and what it concerns. "What can you tell me about …?" reaches the fact through these (§18.1). Hidden from the player |
 
 ### 6.2 World events
@@ -595,12 +599,23 @@ Their times come from world rules (§9), so the same action costs the same in ev
 | Field | Type | Notes |
 |---|---|---|
 | `id` | `outcome` id | |
-| `label` | string | |
+| `label` | string | the author's name for it. The player never sees it |
+| `text` | string | what the player reads at the end (§27.5). It says how the case ended, never what really happened |
 | `trigger` | Condition | can test the clock, counters, world events, player state |
 | `priority` | int, unique | checked from highest to lowest; the first match wins |
-| `terminal` | boolean | ends the case the moment its trigger holds (fail states, early successes) |
+| `terminal` | boolean | ends the case the moment its trigger holds (fail states, early successes). Such an ending comes before any report, so it can't use `established` or `reported` |
 
-At the time limit the case ends: the first outcome by priority whose trigger holds (terminal or not) is the result. If none holds, the case ends as "Time ran out" with no outcome. Assessment and graded findings are milestone 10.
+A case closes in one of three ways:
+
+| How | Which ending |
+|---|---|
+| A **terminal** outcome's trigger holds | That one, for good. The player can still file a report, and it is graded, but the ending stands |
+| The **time limit** | Decided when the player files their report, from what held at the time limit and what the report proves |
+| The player **files the report** early (§27.5) | The world runs on to the time limit without them, then it is decided the same way |
+
+It is the first outcome by priority whose trigger holds, terminal or not. If none holds, the player reads world rules `assessment.noEnding`.
+
+**Make a success non-terminal if there is more to do after it.** Finding a missing person is not the end of a case that also asks who did it: test `personFound` with a window (§10) and what the report `established`, and let the player go on. Then say what stops once they are found (`unless`, `when`).
 
 ### 7.6 How a case runs (runtime semantics)
 
@@ -625,9 +640,9 @@ A game is a deterministic simulation: the baked world, the player's commands, an
 { "type": "timeline_delete", "id": "t1" }
 ```
 
-Interviews have their own commands: `interview_ask`, `interview_present` and `interview_end` (§18.6).
+Interviews have their own commands: `interview_ask`, `interview_present` and `interview_end` (§18.6). `file_report` (§27.5) is the last command that plays: once it is given, no action or wait is accepted.
 
-`save_query`, `delete_query` (milestone 5), the `timeline_*` commands (milestone 6), `set_note` (§17.4), and `mark_record`, the `board_*` and the `notebook_*` commands (milestone 9, §26.4) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16; notes, marks, the board and the notebook, §26) in player state, take no game time, are not logged as actions, and work after the case ends. They are part of the state hash, so scripts that use them replay exactly.
+`save_query`, `delete_query` (milestone 5), the `timeline_*` commands (milestone 6), `set_note` (§17.4), and `mark_record`, the `board_*` and the `notebook_*` commands (milestone 9, §26.4), and the `finding_*` commands (milestone 10, §27.7) are **workspace** commands. They keep the player's own work (saved evidence filters, §15; the timeline, §16; notes, marks, the board and the notebook, §26; findings, §27) in player state, take no game time, are not logged as actions, and work after the case ends. Findings are the exception: filing the report locks them. They are part of the state hash, so scripts that use them replay exactly.
 
 **An action** starts at the current clock. On-site actions travel first (the travel table from the player's location), and the player arrives (and has `visited` the place) before the action's own time runs. The action **completes** at start + travel + time cost. That is when it is logged and when `actionTaken` sees it. A records request then waits `processingTime` and arrives in the inbox. One that a court or an organization must allow first waits for the answer, which arrives in the inbox too (§19).
 
@@ -681,6 +696,7 @@ A counter is a named integer that the world runtime owns, for example an antagon
 | `reliability` | `{ sourceType: 0–1 }` |
 | `reliabilityBands` | how the UI words a record's reliability: `[{ "min": 0.95, "label": "high" }, …]`; a record gets the label of the highest band it reaches (milestone 5, **provisional** wording) |
 | `interviews` | standard questions, starting stance and what moves it, how people round times, and general lines for anyone (§18). The same for every case: it can't be overridden |
+| `assessment` | what findings are written with and graded by: the sentences, the offenses, how much proof each takes, the overall lines and the shared hints (§27). The same for every case: it can't be overridden. **DRAFT texts and values** |
 | `noise` | default noise budget (DESIGN §6.0). A case's `manifest.noise` values take precedence; `backgroundVolume` merges per subsystem |
 | `background.trafficProfiles` | named hourly rates for traffic generators: `{ weekday: [24 values], weekend?: [24 values] }`, vehicles per hour from 00:00 to 23:00 |
 | `cctv` | `defaultQuality` (a camera without `attrs.quality`), `plateFullMin` (quality for a full plate), `platePartialMin` (a partial plate), `makeMinQuality`, `identifyMinQuality` (a clear face), `mergeWithinMinutes` (sightings this close are one record, §14.2) |
@@ -724,10 +740,14 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 | `eventOccurred` | `evt` id, or `{ id, before?, after?, withinLast? }` | the event has happened (baked or appended), optionally within the window. A repeatable rule's template id matches all its instances |
 | `ruleFired` | `rule` id, or `{ id, before?, after?, withinLast? }` | the rule has fired, optionally within the window |
 | `actionTaken` | `act` id, or `{ id, target?, before?, after?, withinLast?, minCount? }` | the player completed the action (against `target`, within the window, at least `minCount` times; default 1) |
-| `personFound` | `char` id | the player has found this person, by going in or by a search (§25.2) |
+| `personFound` | `char` id, or `{ id, before?, after?, withinLast? }` | the player has found this person, by going in or by a search (§25.2), optionally within the window |
 | `inCustody` | `char` id | this person is under arrest (§25.7) |
 | `entityAt` | `[entity id, loc id]` | the entity is currently at the location (after relocations) |
 | `stance` | `{ character, axis, atLeast?, below? }` | how that character feels about the player (§18.3): `axis` is `cooperation`, `nervousness` or `trust`, 0 to 3 |
+| `established` | `fact` id | the filed report states this fact and proves it (§27.5). Only in non-terminal outcomes and in hints |
+| `reported` | `{ grade?, reason?, fact?, minCount? }` | findings in the filed report with this grade (`supported`, `unsupported`) or hidden reason (§27.5), or about the same matter as a fact. `{}`: any finding. Only in non-terminal outcomes and in hints |
+| `improper` | `{ reason?, minCount? }` | the player holds records obtained improperly (`no_authority`, `unjustified_exigent`, §19) |
+| `requestNote` | `{ code, action?, target?, minCount? }` | a request came back `overwritten`, `too_many_matches`, `no_records`, `denied`, `private_account`, `search_empty` or `not_located` |
 | `campaignFlag` | `campaign:flag.*` (must be imported) | the flag was set by an earlier case. Always false in a standalone case |
 | `all` | Condition[] (≥ 1) | every condition holds |
 | `any` | Condition[] (≥ 1) | at least one holds |
@@ -759,10 +779,6 @@ Every condition is an object with **exactly one operator key**. Conditions appea
 ```
 
 **Errors point at the operand.** A typo such as `hasEvidnce` reports `Unknown condition operator "hasEvidnce"`. A bad id deep inside reports a path such as `trigger.all[1].not.counterAtLeast[0]`.
-
-Not yet expressible (planned):
-
-- conditions on submitted findings (milestone 10)
 
 ---
 
@@ -1065,6 +1081,10 @@ Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the playe
   - `charges` name true facts. A `needsSearch` thing is somewhere, or `inside` a vehicle.
   - A place's `terrain` and the manifest's `weather` are names the world rules have.
   - A case that lists `arrest` has a `police_records` source.
+- Milestone 10 (§27):
+  - A `charges` offense is in the shared list. A claim names a sentence that exists, fills every blank with the right kind of answer, and belongs to a true fact. No two facts claim the same thing.
+  - An absence names an action that exists, with a target if the action takes one, and a kind of record that action makes.
+  - `established` and `reported` are used only in non-terminal outcomes and in hints.
 - Milestone 8a (§19, §20):
   - `offers` names only what the character has no authority over; `consents` lines are only for sources they would hand over; `exigency` subjects exist.
   - The answer times an action's `authorization` needs are in world rules.
@@ -1085,11 +1105,12 @@ Ordinary tips (§24.1) and ordinary posts (§24.4). Both are made when the playe
 | noise | more deliberate lies (`lieWith`), witness inaccuracies (`distorted` beliefs), red herrings (characters with caseRole `red_herring`) or false tips (a `tip_call` that conveys a false fact) than the noise budget allows | `2 deliberate lies (knowledge with lieWith) but the budget is 1: …` |
 | custody (warning) | a rule or scheduled change mixes what a person with `charges` does with what others do, so an arrest would stop only half of it (§25.7) | `… can be arrested: then … doesn't happen, but … does. Split it, or give it an inCustody condition` |
 | social | a post shares, answers or deletes one that isn't there yet, is on another platform, is already deleted, or (for a deletion) is another account's. Warning: tagged at a place while the log has its author elsewhere | `…:evt.a isn't posted until …` |
+| debrief | an ending, hint or question names a person, place, plate or number that isn't known at the start or required by its condition (§27.6); a critical fact, or one a condition asks the report about, can't be stated by any claim or charge | `… names "Neighbor", which …` |
 | generated | a plate is used twice in one state; generated data outside its generator's window. Warnings: your plate or number is a resident's in the setting's other cases (§5.5); a `record_log` no source keeps (§11.5) | `Plate "TOY-001" (OH) is already used by case-000:veh.van` |
 
 Errors fail the check; warnings are printed but don't. With `--seeds N`, errors from other seeds are prefixed `[seed …]`.
 
-Still to come: evidence-level contradictions, red-herring fairness, solvability and the admissible path (DESIGN §10).
+Still to come: evidence-level contradictions, red-herring fairness, solvability and the admissible path (milestone 11, DESIGN §10), and whether a declared absence really holds (§27.4).
 
 ### 12.3 Runs (milestone 3, `case:run`)
 
@@ -1303,9 +1324,9 @@ The engine refuses an entry that names an entity the player doesn't know, a reco
 
 `Session.save()` returns an opaque string; `openCase(files, { save })` continues the game. The UI stores it (in the browser's IndexedDB, one per case, because a long case is too big for localStorage; saves found there are moved over) and never reads it: it holds the hidden world runtime.
 
-- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 6**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
+- A save is a `CaseSave` (`engine/model/state.ts`), **schema version 7**: case id, seed, RNG state, world runtime, player state, campaign context and `caseHash`.
 - `caseHash` is `caseFingerprint(baked)` (`engine/runtime/game.ts`): a hash of the manifest, world rules, entities, facts, event log, behavior rules, schedule, actions, outcomes and travel. A save whose case data (interview questions and lines included) has changed since is refused ("This case's data has changed since the save was made") rather than continued in a different world. Editing a case therefore invalidates its saves.
-- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. v4 → v5 starts with nothing found, held, granted or in custody. v5 → v6 drops each record's unused `stage` and starts with no flags and an empty board and notebook. A new version adds a step to `MIGRATIONS`.
+- Older versions are upgraded by `migrateSave` before parsing, one step at a time. v1 → v2 sets `caseHash: null` (unknown, not checked); the timeline defaults to empty. v2 → v3 marks requests under way as already allowed. v3 → v4 marks everything in the inbox as an answer to a request, since tips arrive there too. v4 → v5 starts with nothing found, held, granted or in custody. v5 → v6 drops each record's unused `stage` and starts with no flags and an empty board and notebook. v6 → v7 starts with no findings, dates anyone already found to the save's clock, and records how a closed case closed. A new version adds a step to `MIGRATIONS`.
 - Errors come back from `openCase` as load errors for the file `save`: damaged, another case, or changed data.
 
 ---
@@ -1715,7 +1736,7 @@ Most answers are no. In `case-002`, the cyclist is found this way.
 
 ### 22.5 When nothing is found
 
-Records come from events, so a check that finds nothing makes **no record**. The person's page says "Nothing on file (checked …)", and the player can't cite it or put it on the timeline. Two things around an absence can be cited: an account record (`last used`), and the list of departures. Don't write an outcome or a condition that needs a player to hold proof of an absence. How a solution counts one is decided at milestone 10.
+Records come from events, so a check that finds nothing makes **no record**. The person's page says "Nothing on file (checked …)", and the player can't put it on the timeline or show it to a court. **A finding can cite the check itself** (§27.4): that is how "no ticket, so they didn't leave town" is proven. Declare it on the fact as an absence. A condition can't ask for one before the report is filed; after that, `established` covers it.
 
 ## 23. Public records (milestone 8d)
 
@@ -2032,3 +2053,189 @@ Edits to a connection or an entry replace the whole of it, so anything left out 
 
 - Models are in `engine/model/board.ts` and `engine/model/notebook.ts`, the logic in `engine/player/board.ts` and `engine/player/notebook.ts` (fenced like the timeline), and the commands in `engine/runtime/workspace.ts`.
 - **Workspace commands share, they don't copy.** The new state reuses the old one's `world` and its unchanged records, and the Session reuses its frozen copies of them. A full case holds thousands of records, and copying them made each drag of a card slow. Never change a state in place: the copy someone else holds would change with it.
+
+---
+
+## 27. Findings, the report and the debrief (milestone 10)
+
+The player states what they concluded, cites what shows it, and files a report (DESIGN §6.7). The engine grades each finding, picks the ending and gives a debrief that hints without spoiling.
+
+**What a case writes:**
+
+| What | Where | Section |
+|---|---|---|
+| How each critical fact can be stated | `charges` on a character, or `claims` on the fact | §27.2, §27.3 |
+| What a check that finds nothing shows | `absences` on the fact | §27.4 |
+| The case's own questions, and what the player reads at the end | `report.questions` and `outcomes[].text` in the manifest | §27.5 |
+| What the debrief may hint | `hints` in `text/` | §27.6 |
+
+### 27.1 Sentences
+
+A finding is one of the shared sentences with its blanks filled. The list is in world rules (`assessment.sentences`) and is **the same in every case**, so it tells the player nothing about this one. Blanks are filled only from what the player knows.
+
+| `id` | Sentence | Its matter |
+|---|---|---|
+| `accused` | {who} committed this crime: {offense}. | `offense` |
+| `went_missing` | {who} went missing {how: `by_choice`, `not_by_choice`}. | `who` |
+| `kept_at` | After going missing, {what} was kept at {where}. | `what` |
+| `was_at` | {who} was at {where}, around {when}. | `who` |
+| `took` | {who} took {what} from {from}, around {when}. | `what` |
+| `moved` | {who} moved {what} to {to}, around {when}. | `what` |
+| `searched` | {who} searched {where}, around {when}. | `where` |
+| `demanded_money` | {who} demanded money from {whom}. | none |
+| `forced` | {who} forced {whom} to take part in a crime. | `whom` |
+| `meant_harm` | {who} meant to kill or badly hurt {whom}. | `whom` |
+| `killed` | {who} killed {whom}. | `whom` |
+| `hit_with_vehicle` | {whom} was hit by {vehicle}, driven by {who}. | `whom` |
+| `no_part` | {who} had no part in the crime. | `who` |
+
+The **matter** is what a finding is about, whether or not it is right. "Ann took the van" and "Ben took the van" are about one matter, so a report that has either has touched it. It decides the count of what is missing (§27.5).
+
+If no sentence can say something your case turns on, add one to world rules. It has to make sense in other cases too.
+
+| Field of a sentence | Notes |
+|---|---|
+| `label`, `text` | what the player picks it by, and the sentence with each blank as `{key}` |
+| `blanks` | `entity` (with `kinds`, and `many` if several can be named), `time`, `choice` (with `options`) or `offense` |
+| `matter` | the blank that says what it is about. Without one, the sentence alone decides |
+| `records` | how many records have to show it. 1, or 2 for an accusation |
+| `testimonyAlone` | whether what people say is enough. `false` for an accusation, otherwise `true` |
+| `clears` | it clears someone. One about a person the case says nothing about is left out of the overall line |
+
+### 27.2 Accusations
+
+`charges` (§25.7) already say who did what, so an accusation needs nothing more. The finding is right if the person has that charge, and proven if **every** fact of the charge is shown.
+
+- The offense must be on the shared list (`assessment.offenses`). Each has a line that says what it covers, which the player sees.
+- Someone with no such charge is wrongly accused, however close it is. If two offenses fit what a person did, give them both charges, or add a claim.
+
+### 27.3 Claims
+
+```json
+{
+  "id": "case-000:fact.employee_took_van", "statement": "…", "truth": true, "importance": "critical",
+  "claims": [{
+    "sentence": "took",
+    "answers": {
+      "who": ["case-000:char.employee"],
+      "what": ["case-000:veh.van"],
+      "from": ["case-000:loc.bakery"],
+      "when": { "at": "D0 00:05" }
+    }
+  }]
+}
+```
+
+- Every blank needs an answer. Lists hold **all accepted answers**, and everything the player names must be among them: for a `many` blank, naming one of two culprits is right, and adding an innocent person makes it wrong.
+- A place takes only what you list. Add the places around it if they should count too.
+- A time is `{ "at" }` or `{ "from", "to" }`. The player is right within `timeTolerance` (2 hours) of it.
+- A fact can have several claims. Two facts can't claim the same thing.
+- **Every critical fact needs a way to be stated**: a claim, or a place in somebody's charges. `case:check` refuses the case otherwise.
+
+### 27.4 Absences
+
+Some facts are shown by what isn't there. Nothing makes a record of it, so the player cites the check.
+
+```json
+"absences": [{
+  "action": "campaign:act.check_tickets",
+  "target": "case-000:char.neighbor",
+  "during": { "from": "D-1 20:00", "to": "D0 07:00" }
+}]
+```
+
+| Field | Notes |
+|---|---|
+| `action`, `target` | the check, and what it was aimed at |
+| `during` | optional: only this stretch has to be empty, and the check has to cover it. Without it, the check must bring in nothing at all |
+| `of` | optional `{ subtype?, data? }`: only records like this count as something found |
+
+A check with something overwritten in the stretch that matters shows nothing, since what was lost could have been it. One that was obtained improperly doesn't count.
+
+**Nothing checks yet that a declared absence really holds.** If your own log has a ticket in that stretch, no player can ever show the fact this way. Play the check in a script.
+
+The player can cite any answered check, with how many records it brought in. The form never says which ones mean something.
+
+### 27.5 Filing, grading and endings
+
+**Filing** is final. An open case then runs on to the time limit without the player: nothing reaches them any more, and whatever was going to happen does. The player is told so before they confirm. If the case closed by itself first, the report can still be filed from what they hold (§7.5).
+
+**Each finding** is *supported* or *unsupported*. A record shows a fact if it derives from an event that establishes it, as in `establishesFact` (§10). Two records of the very same thing count once, and improperly obtained ones not at all. The player is never told why one is unsupported. Hint and ending conditions can ask (`reported.reason`):
+
+| Reason | The finding is |
+|---|---|
+| `wrong` | not what happened |
+| `untracked` | about someone's innocence, and the case says nothing about them |
+| `uncited` | right, with nothing cited |
+| `unrelated` | right, but nothing cited shows it |
+| `improper` | right, and the records would do if they had been obtained properly |
+| `too_few` | right, with less proof than the sentence takes |
+| `testimony_only` | right, with only people's word for something that takes more |
+
+**Missing** counts the critical facts whose matter the report doesn't touch. A wrong finding about a matter touches it, so the count can't tell a wrong finding from an unproven one.
+
+**The overall line** is a text from world rules:
+
+| Grade | When |
+|---|---|
+| `well_supported` | everything is supported and nothing is missing |
+| `unproven` | nothing is wrong, and some of it is supported |
+| `luck` | nothing is wrong, and none of it is supported |
+| `partly` | some of it is wrong, or it is all supported but something is missing |
+| `not_borne_out` | all of it is wrong |
+| `nothing` | there is nothing in it to grade |
+
+**Endings** ask what the report proved with `established`:
+
+```json
+{ "id": "case-002:outcome.driver_identified", "label": "Driver identified", "text": "…", "priority": 10, "terminal": false,
+  "trigger": { "established": "case-002:fact.driver_was_driving" } }
+```
+
+- `text` says how the case ended and no more. It doesn't explain what happened, name a culprit the player may not have found, or say what would have been better.
+- `label` is yours. The player never sees it.
+- `report.questions` are shown above the report from the start ("Who hit the cyclist?"). They may name only what is known at T0, and shouldn't assume something the player has yet to find out.
+
+### 27.6 Hints
+
+```json
+{ "hints": [{
+  "text": "A camera near the bakery keeps footage for two days only. Nobody asked for it in time.",
+  "when": { "requestNote": { "code": "overwritten" } },
+  "priority": 70,
+  "note": "never shown to the player"
+}] }
+```
+
+The debrief shows the texts of all hints whose `when` holds, highest priority first, at most `maxHints` (6). World rules have shared ones about procedure (improper records, overwritten footage, refused requests, testimony alone), with priorities from 40 to 95. Write yours for what only this case can say, between about 60 and 85.
+
+**A hint names the kind of step, never what it would have revealed:**
+
+| Write | Don't write |
+|---|---|
+| "Someone close to the victim had more to tell you." | "Their sister had an envelope." |
+| "Nobody's bank records were ever asked for." | "The payments lead to the owner." |
+
+**`case:check` refuses** a hint, ending or question that names a person, place, plate, number or handle the player may not know: one that isn't `knownAtStart`, and that its own condition doesn't require them to know (`knowsEntity`, `personFound`, `visited`, an action's `target`…). It only finds names. Whether a text gives something away in other words is for you to judge.
+
+### 27.7 In a script
+
+```json
+{ "type": "finding_add", "finding": {
+  "sentence": "took",
+  "answers": { "who": ["case-000:char.employee"], "what": ["case-000:veh.van"], "from": ["case-000:loc.bakery"], "when": -415 },
+  "evidence": ["case-000:ev.r1_3"], "checks": [2], "reasoning": "…", "inReport": true } }
+{ "type": "finding_edit", "id": "f1", "finding": { … } }
+{ "type": "finding_delete", "id": "f1" }
+{ "type": "file_report" }
+```
+
+`checks` are numbers in the action log, counted from 0. `against` lists records that speak against the finding: the player's own warning, not graded. Without `inReport` a finding is a theory. `case:run` prints the ending, the grades and the hints, and with `--god` the reasons and the established facts.
+
+### 27.8 For engine contributors
+
+- Models: `engine/model/finding.ts` and `grade.ts`. What the player writes: `engine/player/report.ts` (fenced like the timeline). Grading: `engine/assessment/grade.ts` and `debrief.ts`, pure functions of the case and the state.
+- `assessmentOf` is hidden: reasons, matters and established facts never leave the engine. The UI gets `Session.debrief()`, and the snapshot's `ended` without the outcome's id.
+- An evidence kind that is somebody's word says so on its spec (`testimony: true`).
+- `established` is what later cases will build on (DESIGN §11.4).
+- **When someone is found, the events already on their way that involve them are dropped** (`Sim.find`), as for an arrest. Rules and scheduled changes are not: give them `unless` or `when` with `personFound`.

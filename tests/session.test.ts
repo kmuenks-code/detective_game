@@ -6,7 +6,7 @@ const NS = "case-000";
 const MAIN_CAM = `${NS}:src.main_st_camera`;
 
 /** Keys that only hidden data has. Anything the session returns must be free of them. */
-const HIDDEN_KEYS = ["derivedFrom", "charges", "came_from", "needsSearch", "improperRequests", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview"];
+const HIDDEN_KEYS = ["derivedFrom", "charges", "came_from", "needsSearch", "improperRequests", "relevance", "identifies", "requestSeq", "evidenceProvenance", "counters", "firedRules", "ruleState", "appendedEvents", "facts", "knowledge", "secrets", "motivations", "caseRole", "profile", "payload", "unseen", "concealed", "truth", "world", "supports", "stance", "cooperation", "disclosure", "lieWith", "told", "availableWhen", "interview", "outcome", "established", "matters", "matter", "clears", "claims", "absences", "priority"];
 
 function hiddenKeysIn(value: unknown, path = "$", out: string[] = []): string[] {
   if (Array.isArray(value)) value.forEach((v, i) => hiddenKeysIn(v, `${path}[${i}]`, out));
@@ -229,6 +229,51 @@ describe("Session (UI facade)", () => {
     expect(hiddenKeysIn(seen)).toEqual([]);
     const text = JSON.stringify(seen);
     expect(text).not.toMatch(/:fact\.|:evt\.|:rule\.|misleading/);
+  });
+
+  it("report: findings in words, checks to cite, and a debrief with grades and nothing else", () => {
+    const s = openToy();
+    const desk = s.reportDesk()!;
+    expect(desk.questions).toEqual(["Who took the bakery's van, and where did they leave it?"]);
+    expect(desk.offenses.map((o) => o.name)).toContain("Vehicle theft");
+    const record = Object.values(s.player().evidence).find((e) => e.item.data["plate"] === "TOY-001")!.item.id;
+    const answers = { who: [`${NS}:char.employee`], what: [`${NS}:veh.van`], from: [`${NS}:loc.bakery`], when: -415 };
+    expect(s.findingText({ sentence: "took", answers: answers as never })).toBe("Toy Employee took white van TOY-001 (OH) from Bakery, around D0 00:05.");
+    expect(s.findingText({ sentence: "took", answers: {} })).toBe("… took … from …, around ….");
+    expect(s.findingText({ sentence: "", answers: {} })).toBe("");
+    const checks = s.citableChecks();
+    expect(checks).toMatchObject([{ seq: 1, window: { from: -480, to: -360 } }]);
+    expect(checks[0]!.records).toBe(Object.keys(s.player().evidence).length);
+    expect(checks[0]!.label).toMatch(/^Request camera footage: /);
+
+    expect(s.addFinding({ sentence: "took", answers: answers as never, evidence: [record], inReport: true })).toEqual({ ok: true });
+    expect(s.addFinding({ sentence: "kept_at", answers: { what: [`${NS}:veh.van`], where: [`${NS}:loc.impound_lot`] } as never, inReport: true }).ok).toBe(true);
+    expect(s.addFinding({ sentence: "took", answers: {} })).toMatchObject({ ok: false });
+    const f2 = s.player().findings[1]!;
+    const asTheory = { sentence: f2.sentence, answers: f2.answers, inReport: false };
+    expect([s.editFinding("f2", asTheory).ok, s.editFinding("f2", { ...asTheory, inReport: true }).ok, s.deleteFinding("f9").ok]).toEqual([true, true, false]);
+    expect(s.debrief()).toBeUndefined();
+    const seen: unknown[] = [desk, checks, s.player()];
+
+    expect(s.fileReport()).toEqual({ ok: true });
+    expect(s.fileReport()).toMatchObject({ ok: false });
+    const d = s.debrief()!;
+    expect(Object.keys(d).sort()).toEqual(["at", "by", "ending", "report"]);
+    expect(Object.keys(d.report!).sort()).toEqual(["filedAt", "findings", "hints", "missing", "overall"]);
+    // One is proven, the other wrong: the grade is all that says so.
+    expect(d.report!.findings).toEqual([{ id: "f1", grade: "supported" }, { id: "f2", grade: "unsupported" }]);
+    expect(d.report!.hints.length).toBeGreaterThan(0);
+    for (const h of d.report!.hints) expect(h).toEqual(expect.any(String));
+    // Which ending it was is told in words, never by its id.
+    expect(s.player().ended).toEqual({ at: 2880, by: "filed" });
+    seen.push(d, s.player());
+    expect(hiddenKeysIn(seen)).toEqual([]);
+    expect(JSON.stringify(seen)).not.toMatch(/:fact\.|:evt\.|:rule\.|:outcome\.|misleading/);
+
+    const again = openCase(caseFiles("cases/case-000"), { save: s.save() });
+    if (!again.ok) throw new Error(JSON.stringify(again.errors));
+    expect(again.session.debrief()).toEqual(d);
+    expect(again.session.player().ended).toEqual({ at: 2880, by: "filed" });
   });
 
   it("never hands out hidden data", () => {

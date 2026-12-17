@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ActId, CaseNamespace, CharId, CtrId, EntityId, EvId, FlagId, LocId, OutcomeId, RuleId, SchedId, SubsystemId } from "./ids";
 import { EvidenceHidden, EvidenceView } from "./evidence";
 import { Board } from "./board";
+import { Finding } from "./finding";
 import { InterviewMemory, InterviewRecord } from "./interview";
 import { WorldEvent } from "./event";
 import { AuthorizationKind, ImproperReason } from "./legal";
@@ -182,6 +183,10 @@ export type HeldItem = z.infer<typeof HeldItem>;
 export const InCustody = z.strictObject({ who: CharId, at: GameTime });
 export type InCustody = z.infer<typeof InCustody>;
 
+/** Someone the player found in person. */
+export const FoundPerson = z.strictObject({ who: CharId, at: GameTime });
+export type FoundPerson = z.infer<typeof FoundPerson>;
+
 export const PendingRequest = z.strictObject({
   /** The `seq` of the action log entry that filed it. */
   seq: z.number().int().min(0),
@@ -219,11 +224,15 @@ export const InboxItem = z.discriminatedUnion("kind", [
 export type InboxItem = z.infer<typeof InboxItem>;
 export type RequestItem = Extract<InboxItem, { kind: "request" }>;
 
-/** Set once the case is over. `outcome` is absent if the clock ran out and no outcome matched. */
+/**
+ * Set once the case is over. `by`: something happened (`event`), the clock ran out (`clock`) or the
+ * player filed their report while it was open (`filed`). A report filed afterwards can still change
+ * which ending it is, unless an event closed the case. `outcome` is absent if none matched.
+ */
 export const CaseEnd = z.strictObject({
   at: GameTime,
   outcome: OutcomeId.optional(),
-  label: z.string(),
+  by: z.enum(["event", "clock", "filed"]),
 });
 export type CaseEnd = z.infer<typeof CaseEnd>;
 
@@ -255,13 +264,17 @@ export const PlayerState = z.strictObject({
   /** Leave given for things to do on site, in the order it came (milestone 8f). */
   authorities: z.array(Authority).default([]),
   /** Everyone the player has found in person by entering or searching a place. */
-  found: z.array(CharId).default([]),
+  found: z.array(FoundPerson).default([]),
   /** What the police hold: items collected, and the people and vehicles a reference sample was taken from. */
   held: z.array(HeldItem).default([]),
   custody: z.array(InCustody).default([]),
-  /** The player's board and notebook (milestone 9). Workspace only. Theories wait for milestone 10. */
+  /** The player's board and notebook (milestone 9). Workspace only. */
   board: Board.default({ nodes: [], edges: [] }),
   notebook: z.array(NotebookEntry).default([]),
+  /** What the player concludes (milestone 10): theories, and the findings of the report. Fixed once it is filed. */
+  findings: z.array(Finding).default([]),
+  /** When the player filed the report. */
+  filedAt: GameTime.optional(),
 });
 export type PlayerState = z.infer<typeof PlayerState>;
 
@@ -284,7 +297,7 @@ export const RngStateSchema = z.strictObject({
   s: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
 });
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /**
  * One case in progress. A campaign save (milestone 13) bundles these with flags and the archive.
@@ -332,6 +345,16 @@ const MIGRATIONS: Readonly<Record<number, (save: Record<string, unknown>) => Rec
       }),
     );
     return { ...s, schemaVersion: 6, player: { ...player, evidence } };
+  },
+  // v7 (milestone 10): adds findings and the report. People found have a time: the first search or entry that could have
+  // found them isn't known, so the save's own clock stands in. An ended case says how it closed, and no longer holds the ending's name.
+  6: (s) => {
+    const player = s["player"] as { clock?: unknown; found?: unknown; ended?: Record<string, unknown> } | undefined;
+    const found = Array.isArray(player?.found) ? player.found.map((who: unknown) => ({ who, at: player.clock })) : [];
+    const { ended, ...rest } = player ?? {};
+    const { label: _label, ...end } = ended ?? {};
+    void _label;
+    return { ...s, schemaVersion: 7, player: { ...rest, found, ...(ended ? { ended: { ...end, by: "event" } } : {}) } };
   },
 };
 

@@ -40,6 +40,7 @@ export const INTERVIEWS: SubsystemDef = {
   evidence: {
     [STATEMENT]: {
       label: "Statement",
+      testimony: true,
       data: Statement,
       columns: [
         { key: "speaker", label: "Said by", format: "entity", aside: true },

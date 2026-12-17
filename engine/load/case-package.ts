@@ -5,6 +5,7 @@ import { Character, KnowledgeSet } from "../model/character";
 import { Entity } from "../model/entity";
 import { WorldEvent } from "../model/event";
 import { Fact } from "../model/fact";
+import { Hint } from "../model/finding";
 import { InterviewText, TopicDef } from "../model/interview";
 import { DECISION_TIMES } from "../model/legal";
 import { CaseManifest } from "../model/manifest";
@@ -24,6 +25,7 @@ import { applyAdditions } from "./additions";
 import { formatPath, place, type DataPath, type LoadError, type Located } from "./errors";
 import { checkIntegrity } from "./integrity";
 import { INTERVIEW_RESOLVER, INTERVIEW_TIMES } from "../subsystems/interviews";
+import { checkAssessment } from "./assessment-check";
 import { checkInterviews } from "./interview-check";
 import { checkVocabulary } from "./vocabulary-check";
 import { collectRefs } from "../conditions/refs";
@@ -47,7 +49,7 @@ import { anchorFrom, resolveTimeNotation } from "./time-notation";
  *   actions/     { actions: [...] }
  *   overrides/   { overrides: [...] }
  *   generators/  { generators: [...] }
- *   text/        { interviews: [...] }       (one entry per character)
+ *   text/        { interviews: [...], hints: [...] }   (one interview entry per character; hints for the debrief)
  *   vocabulary/  { eventTypes: [...], linkTypes: [...], attributes: [...], recordKinds: [...] }
  */
 
@@ -90,6 +92,7 @@ const COLLECTIONS = {
   generators: GeneratorConfig,
   topics: TopicDef,
   interviews: InterviewText,
+  hints: Hint,
   ...VOCABULARY_COLLECTIONS,
 } as const;
 type CollectionName = keyof typeof COLLECTIONS;
@@ -104,7 +107,7 @@ const FOLDERS: Readonly<Record<string, readonly CollectionName[]>> = {
   actions: ["actions"],
   overrides: ["overrides"],
   generators: ["generators"],
-  text: ["interviews"],
+  text: ["interviews", "hints"],
   vocabulary: VOCABULARY_KEYS,
 };
 
@@ -137,6 +140,9 @@ export interface Origin {
 
 /** Origin key for the i-th entry of `LoadedCase.travel` (entries have no id of their own). */
 export const travelKey = (i: number) => `travel:${i}`;
+
+/** Origin key for the i-th entry of `LoadedCase.hints`. */
+export const hintKey = (i: number) => `hint:${i}`;
 
 /** Origin key for a knowledge entry (they have no id of their own). */
 export const knowledgeKey = (character: string, fact: string) => `knowledge:${character}#${fact}`;
@@ -176,6 +182,8 @@ export interface LoadedCase {
   topics: readonly TopicDef[];
   /** How characters talk, by character id. */
   interviewText: ReadonlyMap<string, InterviewText>;
+  /** What the debrief may say about this case, besides the shared hints in world rules. */
+  hints: readonly Hint[];
   /** Problems that don't stop the case from loading (e.g. a subsystem the data needs isn't listed). */
   warnings: readonly LoadError[];
   /** Every name the case may use: the engine's, the shared ones, its setting's and its own. */
@@ -396,6 +404,7 @@ export function buildCase(
       generatorDef(g.type).checkRules(g, effectiveRules, (p, message) => errors.push({ file, path: formatPath([...path, ...p]), message }));
     }
     errors.push(...checkRuleKeys(parsed, effectiveRules, names));
+    errors.push(...checkAssessment(parsed, effectiveRules, names));
     const interviews = checkInterviews(parsed, effectiveRules.interviews);
     errors.push(...interviews.errors);
     warnings.push(...interviews.warnings);
@@ -557,6 +566,7 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, 
     l.value.entries.forEach((k, i) => origins.set(knowledgeKey(l.value.character, k.factId), at(l.file, [...l.path, "entries", i])));
   }
   c.travel.forEach((l, i) => origins.set(travelKey(i), at(l.file, l.path)));
+  c.hints.forEach((l, i) => origins.set(hintKey(i), at(l.file, l.path)));
   parsed.standardActions.forEach((a, i) => origins.set(a.id, at("rules/actions.json", ["actions", i])));
   parsed.manifest.counters.forEach((ctr, i) => origins.set(ctr.id, at("manifest.json", ["counters", i])));
   parsed.manifest.outcomes.forEach((o, i) => origins.set(o.id, at("manifest.json", ["outcomes", i])));
@@ -585,5 +595,6 @@ function assemble(parsed: ParsedCase, worldRules: WorldRules): Omit<LoadedCase, 
     plates,
     topics: parsed.manifest.subsystems.includes("interviews" as never) ? [...(worldRules.interviews?.topics ?? []), ...c.topics.map((l) => l.value)] : [],
     interviewText: new Map(c.interviews.map((l) => [l.value.character as string, l.value])),
+    hints: c.hints.map((l) => l.value),
   };
 }

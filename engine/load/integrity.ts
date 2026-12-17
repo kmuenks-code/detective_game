@@ -1,5 +1,5 @@
-import { collectRefs } from "../conditions/refs";
-import type { Condition } from "../model/condition";
+import { collectRefs, pathsOf } from "../conditions/refs";
+import { REPORT_OPERATORS, type Condition } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { ConsentAuthority } from "../model/entity";
 import type { EventTemplate, WorldEvent } from "../model/event";
@@ -25,6 +25,7 @@ const MANIFEST = "manifest.json";
  *  - references into another case are rejected; campaign references must be declared imports
  *  - lies point at false facts; events establish only true facts
  *  - subsystems used by actions / consent / evidence matches are listed in the manifest
+ *  - only endings and hints ask how the report turned out (`established`, `reported`)
  *  - outcome priorities are unique; a character's knowledge doesn't repeat a fact
  *  - authored ids don't use the reserved `gen.` slug prefix
  *  - event payloads match their registered type (see engine/subsystems/*.vocab.ts; names are
@@ -162,10 +163,17 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     if (!subsystems.has(id)) err(file, path, `Subsystem "${id}" is not listed in manifest.json subsystems`);
   };
 
-  const cond = (condition: Condition, file: string, path: DataPath) => {
+  /** `afterFiling`: it is checked once the report is filed (endings, hints), so it may ask how the report turned out. */
+  const cond = (condition: Condition, file: string, path: DataPath, afterFiling = false) => {
+    if (!afterFiling) {
+      for (const p of pathsOf(condition, REPORT_OPERATORS, [...path] as (string | number)[])) {
+        err(file, p, `"${String(p.at(-1))}" is only for endings (manifest outcomes) and hints: nothing else can react to a report`);
+      }
+    }
     for (const r of collectRefs(condition, [...path] as (string | number)[])) {
       if (r.role === "subsystem") subsystem(r.id, file, r.path);
       else ref(r.id, file, r.path);
+      if (r.path.at(-1) === "established" && facts.get(r.id)?.truth === false) err(file, r.path, `"${r.id}" is false, so no report can establish it`);
     }
   };
   const conds = (list: readonly Condition[] | undefined, file: string, path: DataPath) =>
@@ -380,7 +388,19 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
     ks.entries.forEach((k, i) => knowledgeEntry(ks.character, k, file, [...path, "entries", i]));
   }
 
-  for (const { value: f, file, path } of c.facts) f.about.forEach((id, i) => ref(id, file, [...path, "about", i]));
+  for (const { value: f, file, path } of c.facts) {
+    f.about.forEach((id, i) => ref(id, file, [...path, "about", i]));
+    f.claims.forEach((x, i) => {
+      for (const [key, list] of Object.entries(x.answers)) {
+        if (Array.isArray(list)) list.forEach((id, j) => parseId(id) && ref(id, file, [...path, "claims", i, "answers", key, j]));
+      }
+    });
+    f.absences.forEach((x, i) => {
+      ref(x.action, file, [...path, "absences", i, "action"]);
+      if (x.target) ref(x.target, file, [...path, "absences", i, "target"]);
+    });
+  }
+  for (const { value: h, file, path } of c.hints) cond(h.when, file, [...path, "when"], true);
   for (const { value: t, file, path } of c.topics) conds(t.availableWhen, file, [...path, "availableWhen"]);
   for (const { value: t, file, path } of c.interviews) {
     ref(t.character, file, [...path, "character"]);
@@ -479,7 +499,7 @@ export function checkIntegrity(parsed: ParsedCase, vocabulary: CaseVocabulary, s
 
   const priorities = new Map<number, string>();
   manifest.outcomes.forEach((o, i) => {
-    cond(o.trigger, MANIFEST, ["outcomes", i, "trigger"]);
+    cond(o.trigger, MANIFEST, ["outcomes", i, "trigger"], true);
     const prev = priorities.get(o.priority);
     if (prev) err(MANIFEST, ["outcomes", i, "priority"], `Priority ${o.priority} is already used by "${prev}"; priorities must be unique`);
     else priorities.set(o.priority, o.id);

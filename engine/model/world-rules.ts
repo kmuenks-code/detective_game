@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PAYMENTS, PICKUPS } from "./pharmacy";
 import { Slug, SubsystemId } from "./ids";
+import { AssessmentRules } from "./finding";
 import { InterviewRules } from "./interview";
 import { AuthorizationKind } from "./legal";
 import { BUSINESS_FORMS, COURT_KINDS } from "./public-record";
@@ -426,6 +427,8 @@ export const WorldRules = z.strictObject({
   search: SearchRules.default({ units: { ground_team: 1 }, hours: [4], chance: {}, weather: {}, recentMinutes: 10080 }),
   /** Standard questions, stance and generic lines. Needed by any case that uses interviews. */
   interviews: InterviewRules.optional(),
+  /** The sentences of a report, the proof they take, and what any debrief may say. */
+  assessment: AssessmentRules.optional(),
 });
 export type WorldRules = z.infer<typeof WorldRules>;
 

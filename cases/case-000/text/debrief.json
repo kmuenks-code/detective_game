@@ -1,0 +1,9 @@
+{
+  "hints": [
+    {
+      "text": "Someone who lives close by saw something that night. You never heard it from them.",
+      "when": { "not": { "hasEvidenceMatching": { "category": "interviews", "establishesFact": "case-000:fact.neighbor_saw_van" } } },
+      "priority": 70
+    }
+  ]
+}

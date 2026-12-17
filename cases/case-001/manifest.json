@@ -38,6 +38,7 @@
       "max": 10
     }
   ],
+  "report": { "questions": ["What happened to Daniel Mercer, and where is he?", "Who is responsible?"] },
   "noise": {
     "witnessInaccuracies": 5,
     "deliberateLies": 4,
@@ -48,6 +49,7 @@
     {
       "id": "case-001:outcome.strike",
       "label": "Strike: Wade's man reached the cabin first",
+      "text": "Daniel Mercer is dead. Somebody reached him before you did.",
       "priority": 50,
       "terminal": true,
       "trigger": { "eventOccurred": "case-001:evt.strike" }
@@ -55,38 +57,36 @@
     {
       "id": "case-001:outcome.full_resolution",
       "label": "Full resolution",
+      "text": "Daniel Mercer is alive, and the doctors expect him to recover fully. Everyone who had a hand in this faces charges.",
       "priority": 40,
-      "terminal": true,
+      "terminal": false,
       "trigger": {
         "all": [
-          { "personFound": "case-001:char.daniel" },
-          { "timeBefore": "D3 08:00" },
-          { "hasEvidenceMatching": { "establishesFact": "case-001:fact.wade_ring", "legalBasisIn": ["none", "consent", "subpoena", "warrant", "exigent"] } }
+          { "personFound": { "id": "case-001:char.daniel", "before": "D3 08:00" } },
+          { "established": "case-001:fact.wade_ring" }
         ]
       }
     },
     {
       "id": "case-001:outcome.rescued_ring_intact",
       "label": "Rescued (who faces charges depends on the evidence)",
+      "text": "Daniel Mercer is alive. The people who held him face charges. Whether anyone else does rests on what you could prove.",
       "priority": 30,
-      "terminal": true,
-      "trigger": {
-        "all": [
-          { "personFound": "case-001:char.daniel" },
-          { "timeBefore": "D4 02:00" }
-        ]
-      }
+      "terminal": false,
+      "trigger": { "personFound": { "id": "case-001:char.daniel", "before": "D4 02:00" } }
     },
     {
       "id": "case-001:outcome.late_rescue",
       "label": "Late rescue",
+      "text": "Daniel Mercer is alive, but he was reached late. He will carry the damage for the rest of his life.",
       "priority": 20,
-      "terminal": true,
+      "terminal": false,
       "trigger": { "personFound": "case-001:char.daniel" }
     },
     {
       "id": "case-001:outcome.ran_out_of_time",
       "label": "Ran out of time",
+      "text": "Three days on, the case is closed unsolved. You never reached Daniel Mercer.",
       "priority": 10,
       "terminal": true,
       "trigger": { "timeAfter": "D4 08:00" }

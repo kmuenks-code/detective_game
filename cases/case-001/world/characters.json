@@ -11,7 +11,7 @@
       "motivations": ["get out of Bellwether and start over", "get paid for what he found"],
       "secrets": [{ "factId": "case-001:fact.blackmail", "relatedToCase": true, "protectiveness": 0.5 }],
       "caseRole": "victim",
-      "interview": { "unreachable": [{ "not": { "personFound": "case-001:char.daniel" } }] }
+      "interview": { "refuses": true, "unreachable": [{ "not": { "personFound": "case-001:char.daniel" } }, { "personFound": "case-001:char.daniel" }] }
     },
     {
       "id": "case-001:char.erin",

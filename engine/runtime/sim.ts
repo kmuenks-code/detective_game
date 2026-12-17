@@ -1,10 +1,11 @@
+import { assess, factMatters, type Assessment } from "../assessment/grade";
 import type { BakedCase } from "../bake/bake";
 import { evaluate, type ConditionContext } from "../conditions/evaluate";
 import { resolveTimeSpec } from "../load/case-package";
 import type { ActionDef, ActionTarget, TimeSpec } from "../model/action";
 import type { BehaviorRule } from "../model/behavior";
 import type { Character } from "../model/character";
-import type { Condition, EvidenceMatch } from "../model/condition";
+import type { Condition, EvidenceMatch, ReportedMatch, RequestNoteMatch } from "../model/condition";
 import type { Effect } from "../model/effect";
 import type { Entity } from "../model/entity";
 import type { WorldEvent } from "../model/event";
@@ -47,6 +48,9 @@ import type { EvidenceSpec, QueryFieldContext } from "../subsystems/types";
  *   4. the player's own steps: arriving on site, completing the action, an answer (first pass only)
  *   5. behavior rules (id order); 1, 2 and 5 repeat until nothing more happens (capped)
  *   6. terminal outcomes (highest priority first); at the time limit, any outcome
+ *
+ * Once the player has filed their report nothing reaches them any more, and the world runs on to the
+ * time limit by itself.
  *
  * Deterministic: no clocks, no unseeded randomness, everything in a fixed order.
  */
@@ -120,6 +124,7 @@ export class Sim {
   /** What is left of what the player is doing, in time order. */
   private steps: Step[] = [];
   lastResult: ActionResult | undefined;
+  private graded: Assessment | undefined;
 
   constructor(
     readonly b: BakedCase,
@@ -158,9 +163,34 @@ export class Sim {
       entityLocation: (id) => world.entityLocations[id],
       campaignFlag: (id) => campaign.flags[id] === true,
       stance: (id, axis) => this.stanceOf(id)[axis],
-      personFound: (id) => player.found.includes(id),
+      foundTimes: (id) => player.found.filter((f) => f.who === id).map((f) => f.at),
       inCustody: (id) => arrestedAt(this, id) !== undefined,
+      established: (id) => this.assessment()?.established.includes(id) ?? false,
+      reported: (m) => this.reported(m),
+      improper: (m) => Object.values(world.evidenceProvenance).filter((h) => h.improper !== undefined && (m.reason === undefined || h.improper === m.reason)).length,
+      requestNotes: (m) => this.requestNotes(m),
     };
+  }
+
+  /** How the filed report turned out, or undefined until there is one. Nothing it depends on changes after that. */
+  assessment(): Assessment | undefined {
+    if (this.s.player.filedAt === undefined) return undefined;
+    return (this.graded ??= assess(this));
+  }
+
+  private reported(m: ReportedMatch): number {
+    const rules = this.b.worldRules.assessment;
+    const a = this.assessment();
+    if (!rules || !a) return 0;
+    const about = m.fact === undefined ? undefined : factMatters(this.b, rules, this.b.facts.get(m.fact)!);
+    return a.findings.filter((f) => (m.grade === undefined || f.grade === m.grade) && (m.reason === undefined || f.reason === m.reason) && (!about || [...f.matters].some((x) => about.has(x)))).length;
+  }
+
+  /** Requests that came back with a note. A search too broad to answer says so on its log entry. */
+  private requestNotes(m: RequestNoteMatch): number {
+    const { log, inbox } = this.s.player;
+    const noted = new Set(inbox.flatMap((i) => (i.kind === "request" && i.notes.some((n) => n.code === m.code) ? [i.seq] : [])));
+    return log.filter((e) => (noted.has(e.seq) || (m.code === "too_many_matches" && e.tooBroad)) && (m.action === undefined || e.actionId === m.action) && (m.target === undefined || e.target === m.target)).length;
   }
 
   holds(c: Condition, shown?: ReadonlySet<string>): boolean {
@@ -266,7 +296,7 @@ export class Sim {
     for (const st of this.steps) consider(st.at);
     for (const id of this.a.eventRefs) for (const t of this.eventTimes(id)) consider(t);
     for (const e of world.appendedEvents) consider(e.t);
-    const tip = nextTip(this);
+    const tip = player.filedAt === undefined ? nextTip(this) : undefined;
     if (tip !== undefined) consider(tip);
     for (const w of this.a.withinLast) {
       const times =
@@ -274,7 +304,9 @@ export class Sim {
           ? this.eventTimes(w.id)
           : w.kind === "rule"
             ? world.firedRules.filter((r) => r.id === w.id).map((r) => r.at)
-            : this.actionTimes(w.id, w.target);
+            : w.kind === "found"
+              ? player.found.filter((f) => f.who === w.id).map((f) => f.at)
+              : this.actionTimes(w.id, w.target);
       for (const t of times) consider(t + w.n + 1);
     }
     return best;
@@ -301,7 +333,7 @@ export class Sim {
       changed = this.runDueEffects() || changed;
       if (pass === 0) {
         changed = this.deliverInbox() || changed;
-        changed = deliverTips(this) || changed;
+        if (this.s.player.filedAt === undefined) changed = deliverTips(this) || changed;
         changed = this.runPlayerSteps() || changed;
       }
       changed = this.runRules() || changed;
@@ -460,15 +492,35 @@ export class Sim {
     const ctx = this.ctx();
     for (const o of this.b.outcomes) {
       if ((o.terminal || atLimit) && evaluate(o.trigger, ctx)) {
-        this.end(o.id as OutcomeId, o.label);
+        this.end(o.id as OutcomeId);
         return;
       }
     }
-    if (atLimit) this.end(undefined, "Time ran out");
+    if (atLimit) this.end(undefined);
   }
 
-  private end(outcome: OutcomeId | undefined, label: string): void {
-    this.s.player.ended = { at: this.now, ...(outcome ? { outcome } : {}), label };
+  /**
+   * The player files their report. An open case runs on without them to the time limit, and then
+   * the ending is decided. One the clock closed is decided again, now with the report. One an event
+   * closed stays as it ended.
+   */
+  fileReport(): void {
+    const p = this.s.player;
+    p.filedAt = this.now;
+    if (p.ended?.by === "clock") {
+      delete p.ended;
+      this.checkOutcomes();
+    } else if (!p.ended) {
+      p.pendingRequests = [];
+      this.advance(this.b.manifest.timeLimit);
+    }
+  }
+
+  private end(outcome: OutcomeId | undefined): void {
+    const limit = this.b.manifest.timeLimit;
+    const { filedAt } = this.s.player;
+    const by = this.now < limit ? "event" : filedAt !== undefined && filedAt < limit ? "filed" : "clock";
+    this.s.player.ended = { at: this.now, ...(outcome ? { outcome } : {}), by };
     this.steps = [];
     conversation.cutShort(this);
   }
@@ -769,7 +821,7 @@ export class Sim {
         held: new Set(p.held.map((h) => h.what)),
         already: (subtype, eventId) => this.hasRecordOf(action.subsystem, subtype, eventId, this.grantOf(seq)),
         reachable: (who) => (arrestedAt(this, who) !== undefined ? "custody" : conversation.isAway(this, this.b.entities.get(who) as Character) ? "no" : "yes"),
-        cited: () => legal.citedSupport(this, p.log[seq]?.citations ?? []),
+        cited: () => legal.usableSupport(this, p.log[seq]?.citations ?? []),
       },
       this.resolverWorld(),
     );
@@ -779,9 +831,15 @@ export class Sim {
     });
     const evidence = this.store(out, `Resolver "${action.resolve}"`, (i) => `r${seq}_${i}`, this.grantOf(seq), seq);
     for (const what of out.takes ?? []) p.held.push({ what, seq });
-    for (const x of out.finds ?? []) if (!p.found.includes(x)) p.found.push(x);
+    for (const who of out.finds ?? []) if (!p.found.some((f) => f.who === who)) this.find(who);
     if (out.arrests) takeIntoCustody(this, out.arrests);
     return { evidence, notes: jsonClone(out.notes ?? []) };
+  }
+
+  /** Once someone missing is found, nothing already on its way to them can happen any more. What others do goes on. */
+  private find(who: CharId): void {
+    this.s.player.found.push({ who, at: this.now });
+    this.dropEvents(new Set(this.s.world.appendedEvents.filter((e) => e.t > this.now && e.actors.includes(who)).map((e) => e.id)));
   }
 
   /** The player can't tell a record got properly from one that wasn't, so only the basis they gave counts. */

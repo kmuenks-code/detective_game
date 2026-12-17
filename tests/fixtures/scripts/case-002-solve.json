@@ -1,5 +1,5 @@
 {
-  "description": "Solve: the clerk consents to the gas station footage, which gives a partial plate, the County Road 7 reader puts the pickup on the road, a registration lookup on the partial plate names the owner, who was home all evening until shown the read.",
+  "description": "Solve: the clerk consents to the gas station footage, which gives a partial plate, the County Road 7 reader puts the pickup on the road, a registration lookup on the partial plate names the owner, who was home all evening until shown the read. The report puts the driver on the road at the time of the crash.",
   "commands": [
     { "type": "act", "action": "campaign:act.visit", "target": "case-002:loc.gas_station" },
     { "type": "act", "action": "campaign:act.interview", "target": "case-002:char.clerk" },
@@ -29,6 +29,18 @@
     },
     { "type": "act", "action": "campaign:act.interview", "target": "case-002:char.driver" },
     { "type": "interview_ask", "topic": "campaign:topic.whereabouts", "window": { "from": -720, "to": -540 } },
-    { "type": "interview_present", "evidence": "case-002:ev.r4_3" }
+    { "type": "interview_present", "evidence": "case-002:ev.r4_3" },
+    { "type": "interview_end" },
+    {
+      "type": "finding_add",
+      "finding": {
+        "sentence": "was_at",
+        "answers": { "who": ["case-002:char.driver"], "where": ["case-002:loc.county_road_7"], "when": -628 },
+        "reasoning": "The reader has the pickup there eight minutes before the crash, and the driver admits to being out in it.",
+        "evidence": ["case-002:ev.r4_3", "case-002:ev.r6_2"],
+        "inReport": true
+      }
+    },
+    { "type": "file_report" }
   ]
 }
